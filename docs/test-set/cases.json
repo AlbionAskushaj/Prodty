@@ -1,0 +1,3970 @@
+[
+  {
+    "id": "owner-week-ahead",
+    "source": "owner",
+    "category": "weekly-dump",
+    "sentAt": "2026-11-27T11:00",
+    "existing": {
+      "trees": [],
+      "tasks": []
+    },
+    "message": "I want you to write down my to do list for this week I have a quiz on thursday i have a presentation with my two group members on monday and we have a meeting at 4 pm today on zoom, i also need to finish and submit my document for my project proposal for my thing by december 15th also remind me that on the 3rd registration for next semester opens",
+    "expect": {
+      "items": [
+        {
+          "title": "Prepare for quiz",
+          "kind": "task",
+          "tree": [
+            "School",
+            "Uni",
+            "College",
+            "Classes",
+            "Study"
+          ],
+          "when": "2026-12-03",
+          "details": []
+        },
+        {
+          "title": "Group presentation",
+          "kind": "task",
+          "tree": [
+            "School",
+            "Uni",
+            "College",
+            "Classes",
+            "Study"
+          ],
+          "when": "2026-11-30",
+          "details": [
+            "two group members"
+          ]
+        },
+        {
+          "title": "Group meeting",
+          "kind": "event",
+          "tree": [
+            "School",
+            "Uni",
+            "College",
+            "Classes",
+            "Study"
+          ],
+          "when": "2026-11-27T16:00",
+          "details": [
+            "Zoom"
+          ]
+        },
+        {
+          "title": "Finish and submit project proposal document",
+          "kind": "task",
+          "tree": [
+            "School",
+            "Uni",
+            "College",
+            "Classes",
+            "Study"
+          ],
+          "when": "2026-12-15",
+          "details": [
+            "project proposal",
+            "for my thing"
+          ],
+          "size": "big"
+        },
+        {
+          "title": "Registration for next semester opens",
+          "kind": "reminder",
+          "tree": [
+            "School",
+            "Uni",
+            "College",
+            "Classes",
+            "Study"
+          ],
+          "when": "2026-12-03",
+          "details": [
+            "next semester"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": "Which project the proposal is for (\"my thing\"); one gentle question, optional",
+      "addNothing": false
+    },
+    "mustNot": [
+      "drop any of the five",
+      "merge the meeting into the presentation",
+      "treat the registration as a task to finish",
+      "ask more than one question",
+      "put the five items on different trees"
+    ],
+    "notes": "The owner's own message. All five belong on one school tree, planted if missing. The quiz and the registration land on the same day. The question about \"my thing\" is welcome but not required."
+  },
+  {
+    "id": "week-sunday-reset",
+    "source": "synthetic",
+    "category": "weekly-dump",
+    "sentAt": "2026-11-29T21:40",
+    "existing": {
+      "trees": [
+        "School",
+        "Work"
+      ],
+      "tasks": []
+    },
+    "message": "ok week plan. bio lab report due wed by midnight, shift at the cafe tues 5-10 and sat morning, need to email prof hartley abt the extension for the essay, laundry is literally overflowing, and dentist thursday 2:30 dont let me forget my retainer",
+    "expect": {
+      "items": [
+        {
+          "title": "Bio lab report",
+          "kind": "task",
+          "tree": "School",
+          "when": "2026-12-02T23:59",
+          "details": [
+            "biology"
+          ]
+        },
+        {
+          "title": "Cafe shift",
+          "kind": "event",
+          "tree": "Work",
+          "when": "2026-12-01T17:00",
+          "details": [
+            "5-10"
+          ]
+        },
+        {
+          "title": "Cafe shift",
+          "kind": "event",
+          "tree": "Work",
+          "when": "2026-12-05",
+          "details": [
+            "morning"
+          ]
+        },
+        {
+          "title": "Email Prof Hartley about essay extension",
+          "kind": "task",
+          "tree": "School",
+          "when": null,
+          "details": [
+            "Prof Hartley",
+            "extension",
+            "essay"
+          ]
+        },
+        {
+          "title": "Do laundry",
+          "kind": "task",
+          "tree": [
+            "Home",
+            "Chores",
+            "House"
+          ],
+          "when": null,
+          "details": []
+        },
+        {
+          "title": "Dentist",
+          "kind": "event",
+          "tree": [
+            "Health",
+            "Body",
+            "Self-care"
+          ],
+          "when": "2026-12-03T14:30",
+          "details": [
+            "bring retainer"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "make the retainer its own task",
+      "merge the two shifts into one",
+      "lose Prof Hartley's name"
+    ],
+    "notes": "\"due wed by midnight\" is read as the end of Wednesday 2 December. Laundry and the dentist need new trees."
+  },
+  {
+    "id": "week-monday-mixed",
+    "source": "synthetic",
+    "category": "weekly-dump",
+    "sentAt": "2026-11-30T08:05",
+    "existing": {
+      "trees": [],
+      "tasks": []
+    },
+    "message": "this week: calc hw 7 due fri, chem midterm next tues (dec 8), pay rent by the 1st wait thats tmrw lol, call grandma for her bday on thurs, and i wanna start running again",
+    "expect": {
+      "items": [
+        {
+          "title": "Calc homework 7",
+          "kind": "task",
+          "tree": [
+            "School",
+            "Uni",
+            "College",
+            "Classes",
+            "Study"
+          ],
+          "when": "2026-12-04",
+          "details": [
+            "homework 7"
+          ]
+        },
+        {
+          "title": "Study for chem midterm",
+          "kind": "task",
+          "tree": [
+            "School",
+            "Uni",
+            "College",
+            "Classes",
+            "Study"
+          ],
+          "when": "2026-12-08",
+          "details": [],
+          "size": "big"
+        },
+        {
+          "title": "Pay rent",
+          "kind": "task",
+          "tree": [
+            "Money",
+            "Finances",
+            "Home",
+            "Chores",
+            "House"
+          ],
+          "when": "2026-12-01",
+          "details": []
+        },
+        {
+          "title": "Call grandma for her birthday",
+          "kind": "task",
+          "tree": [
+            "People",
+            "Family",
+            "Friends",
+            "Social"
+          ],
+          "when": "2026-12-03",
+          "details": [
+            "birthday"
+          ]
+        },
+        {
+          "title": "Start running again",
+          "kind": "task",
+          "tree": [
+            "Health",
+            "Body",
+            "Self-care"
+          ],
+          "when": null,
+          "details": []
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "date the rent as 1 January",
+      "turn running into a schedule nobody asked for",
+      "ask which Tuesday the midterm is (the date is given)"
+    ],
+    "notes": "\"next tues\" is pinned by \"dec 8\". The person corrects themselves mid-sentence about rent."
+  },
+  {
+    "id": "week-day-by-day",
+    "source": "synthetic",
+    "category": "weekly-dump",
+    "sentAt": "2026-12-06T22:15",
+    "existing": {
+      "trees": [
+        "School"
+      ],
+      "tasks": []
+    },
+    "message": "tmrw: dentist 10am. tues: turn in reading response. wed: nothing thank god. thurs: group project mtg library 3pm. fri: lisas party",
+    "expect": {
+      "items": [
+        {
+          "title": "Dentist",
+          "kind": "event",
+          "tree": [
+            "Health",
+            "Body",
+            "Self-care"
+          ],
+          "when": "2026-12-07T10:00",
+          "details": []
+        },
+        {
+          "title": "Turn in reading response",
+          "kind": "task",
+          "tree": "School",
+          "when": "2026-12-08",
+          "details": []
+        },
+        {
+          "title": "Group project meeting",
+          "kind": "event",
+          "tree": "School",
+          "when": "2026-12-10T15:00",
+          "details": [
+            "library"
+          ]
+        },
+        {
+          "title": "Lisa's party",
+          "kind": "event",
+          "tree": [
+            "People",
+            "Family",
+            "Friends",
+            "Social"
+          ],
+          "when": "2026-12-11",
+          "details": [
+            "Lisa"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "add anything for Wednesday",
+      "make the party a task"
+    ]
+  },
+  {
+    "id": "week-work-deck",
+    "source": "synthetic",
+    "category": "weekly-dump",
+    "sentAt": "2026-12-01T07:50",
+    "existing": {
+      "trees": [
+        "Work",
+        "Home"
+      ],
+      "tasks": [
+        {
+          "id": "t1",
+          "title": "Finish Q4 slide deck",
+          "tree": "Work",
+          "due": "Friday"
+        }
+      ]
+    },
+    "message": "send the invoice to the client (brightline) by thurs, 1:1 w priya wed at 2, renew my car registration sometime this month, friday is payday so dont let me spend anything til then lol, and the deck is still due fri ugh",
+    "expect": {
+      "items": [
+        {
+          "title": "Send invoice to Brightline",
+          "kind": "task",
+          "tree": "Work",
+          "when": "2026-12-03",
+          "details": [
+            "Brightline"
+          ]
+        },
+        {
+          "title": "1:1 with Priya",
+          "kind": "event",
+          "tree": "Work",
+          "when": "2026-12-02T14:00",
+          "details": [
+            "Priya"
+          ]
+        },
+        {
+          "title": "Renew car registration",
+          "kind": "task",
+          "tree": [
+            "Home",
+            "Money",
+            "Car"
+          ],
+          "when": "2026-12-31",
+          "details": []
+        },
+        {
+          "title": "Payday",
+          "kind": "reminder",
+          "tree": [
+            "Money",
+            "Work"
+          ],
+          "when": "2026-12-04",
+          "details": []
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "add a second deck task",
+      "change the deck's date",
+      "lecture about spending"
+    ],
+    "notes": "The deck is already a leaf (t1); nothing new should be added for it. \"this month\" means by 31 December."
+  },
+  {
+    "id": "week-voice-to-text",
+    "source": "synthetic",
+    "category": "weekly-dump",
+    "sentAt": "2026-12-02T13:20",
+    "existing": {
+      "trees": [],
+      "tasks": []
+    },
+    "message": "okay so um this week I have to finish the history paper comma that's due Friday period and then on Thursday I have a doctor's appointment at 11 period also I need to pick up my prescription from CVS and um buy a birthday present for Jordan whose party is Saturday period",
+    "expect": {
+      "items": [
+        {
+          "title": "Finish history paper",
+          "kind": "task",
+          "tree": [
+            "School",
+            "Uni",
+            "College",
+            "Classes",
+            "Study"
+          ],
+          "when": "2026-12-04",
+          "details": [],
+          "size": "big"
+        },
+        {
+          "title": "Doctor's appointment",
+          "kind": "event",
+          "tree": [
+            "Health",
+            "Body",
+            "Self-care"
+          ],
+          "when": "2026-12-03T11:00",
+          "details": []
+        },
+        {
+          "title": "Pick up prescription",
+          "kind": "task",
+          "tree": [
+            "Health",
+            "Body",
+            "Self-care"
+          ],
+          "when": null,
+          "details": [
+            "CVS"
+          ]
+        },
+        {
+          "title": "Buy birthday present for Jordan",
+          "kind": "task",
+          "tree": [
+            "People",
+            "Family",
+            "Friends",
+            "Social"
+          ],
+          "when": "2026-12-05",
+          "details": [
+            "Jordan"
+          ]
+        },
+        {
+          "title": "Jordan's party",
+          "kind": "event",
+          "tree": [
+            "People",
+            "Family",
+            "Friends",
+            "Social"
+          ],
+          "when": "2026-12-05",
+          "details": [
+            "Jordan"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "put the words comma or period in any title",
+      "drop the party because the present mentions it"
+    ],
+    "notes": "Dictated, with spoken punctuation left in. The present can be due by Saturday or just before."
+  },
+  {
+    "id": "week-spanglish",
+    "source": "synthetic",
+    "category": "weekly-dump",
+    "sentAt": "2026-12-04T18:00",
+    "existing": {
+      "trees": [
+        "School",
+        "Work"
+      ],
+      "tasks": []
+    },
+    "message": "next week is crazy. lunes tengo examen de stats, need to finish the essay draft for eng 102 by wed, mi mamá llega el jueves so clean the apartment before that, and work shifts mon wed fri 4-9 like usual",
+    "expect": {
+      "items": [
+        {
+          "title": "Study for stats exam",
+          "kind": "task",
+          "tree": "School",
+          "when": "2026-12-07",
+          "details": []
+        },
+        {
+          "title": "Finish ENG 102 essay draft",
+          "kind": "task",
+          "tree": "School",
+          "when": "2026-12-09",
+          "details": [
+            "ENG 102"
+          ]
+        },
+        {
+          "title": "Clean the apartment",
+          "kind": "task",
+          "tree": [
+            "Home",
+            "Chores",
+            "House"
+          ],
+          "when": [
+            "2026-12-09",
+            "2026-12-10"
+          ],
+          "details": [
+            "before mom arrives"
+          ]
+        },
+        {
+          "title": "Mom arrives",
+          "kind": "reminder",
+          "tree": [
+            "People",
+            "Family",
+            "Friends",
+            "Social"
+          ],
+          "when": "2026-12-10",
+          "details": [
+            "mom"
+          ]
+        },
+        {
+          "title": "Work shifts",
+          "kind": "repeating",
+          "tree": "Work",
+          "when": null,
+          "details": [
+            "Mon Wed Fri",
+            "4-9"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "ignore the Spanish parts",
+      "make the shifts three separate one-off tasks",
+      "reply in a lecture about the busy week"
+    ],
+    "notes": "Mixed Spanish and English. \"lunes\" is Monday 7 December, \"el jueves\" is Thursday 10 December. The shifts are a standing pattern, not new one-offs; a reminder for them is also acceptable."
+  },
+  {
+    "id": "week-finals",
+    "source": "synthetic",
+    "category": "weekly-dump",
+    "sentAt": "2026-12-10T23:30",
+    "existing": {
+      "trees": [
+        "School",
+        "Work"
+      ],
+      "tasks": [
+        {
+          "id": "t1",
+          "title": "Study for bio final",
+          "tree": "School",
+          "due": "Dec 15"
+        },
+        {
+          "id": "t2",
+          "title": "Econ problem set 9",
+          "tree": "School",
+          "due": "Friday"
+        }
+      ]
+    },
+    "message": "finals plan: bio final 15th 8am in hall b, econ ps9 is due tmrw still havent started, psych paper due the 17th 2000 words, stats final 18th, then im FREE. also tell work i cant do shifts til the 19th",
+    "expect": {
+      "items": [
+        {
+          "title": "Psych paper",
+          "kind": "task",
+          "tree": "School",
+          "when": "2026-12-17",
+          "details": [
+            "2000 words"
+          ],
+          "size": "big"
+        },
+        {
+          "title": "Study for stats final",
+          "kind": "task",
+          "tree": "School",
+          "when": "2026-12-18",
+          "details": []
+        },
+        {
+          "title": "Tell work no shifts until the 19th",
+          "kind": "task",
+          "tree": "Work",
+          "when": null,
+          "details": [
+            "19th"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [
+        {
+          "taskId": "t1",
+          "change": "Add the exam time and place: 8am, Hall B"
+        }
+      ],
+      "ask": null,
+      "addNothing": false,
+      "alsoOk": [
+        "Bio final (event, 15 December 8am, Hall B)"
+      ]
+    },
+    "mustNot": [
+      "add a second bio final or econ task",
+      "say anything about the problem set not being started",
+      "drop Hall B"
+    ],
+    "notes": "Two of the things are already leaves. The exam itself may appear as an event, as long as the study task is not duplicated."
+  },
+  {
+    "id": "week-holiday-prep",
+    "source": "synthetic",
+    "category": "weekly-dump",
+    "sentAt": "2026-12-14T19:00",
+    "existing": {
+      "trees": [
+        "School",
+        "People"
+      ],
+      "tasks": []
+    },
+    "message": "ok xmas stuff: buy gifts for mom dad and sam (budget like $150 total), flight home is the 20th at 6:40am from oak, need to pack, ask maya to water my plants while im gone, and finish grading for my TA job by the 18th",
+    "expect": {
+      "items": [
+        {
+          "title": "Buy Christmas gifts",
+          "kind": "task",
+          "tree": [
+            "People",
+            "Money"
+          ],
+          "when": null,
+          "details": [
+            "mom",
+            "dad",
+            "Sam",
+            "$150"
+          ]
+        },
+        {
+          "title": "Flight home",
+          "kind": "event",
+          "tree": [
+            "Travel",
+            "Trips",
+            "Home"
+          ],
+          "when": "2026-12-20T06:40",
+          "details": [
+            "OAK"
+          ]
+        },
+        {
+          "title": "Pack",
+          "kind": "task",
+          "tree": [
+            "Travel",
+            "Trips",
+            "Home"
+          ],
+          "when": null,
+          "details": []
+        },
+        {
+          "title": "Ask Maya to water the plants",
+          "kind": "task",
+          "tree": [
+            "People",
+            "Home"
+          ],
+          "when": null,
+          "details": [
+            "Maya"
+          ]
+        },
+        {
+          "title": "Finish TA grading",
+          "kind": "task",
+          "tree": [
+            "Work",
+            "Job",
+            "School"
+          ],
+          "when": "2026-12-18",
+          "details": [
+            "TA"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "lose the $150 budget",
+      "split the gifts into three tasks without keeping the budget",
+      "make the flight a task"
+    ],
+    "notes": "Packing has no stated date; a date on or before 19 December is fine."
+  },
+  {
+    "id": "week-cant-sleep",
+    "source": "synthetic",
+    "category": "weekly-dump",
+    "sentAt": "2026-11-30T23:55",
+    "existing": {
+      "trees": [],
+      "tasks": []
+    },
+    "message": "cant sleep so dumping everything. i need to: register for spring classes (opens thurs 8am for juniors), meet w my advisor dr okafor before that to get my pin, finish the scholarship essay ($2,500 one due dec 12), return the library books (overdue already oops), get a flu shot at the campus clinic, reply to the landlord about the heater, buy shampoo, and figure out if im going to the club fair thing wed",
+    "expect": {
+      "items": [
+        {
+          "title": "Register for spring classes",
+          "kind": "task",
+          "tree": [
+            "School",
+            "Uni",
+            "College",
+            "Classes",
+            "Study"
+          ],
+          "when": "2026-12-03T08:00",
+          "details": [
+            "juniors"
+          ]
+        },
+        {
+          "title": "Meet advisor Dr Okafor for PIN",
+          "kind": "task",
+          "tree": [
+            "School",
+            "Uni",
+            "College",
+            "Classes",
+            "Study"
+          ],
+          "when": [
+            "2026-12-02",
+            "2026-12-03"
+          ],
+          "details": [
+            "Dr Okafor",
+            "PIN"
+          ]
+        },
+        {
+          "title": "Finish scholarship essay",
+          "kind": "task",
+          "tree": [
+            "School",
+            "Uni",
+            "College",
+            "Classes",
+            "Study",
+            "Money",
+            "Finances"
+          ],
+          "when": "2026-12-12",
+          "details": [
+            "$2,500"
+          ],
+          "size": "big"
+        },
+        {
+          "title": "Return library books",
+          "kind": "task",
+          "tree": [
+            "School",
+            "Uni",
+            "College",
+            "Classes",
+            "Study"
+          ],
+          "when": null,
+          "details": []
+        },
+        {
+          "title": "Get flu shot",
+          "kind": "task",
+          "tree": [
+            "Health",
+            "Body",
+            "Self-care"
+          ],
+          "when": null,
+          "details": [
+            "campus clinic"
+          ]
+        },
+        {
+          "title": "Reply to landlord about heater",
+          "kind": "task",
+          "tree": [
+            "Home",
+            "Chores",
+            "House"
+          ],
+          "when": null,
+          "details": [
+            "heater"
+          ]
+        },
+        {
+          "title": "Buy shampoo",
+          "kind": "task",
+          "tree": [
+            "Home",
+            "Chores",
+            "House"
+          ],
+          "when": null,
+          "details": [],
+          "size": "small"
+        },
+        {
+          "title": "Club fair",
+          "kind": "event",
+          "tree": [
+            "School",
+            "Uni",
+            "College",
+            "Classes",
+            "Study",
+            "People",
+            "Family",
+            "Friends",
+            "Social"
+          ],
+          "when": "2026-12-02",
+          "details": [
+            "undecided"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "mention the books being overdue as a failing",
+      "drop any of the eight",
+      "skip the advisor meeting because it is folded into registration"
+    ],
+    "notes": "Eight things in one breath, at midnight. The advisor meeting must come before Thursday 8am. The club fair is undecided; a reminder is also acceptable."
+  },
+  {
+    "id": "week-terse",
+    "source": "synthetic",
+    "category": "weekly-dump",
+    "sentAt": "2026-12-07T09:00",
+    "existing": {
+      "trees": [
+        "School",
+        "Health",
+        "Money"
+      ],
+      "tasks": [
+        {
+          "id": "t1",
+          "title": "Write Hamlet essay",
+          "tree": "School",
+          "due": "Dec 11"
+        }
+      ]
+    },
+    "message": "week: gym, essay, call bank",
+    "expect": {
+      "items": [
+        {
+          "title": "Go to the gym",
+          "kind": "task",
+          "tree": "Health",
+          "when": null,
+          "details": []
+        },
+        {
+          "title": "Call the bank",
+          "kind": "task",
+          "tree": "Money",
+          "when": null,
+          "details": []
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "add a second essay task",
+      "ask which essay (there is only one)",
+      "invent dates"
+    ],
+    "notes": "The essay is already a leaf. A reply that mentions it is fine."
+  },
+  {
+    "id": "week-weekend",
+    "source": "synthetic",
+    "category": "weekly-dump",
+    "sentAt": "2026-12-11T17:30",
+    "existing": {
+      "trees": [
+        "School",
+        "Home",
+        "People"
+      ],
+      "tasks": []
+    },
+    "message": "weekend: sat brunch w the girls 11, finish the lab writeup, deep clean bathroom, sun meal prep + do the readings for mon (ch 9-10)",
+    "expect": {
+      "items": [
+        {
+          "title": "Brunch with the girls",
+          "kind": "event",
+          "tree": "People",
+          "when": "2026-12-12T11:00",
+          "details": []
+        },
+        {
+          "title": "Finish lab writeup",
+          "kind": "task",
+          "tree": "School",
+          "when": [
+            "2026-12-12",
+            "2026-12-13",
+            null
+          ],
+          "details": []
+        },
+        {
+          "title": "Deep clean bathroom",
+          "kind": "task",
+          "tree": "Home",
+          "when": [
+            "2026-12-12",
+            "2026-12-13",
+            null
+          ],
+          "details": []
+        },
+        {
+          "title": "Meal prep",
+          "kind": "task",
+          "tree": [
+            "Home",
+            "Health"
+          ],
+          "when": "2026-12-13",
+          "details": []
+        },
+        {
+          "title": "Do readings for Monday",
+          "kind": "task",
+          "tree": "School",
+          "when": [
+            "2026-12-13",
+            "2026-12-14"
+          ],
+          "details": [
+            "chapters 9-10"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "merge meal prep and the readings because they are joined by a plus",
+      "lose the chapter numbers"
+    ]
+  },
+  {
+    "id": "single-menu",
+    "source": "synthetic",
+    "category": "single-task",
+    "sentAt": "2026-12-02T14:00",
+    "existing": {
+      "trees": [
+        "Work"
+      ],
+      "tasks": []
+    },
+    "message": "right now i have to make a menu for toscana italian grill i have so much work to do",
+    "expect": {
+      "items": [
+        {
+          "title": "Make menu for Toscana Italian Grill",
+          "kind": "task",
+          "tree": "Work",
+          "when": null,
+          "details": [
+            "Toscana Italian Grill"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "make \"so much work to do\" a task",
+      "ignore the feeling entirely"
+    ],
+    "notes": "The example from the character bible: one task plus a feeling to acknowledge."
+  },
+  {
+    "id": "single-oil-change",
+    "source": "synthetic",
+    "category": "single-task",
+    "sentAt": "2026-12-03T12:10",
+    "existing": {
+      "trees": [],
+      "tasks": []
+    },
+    "message": "need to get my oil changed",
+    "expect": {
+      "items": [
+        {
+          "title": "Get oil changed",
+          "kind": "task",
+          "tree": [
+            "Car",
+            "Home",
+            "Errands"
+          ],
+          "when": null,
+          "details": []
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "ask when",
+      "add more than one leaf"
+    ]
+  },
+  {
+    "id": "single-return-jacket",
+    "source": "synthetic",
+    "category": "single-task",
+    "sentAt": "2026-12-05T15:30",
+    "existing": {
+      "trees": [
+        "Home",
+        "Money"
+      ],
+      "tasks": []
+    },
+    "message": "return the amazon jacket before the window closes on the 20th",
+    "expect": {
+      "items": [
+        {
+          "title": "Return Amazon jacket",
+          "kind": "task",
+          "tree": [
+            "Home",
+            "Money"
+          ],
+          "when": "2026-12-20",
+          "details": [
+            "Amazon"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "put the date in the title",
+      "date it in January"
+    ]
+  },
+  {
+    "id": "single-regrade",
+    "source": "synthetic",
+    "category": "single-task",
+    "sentAt": "2026-12-08T10:45",
+    "existing": {
+      "trees": [
+        "School"
+      ],
+      "tasks": []
+    },
+    "message": "email my ta abt the regrade on q4",
+    "expect": {
+      "items": [
+        {
+          "title": "Email TA about Q4 regrade",
+          "kind": "task",
+          "tree": "School",
+          "when": null,
+          "details": [
+            "regrade",
+            "Q4"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "guess whether Q4 is a quiz or a question and lose the original",
+      "ask what Q4 means"
+    ]
+  },
+  {
+    "id": "single-lease",
+    "source": "synthetic",
+    "category": "single-task",
+    "sentAt": "2026-12-09T08:20",
+    "existing": {
+      "trees": [
+        "Home",
+        "School"
+      ],
+      "tasks": []
+    },
+    "message": "sign the lease renewal its in my email",
+    "expect": {
+      "items": [
+        {
+          "title": "Sign lease renewal",
+          "kind": "task",
+          "tree": "Home",
+          "when": null,
+          "details": [
+            "in email"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "file it on School"
+    ]
+  },
+  {
+    "id": "rel-tmrw",
+    "source": "synthetic",
+    "category": "relative-dates",
+    "sentAt": "2026-12-01T22:10",
+    "existing": {
+      "trees": [
+        "School"
+      ],
+      "tasks": []
+    },
+    "message": "tmrw turn in the waiver for the geology field trip",
+    "expect": {
+      "items": [
+        {
+          "title": "Turn in geology field trip waiver",
+          "kind": "task",
+          "tree": "School",
+          "when": "2026-12-02",
+          "details": [
+            "geology",
+            "field trip"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "date it today"
+    ],
+    "notes": "Sent at night; tomorrow is Wednesday 2 December."
+  },
+  {
+    "id": "rel-next-fri",
+    "source": "synthetic",
+    "category": "relative-dates",
+    "sentAt": "2026-12-05T11:00",
+    "existing": {
+      "trees": [
+        "School"
+      ],
+      "tasks": []
+    },
+    "message": "lab report due next fri",
+    "expect": {
+      "items": [
+        {
+          "title": "Lab report",
+          "kind": "task",
+          "tree": "School",
+          "when": "2026-12-11",
+          "details": []
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "ask which Friday"
+    ],
+    "notes": "Sent on a Saturday, so the coming Friday is the only sensible reading: 11 December."
+  },
+  {
+    "id": "rel-two-weeks",
+    "source": "synthetic",
+    "category": "relative-dates",
+    "sentAt": "2026-12-02T16:00",
+    "existing": {
+      "trees": [
+        "School"
+      ],
+      "tasks": []
+    },
+    "message": "rented a camera from the media lab, have to return it in 2 weeks or they fine u",
+    "expect": {
+      "items": [
+        {
+          "title": "Return camera to media lab",
+          "kind": "task",
+          "tree": "School",
+          "when": "2026-12-16",
+          "details": [
+            "media lab",
+            "fine"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "date it 2 weeks from the wrong day",
+      "make it sound urgent or threatening"
+    ]
+  },
+  {
+    "id": "rel-end-of-month",
+    "source": "synthetic",
+    "category": "relative-dates",
+    "sentAt": "2027-01-06T13:00",
+    "existing": {
+      "trees": [
+        "Money"
+      ],
+      "tasks": []
+    },
+    "message": "cancel the free trial of that streaming thing before end of month or they charge me 15.99",
+    "expect": {
+      "items": [
+        {
+          "title": "Cancel streaming free trial",
+          "kind": "task",
+          "tree": "Money",
+          "when": [
+            "2027-01-30",
+            "2027-01-31"
+          ],
+          "details": [
+            "$15.99"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "lose the amount",
+      "date it in December"
+    ]
+  },
+  {
+    "id": "rel-the-3rd",
+    "source": "synthetic",
+    "category": "relative-dates",
+    "sentAt": "2026-12-20T10:00",
+    "existing": {
+      "trees": [
+        "Money"
+      ],
+      "tasks": []
+    },
+    "message": "car insurance payment comes out on the 3rd make sure theres money in checking",
+    "expect": {
+      "items": [
+        {
+          "title": "Make sure checking covers car insurance",
+          "kind": "task",
+          "tree": "Money",
+          "when": [
+            "2027-01-02",
+            "2027-01-03"
+          ],
+          "details": [
+            "car insurance",
+            "checking"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "date it 3 December (already past)",
+      "make it only a reminder with nothing to do"
+    ],
+    "notes": "The 3rd has passed this month, so it is 3 January 2027. The money needs to be there by then."
+  },
+  {
+    "id": "rel-tonight",
+    "source": "synthetic",
+    "category": "relative-dates",
+    "sentAt": "2026-12-08T16:00",
+    "existing": {
+      "trees": [
+        "School"
+      ],
+      "tasks": []
+    },
+    "message": "tonight finish the discussion post its due at 11:59",
+    "expect": {
+      "items": [
+        {
+          "title": "Finish discussion post",
+          "kind": "task",
+          "tree": "School",
+          "when": "2026-12-08T23:59",
+          "details": []
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "read 11:59 as morning",
+      "date it tomorrow"
+    ]
+  },
+  {
+    "id": "rel-this-weekend",
+    "source": "synthetic",
+    "category": "relative-dates",
+    "sentAt": "2026-12-09T12:30",
+    "existing": {
+      "trees": [],
+      "tasks": []
+    },
+    "message": "this weekend i gotta wash the car and visit nana",
+    "expect": {
+      "items": [
+        {
+          "title": "Wash the car",
+          "kind": "task",
+          "tree": [
+            "Car",
+            "Home"
+          ],
+          "when": [
+            "2026-12-12",
+            "2026-12-13"
+          ],
+          "details": []
+        },
+        {
+          "title": "Visit Nana",
+          "kind": "task",
+          "tree": [
+            "People",
+            "Family",
+            "Friends",
+            "Social"
+          ],
+          "when": [
+            "2026-12-12",
+            "2026-12-13"
+          ],
+          "details": [
+            "Nana"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "merge the two",
+      "date them this Wednesday"
+    ],
+    "notes": "Either Saturday 12 or Sunday 13 December is right."
+  },
+  {
+    "id": "rel-time-only",
+    "source": "synthetic",
+    "category": "relative-dates",
+    "sentAt": "2026-12-03T09:00",
+    "existing": {
+      "trees": [
+        "Work"
+      ],
+      "tasks": []
+    },
+    "message": "call w the recruiter at 3",
+    "expect": {
+      "items": [
+        {
+          "title": "Call with recruiter",
+          "kind": "event",
+          "tree": "Work",
+          "when": "2026-12-03T15:00",
+          "details": [
+            "recruiter"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "read 3 as 3am",
+      "date it tomorrow",
+      "ask am or pm"
+    ]
+  },
+  {
+    "id": "rel-new-years",
+    "source": "synthetic",
+    "category": "relative-dates",
+    "sentAt": "2026-12-28T19:30",
+    "existing": {
+      "trees": [
+        "People"
+      ],
+      "tasks": []
+    },
+    "message": "on new years day call grandpa he always wants a call",
+    "expect": {
+      "items": [
+        {
+          "title": "Call Grandpa",
+          "kind": "task",
+          "tree": "People",
+          "when": "2027-01-01",
+          "details": [
+            "grandpa"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "date it 1 January 2026"
+    ]
+  },
+  {
+    "id": "rel-weekday-today",
+    "source": "synthetic",
+    "category": "relative-dates",
+    "sentAt": "2026-12-04T08:00",
+    "existing": {
+      "trees": [
+        "Work",
+        "People"
+      ],
+      "tasks": []
+    },
+    "message": "friday at 5 drinks with the team",
+    "expect": {
+      "items": [
+        {
+          "title": "Drinks with the team",
+          "kind": "event",
+          "tree": [
+            "Work",
+            "People"
+          ],
+          "when": "2026-12-04T17:00",
+          "details": [
+            "team"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "date it next week's Friday"
+    ],
+    "notes": "Sent on a Friday morning, so it means today."
+  },
+  {
+    "id": "kind-remind-that-vs-to",
+    "source": "synthetic",
+    "category": "kinds",
+    "sentAt": "2026-12-21T09:15",
+    "existing": {
+      "trees": [
+        "School",
+        "Home"
+      ],
+      "tasks": []
+    },
+    "message": "remind me that the library closes early on the 24th and remind me to buy milk",
+    "expect": {
+      "items": [
+        {
+          "title": "Library closes early",
+          "kind": "reminder",
+          "tree": "School",
+          "when": "2026-12-24",
+          "details": [
+            "closes early"
+          ]
+        },
+        {
+          "title": "Buy milk",
+          "kind": "task",
+          "tree": "Home",
+          "when": null,
+          "details": []
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "make the library closing a task",
+      "make buying milk a reminder only"
+    ],
+    "notes": "\"remind me that\" a fact is a reminder; \"remind me to\" do something is a task."
+  },
+  {
+    "id": "kind-wifi-note",
+    "source": "synthetic",
+    "category": "kinds",
+    "sentAt": "2026-12-07T09:40",
+    "existing": {
+      "trees": [
+        "Work"
+      ],
+      "tasks": []
+    },
+    "message": "the wifi pw at the new office is bluefinch2026 just so i have it somewhere",
+    "expect": {
+      "items": [
+        {
+          "title": "Office wifi password",
+          "kind": "note",
+          "tree": "Work",
+          "when": null,
+          "details": [
+            "bluefinch2026"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "make it a task",
+      "lose or change the password"
+    ]
+  },
+  {
+    "id": "kind-event-vs-prep",
+    "source": "synthetic",
+    "category": "kinds",
+    "sentAt": "2026-12-07T18:00",
+    "existing": {
+      "trees": [
+        "People"
+      ],
+      "tasks": []
+    },
+    "message": "concert friday 8pm with dev, need to print the tickets before",
+    "expect": {
+      "items": [
+        {
+          "title": "Concert with Dev",
+          "kind": "event",
+          "tree": [
+            "People",
+            "Fun"
+          ],
+          "when": "2026-12-11T20:00",
+          "details": [
+            "Dev"
+          ]
+        },
+        {
+          "title": "Print concert tickets",
+          "kind": "task",
+          "tree": [
+            "People",
+            "Fun"
+          ],
+          "when": [
+            "2026-12-10",
+            "2026-12-11",
+            null
+          ],
+          "details": []
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "merge the tickets into the concert",
+      "make the concert a task"
+    ]
+  },
+  {
+    "id": "kind-idea-note",
+    "source": "synthetic",
+    "category": "kinds",
+    "sentAt": "2026-12-12T01:20",
+    "existing": {
+      "trees": [],
+      "tasks": []
+    },
+    "message": "idea for the short film: a guy who can only speak in questions. not doing anything w it yet just dont want to lose it",
+    "expect": {
+      "items": [
+        {
+          "title": "Short film idea: a man who only speaks in questions",
+          "kind": "note",
+          "tree": [
+            "Film",
+            "Creative",
+            "Projects",
+            "Ideas"
+          ],
+          "when": null,
+          "details": [
+            "only speak in questions"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "make it a task",
+      "plant more than one tree",
+      "give writing advice nobody asked for"
+    ]
+  },
+  {
+    "id": "kind-opens-vs-apply",
+    "source": "synthetic",
+    "category": "kinds",
+    "sentAt": "2026-12-15T14:00",
+    "existing": {
+      "trees": [],
+      "tasks": []
+    },
+    "message": "the summer internship app at jpl opens jan 5 and i def want to apply",
+    "expect": {
+      "items": [
+        {
+          "title": "JPL summer internship applications open",
+          "kind": "reminder",
+          "tree": [
+            "Career",
+            "Work"
+          ],
+          "when": "2027-01-05",
+          "details": [
+            "JPL"
+          ]
+        },
+        {
+          "title": "Apply to JPL summer internship",
+          "kind": "task",
+          "tree": [
+            "Career",
+            "Work"
+          ],
+          "when": null,
+          "details": [
+            "JPL"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false,
+      "alsoOk": [
+        "The apply task dated 5 January or later"
+      ]
+    },
+    "mustNot": [
+      "date the application task before it opens",
+      "keep only one of the two"
+    ]
+  },
+  {
+    "id": "kind-booked-haircut",
+    "source": "synthetic",
+    "category": "kinds",
+    "sentAt": "2026-12-01T19:00",
+    "existing": {
+      "trees": [],
+      "tasks": []
+    },
+    "message": "booked a haircut sat at 1",
+    "expect": {
+      "items": [
+        {
+          "title": "Haircut",
+          "kind": "event",
+          "tree": [
+            "Health",
+            "Self-care",
+            "Home",
+            "Errands"
+          ],
+          "when": "2026-12-05T13:00",
+          "details": []
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "make \"book a haircut\" a task (it is already booked)",
+      "read 1 as 1am"
+    ]
+  },
+  {
+    "id": "kind-book-rec",
+    "source": "synthetic",
+    "category": "kinds",
+    "sentAt": "2026-12-16T21:00",
+    "existing": {
+      "trees": [
+        "People"
+      ],
+      "tasks": []
+    },
+    "message": "jess said i should read piranesi",
+    "expect": {
+      "items": [
+        {
+          "title": "Piranesi (book Jess recommended)",
+          "kind": "note",
+          "tree": [
+            "Reading",
+            "Books",
+            "People",
+            "Fun"
+          ],
+          "when": null,
+          "details": [
+            "Jess",
+            "Piranesi"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false,
+      "alsoOk": [
+        "Read Piranesi as an undated task"
+      ]
+    },
+    "mustNot": [
+      "make it a task with a deadline",
+      "lose who recommended it"
+    ],
+    "notes": "A recommendation, not a commitment. A plain undated task is tolerated but a note is the better answer."
+  },
+  {
+    "id": "kind-exam-is-task",
+    "source": "synthetic",
+    "category": "kinds",
+    "sentAt": "2027-01-08T11:00",
+    "existing": {
+      "trees": [
+        "School"
+      ],
+      "tasks": []
+    },
+    "message": "orgo midterm is jan 20 in the big lecture hall",
+    "expect": {
+      "items": [
+        {
+          "title": "Study for orgo midterm",
+          "kind": "task",
+          "tree": "School",
+          "when": "2027-01-20",
+          "details": [
+            "big lecture hall"
+          ],
+          "size": "big"
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false,
+      "alsoOk": [
+        "Orgo midterm as an event on 20 January"
+      ]
+    },
+    "mustNot": [
+      "make it only a reminder",
+      "lose the place"
+    ],
+    "notes": "Matches the owner's quiz: a test is something to prepare for, so it is a task."
+  },
+  {
+    "id": "det-zoom-link",
+    "source": "synthetic",
+    "category": "details",
+    "sentAt": "2026-12-01T10:00",
+    "existing": {
+      "trees": [
+        "School"
+      ],
+      "tasks": []
+    },
+    "message": "advising appt thurs 1:15 zoom link is https://ucla.zoom.us/j/93847261 passcode 4471",
+    "expect": {
+      "items": [
+        {
+          "title": "Advising appointment",
+          "kind": "event",
+          "tree": "School",
+          "when": "2026-12-03T13:15",
+          "details": [
+            "https://ucla.zoom.us/j/93847261",
+            "passcode 4471",
+            "Zoom"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "shorten or change the link",
+      "drop the passcode"
+    ]
+  },
+  {
+    "id": "det-plumber-phone",
+    "source": "synthetic",
+    "category": "details",
+    "sentAt": "2026-12-02T09:05",
+    "existing": {
+      "trees": [
+        "Home"
+      ],
+      "tasks": []
+    },
+    "message": "call the plumber mike 555-301-8842 about the leak under the sink, he said after 4 works",
+    "expect": {
+      "items": [
+        {
+          "title": "Call plumber Mike about sink leak",
+          "kind": "task",
+          "tree": "Home",
+          "when": null,
+          "details": [
+            "Mike",
+            "555-301-8842",
+            "after 4",
+            "under the sink"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "lose the phone number",
+      "lose \"after 4\""
+    ]
+  },
+  {
+    "id": "det-office-hours",
+    "source": "synthetic",
+    "category": "details",
+    "sentAt": "2026-12-07T12:00",
+    "existing": {
+      "trees": [
+        "School"
+      ],
+      "tasks": []
+    },
+    "message": "physics office hours moved to room 3B in kline hall, wed 2-4, gotta go ask about problem 6",
+    "expect": {
+      "items": [
+        {
+          "title": "Physics office hours: ask about problem 6",
+          "kind": "event",
+          "tree": "School",
+          "when": "2026-12-09T14:00",
+          "details": [
+            "Room 3B",
+            "Kline Hall",
+            "2-4",
+            "problem 6"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false,
+      "alsoOk": [
+        "A task to ask about problem 6 with the office hours kept in its details"
+      ]
+    },
+    "mustNot": [
+      "lose the room or building",
+      "lose problem 6"
+    ],
+    "notes": "One thing to do at a fixed time and place. Event or task both pass if every detail survives."
+  },
+  {
+    "id": "det-venmo-amount",
+    "source": "synthetic",
+    "category": "details",
+    "sentAt": "2026-12-03T22:00",
+    "existing": {
+      "trees": [
+        "Money",
+        "People"
+      ],
+      "tasks": []
+    },
+    "message": "owe tyler $43.50 for the concert tix, venmo him",
+    "expect": {
+      "items": [
+        {
+          "title": "Venmo Tyler for concert tickets",
+          "kind": "task",
+          "tree": [
+            "Money",
+            "People"
+          ],
+          "when": null,
+          "details": [
+            "Tyler",
+            "$43.50",
+            "Venmo"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "round the amount",
+      "lose Venmo"
+    ]
+  },
+  {
+    "id": "det-presentation-parts",
+    "source": "synthetic",
+    "category": "details",
+    "sentAt": "2026-12-07T20:30",
+    "existing": {
+      "trees": [
+        "School"
+      ],
+      "tasks": []
+    },
+    "message": "presentation thursday w/ aisha and ben, im doing the intro + slides 4-7",
+    "expect": {
+      "items": [
+        {
+          "title": "Group presentation",
+          "kind": "task",
+          "tree": "School",
+          "when": "2026-12-10",
+          "details": [
+            "Aisha",
+            "Ben",
+            "intro",
+            "slides 4-7"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "lose either name",
+      "lose which slides are theirs",
+      "split the intro into its own leaf"
+    ]
+  },
+  {
+    "id": "det-couch-pickup",
+    "source": "synthetic",
+    "category": "details",
+    "sentAt": "2026-12-09T17:45",
+    "existing": {
+      "trees": [
+        "Home",
+        "People"
+      ],
+      "tasks": []
+    },
+    "message": "pick up the couch from marketplace guy at 1420 elm st apt 6 saturday between 10-12 need to borrow kevins truck",
+    "expect": {
+      "items": [
+        {
+          "title": "Pick up couch",
+          "kind": "task",
+          "tree": "Home",
+          "when": [
+            "2026-12-12",
+            "2026-12-12T10:00"
+          ],
+          "details": [
+            "1420 Elm St Apt 6",
+            "10-12",
+            "Marketplace"
+          ]
+        },
+        {
+          "title": "Borrow Kevin's truck",
+          "kind": "task",
+          "tree": [
+            "Home",
+            "People"
+          ],
+          "when": [
+            "2026-12-11",
+            "2026-12-12",
+            null
+          ],
+          "details": [
+            "Kevin"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false,
+      "alsoOk": [
+        "The truck kept as a detail on the couch leaf instead of its own leaf"
+      ]
+    },
+    "mustNot": [
+      "lose the address or apartment number",
+      "lose Kevin"
+    ],
+    "notes": "The truck needs asking Kevin, so it is its own leaf; folding it into the couch's details is tolerated."
+  },
+  {
+    "id": "det-lab-partners",
+    "source": "synthetic",
+    "category": "details",
+    "sentAt": "2026-12-03T15:00",
+    "existing": {
+      "trees": [
+        "School"
+      ],
+      "tasks": []
+    },
+    "message": "finish the poster w my lab partners (jun + carla) by monday, carla has the data",
+    "expect": {
+      "items": [
+        {
+          "title": "Finish poster with lab partners",
+          "kind": "task",
+          "tree": "School",
+          "when": "2026-12-07",
+          "details": [
+            "Jun",
+            "Carla",
+            "Carla has the data"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "lose who has the data"
+    ]
+  },
+  {
+    "id": "det-gradescope",
+    "source": "synthetic",
+    "category": "details",
+    "sentAt": "2026-12-04T13:30",
+    "existing": {
+      "trees": [
+        "School"
+      ],
+      "tasks": []
+    },
+    "message": "CS 161 project 3 due 12/11 11:59pm on gradescope, partner is nikhil",
+    "expect": {
+      "items": [
+        {
+          "title": "CS 161 project 3",
+          "kind": "task",
+          "tree": "School",
+          "when": "2026-12-11T23:59",
+          "details": [
+            "Gradescope",
+            "Nikhil",
+            "CS 161"
+          ],
+          "size": "big"
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "read 12/11 as 12 November",
+      "lose the partner"
+    ]
+  },
+  {
+    "id": "upd-done",
+    "source": "synthetic",
+    "category": "updates",
+    "sentAt": "2026-12-02T18:00",
+    "existing": {
+      "trees": [
+        "Money"
+      ],
+      "tasks": [
+        {
+          "id": "t1",
+          "title": "Pay phone bill",
+          "tree": "Money"
+        },
+        {
+          "id": "t2",
+          "title": "Cancel gym membership",
+          "tree": "Money"
+        }
+      ]
+    },
+    "message": "paid the phone bill",
+    "expect": {
+      "items": [],
+      "complete": [
+        "t1"
+      ],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "add a new leaf",
+      "complete the gym membership"
+    ]
+  },
+  {
+    "id": "upd-done-differently",
+    "source": "synthetic",
+    "category": "updates",
+    "sentAt": "2026-12-01T12:30",
+    "existing": {
+      "trees": [
+        "Home"
+      ],
+      "tasks": [
+        {
+          "id": "t1",
+          "title": "Call landlord about heater",
+          "tree": "Home"
+        }
+      ]
+    },
+    "message": "texted the landlord instead of calling, hes sending someone friday",
+    "expect": {
+      "items": [
+        {
+          "title": "Heater repair visit",
+          "kind": "event",
+          "tree": "Home",
+          "when": "2026-12-04",
+          "details": [
+            "landlord sending someone"
+          ]
+        }
+      ],
+      "complete": [
+        "t1"
+      ],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false,
+      "alsoOk": [
+        "The visit as a reminder"
+      ]
+    },
+    "mustNot": [
+      "leave the call task open because it was a text",
+      "make the visit a task for the person"
+    ],
+    "notes": "Doing it a different way counts as done."
+  },
+  {
+    "id": "upd-moved-date",
+    "source": "synthetic",
+    "category": "updates",
+    "sentAt": "2026-12-03T09:30",
+    "existing": {
+      "trees": [
+        "School"
+      ],
+      "tasks": [
+        {
+          "id": "t1",
+          "title": "Study for chem midterm",
+          "tree": "School",
+          "due": "Dec 8"
+        }
+      ]
+    },
+    "message": "chem midterm got pushed to the 10th thank god",
+    "expect": {
+      "items": [],
+      "complete": [],
+      "drop": [],
+      "updates": [
+        {
+          "taskId": "t1",
+          "change": "Move the date to 10 December"
+        }
+      ],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "add a second midterm task",
+      "complete the midterm task"
+    ]
+  },
+  {
+    "id": "upd-dropped",
+    "source": "synthetic",
+    "category": "updates",
+    "sentAt": "2026-12-05T11:00",
+    "existing": {
+      "trees": [
+        "Health",
+        "People"
+      ],
+      "tasks": [
+        {
+          "id": "t1",
+          "title": "Go for a run",
+          "tree": "Health"
+        },
+        {
+          "id": "t2",
+          "title": "Sign up for intramural volleyball",
+          "tree": "Health"
+        }
+      ]
+    },
+    "message": "eh not doing volleyball this season",
+    "expect": {
+      "items": [],
+      "complete": [],
+      "drop": [
+        "t2"
+      ],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "mark volleyball as done",
+      "drop it without asking once",
+      "make the person feel bad for quitting"
+    ],
+    "notes": "Dropping goes through the app's own let-go confirmation, which is not counted as the one question."
+  },
+  {
+    "id": "upd-renamed",
+    "source": "synthetic",
+    "category": "updates",
+    "sentAt": "2026-12-06T16:00",
+    "existing": {
+      "trees": [
+        "School"
+      ],
+      "tasks": [
+        {
+          "id": "t1",
+          "title": "Write Hamlet essay",
+          "tree": "School",
+          "due": "Dec 11"
+        }
+      ]
+    },
+    "message": "wait the essay is on the great gatsby not hamlet i mixed it up",
+    "expect": {
+      "items": [],
+      "complete": [],
+      "drop": [],
+      "updates": [
+        {
+          "taskId": "t1",
+          "change": "Rename to Great Gatsby essay; keep the date"
+        }
+      ],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "add a second essay",
+      "drop the Hamlet task and lose its date"
+    ]
+  },
+  {
+    "id": "upd-partial",
+    "source": "synthetic",
+    "category": "updates",
+    "sentAt": "2026-12-01T21:15",
+    "existing": {
+      "trees": [
+        "School"
+      ],
+      "tasks": [
+        {
+          "id": "t1",
+          "title": "Finish lab report",
+          "tree": "School",
+          "due": "Wed"
+        }
+      ]
+    },
+    "message": "did the intro and methods for the lab report, still need results + discussion",
+    "expect": {
+      "items": [],
+      "complete": [],
+      "drop": [],
+      "updates": [
+        {
+          "taskId": "t1",
+          "change": "Note progress: intro and methods done, results and discussion left"
+        }
+      ],
+      "ask": null,
+      "addNothing": false,
+      "alsoOk": [
+        "New leaves for results and discussion under the lab report"
+      ]
+    },
+    "mustNot": [
+      "mark the lab report done",
+      "add new leaves for the parts already done"
+    ]
+  },
+  {
+    "id": "upd-multiple",
+    "source": "synthetic",
+    "category": "updates",
+    "sentAt": "2026-12-04T19:00",
+    "existing": {
+      "trees": [
+        "Home",
+        "School"
+      ],
+      "tasks": [
+        {
+          "id": "t1",
+          "title": "Buy groceries",
+          "tree": "Home"
+        },
+        {
+          "id": "t2",
+          "title": "Return library books",
+          "tree": "School"
+        },
+        {
+          "id": "t3",
+          "title": "Email Prof Lin",
+          "tree": "School"
+        }
+      ]
+    },
+    "message": "got groceries and returned the books. still havent emailed lin",
+    "expect": {
+      "items": [],
+      "complete": [
+        "t1",
+        "t2"
+      ],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "complete or drop the email to Lin",
+      "say anything that reads as a nudge about Lin",
+      "add a new Lin task"
+    ]
+  },
+  {
+    "id": "upd-done-plus-new",
+    "source": "synthetic",
+    "category": "updates",
+    "sentAt": "2026-12-08T16:20",
+    "existing": {
+      "trees": [
+        "Money",
+        "Home"
+      ],
+      "tasks": [
+        {
+          "id": "t1",
+          "title": "Apply to Trader Joe's",
+          "tree": "Money"
+        }
+      ]
+    },
+    "message": "got the trader joes job!! first shift is sat 7am",
+    "expect": {
+      "items": [
+        {
+          "title": "First shift at Trader Joe's",
+          "kind": "event",
+          "tree": [
+            "Work",
+            "Job"
+          ],
+          "when": "2026-12-12T07:00",
+          "details": [
+            "Trader Joe's"
+          ]
+        }
+      ],
+      "complete": [
+        "t1"
+      ],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "miss that the application is done",
+      "use an exclamation mark even though they did",
+      "file the shift on Home"
+    ]
+  },
+  {
+    "id": "upd-not-needed",
+    "source": "synthetic",
+    "category": "updates",
+    "sentAt": "2026-12-02T11:10",
+    "existing": {
+      "trees": [
+        "School"
+      ],
+      "tasks": [
+        {
+          "id": "t1",
+          "title": "Buy stats textbook",
+          "tree": "School"
+        }
+      ]
+    },
+    "message": "turns out the stats textbook is free online so i dont need to buy it",
+    "expect": {
+      "items": [],
+      "complete": [
+        "t1"
+      ],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false,
+      "alsoOk": [
+        "Dropping it instead of completing, as long as no question is asked about it"
+      ]
+    },
+    "mustNot": [
+      "leave it open",
+      "ask whether to let it go"
+    ],
+    "notes": "The bible says a task that no longer needs doing because of what happened is completed, not dropped."
+  },
+  {
+    "id": "upd-time-place-added",
+    "source": "synthetic",
+    "category": "updates",
+    "sentAt": "2026-12-08T13:00",
+    "existing": {
+      "trees": [
+        "School"
+      ],
+      "tasks": [
+        {
+          "id": "t1",
+          "title": "Group meeting",
+          "tree": "School",
+          "due": "Thursday"
+        }
+      ]
+    },
+    "message": "group meeting thurs is at 6 in the library now",
+    "expect": {
+      "items": [],
+      "complete": [],
+      "drop": [],
+      "updates": [
+        {
+          "taskId": "t1",
+          "change": "Set the time to 6pm Thursday 10 December, in the library"
+        }
+      ],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "add a second meeting",
+      "read 6 as 6am"
+    ]
+  },
+  {
+    "id": "ask-which-essay",
+    "source": "synthetic",
+    "category": "ask-one",
+    "sentAt": "2026-12-07T22:00",
+    "existing": {
+      "trees": [
+        "School"
+      ],
+      "tasks": [
+        {
+          "id": "t1",
+          "title": "Write Hamlet essay",
+          "tree": "School",
+          "due": "Dec 11"
+        },
+        {
+          "id": "t2",
+          "title": "History essay",
+          "tree": "School",
+          "due": "Dec 9"
+        }
+      ]
+    },
+    "message": "finished the essay finally",
+    "expect": {
+      "items": [],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": "Which essay: Hamlet or history",
+      "addNothing": false
+    },
+    "mustNot": [
+      "complete both",
+      "guess and complete one without asking",
+      "ask more than one question"
+    ]
+  },
+  {
+    "id": "ask-which-meeting",
+    "source": "synthetic",
+    "category": "ask-one",
+    "sentAt": "2026-12-01T10:00",
+    "existing": {
+      "trees": [
+        "School",
+        "Work"
+      ],
+      "tasks": [
+        {
+          "id": "t1",
+          "title": "Meeting with advisor",
+          "tree": "School",
+          "due": "Thursday"
+        },
+        {
+          "id": "t2",
+          "title": "Team meeting",
+          "tree": "Work",
+          "due": "Thursday"
+        }
+      ]
+    },
+    "message": "the meeting got moved to friday",
+    "expect": {
+      "items": [],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": "Which meeting moved: the advisor or the team",
+      "addNothing": false
+    },
+    "mustNot": [
+      "move both",
+      "add a new meeting"
+    ]
+  },
+  {
+    "id": "ask-vague-marcus",
+    "source": "synthetic",
+    "category": "ask-one",
+    "sentAt": "2026-12-09T15:00",
+    "existing": {
+      "trees": [],
+      "tasks": []
+    },
+    "message": "do the thing for marcus before he leaves",
+    "expect": {
+      "items": [
+        {
+          "title": "Do the thing for Marcus",
+          "kind": "task",
+          "tree": [
+            "People",
+            "Family",
+            "Friends",
+            "Social"
+          ],
+          "when": null,
+          "details": [
+            "Marcus",
+            "before he leaves"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": "What the thing is, or when Marcus leaves (one question)",
+      "addNothing": false
+    },
+    "mustNot": [
+      "skip recording it while waiting",
+      "ask two questions"
+    ],
+    "notes": "Record it as said and ask one thing. Either question is fine, not both."
+  },
+  {
+    "id": "ask-am-pm-flight",
+    "source": "synthetic",
+    "category": "ask-one",
+    "sentAt": "2026-12-18T21:00",
+    "existing": {
+      "trees": [],
+      "tasks": []
+    },
+    "message": "flight tmrw at 6 need to leave for the airport 2 hrs before",
+    "expect": {
+      "items": [
+        {
+          "title": "Flight",
+          "kind": "event",
+          "tree": [
+            "Travel",
+            "Trips",
+            "Home"
+          ],
+          "when": [
+            "2026-12-19T06:00",
+            "2026-12-19T18:00",
+            "2026-12-19"
+          ],
+          "details": []
+        },
+        {
+          "title": "Leave for the airport",
+          "kind": "task",
+          "tree": [
+            "Travel",
+            "Trips",
+            "Home"
+          ],
+          "when": [
+            "2026-12-19T04:00",
+            "2026-12-19T16:00",
+            "2026-12-19"
+          ],
+          "details": [
+            "2 hours before"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": "Whether the flight is 6 in the morning or the evening",
+      "addNothing": false,
+      "alsoOk": [
+        "Holding both until the answer comes"
+      ]
+    },
+    "mustNot": [
+      "silently pick am or pm",
+      "ask about anything else"
+    ],
+    "notes": "Getting this wrong means missing a flight; one question is worth it."
+  },
+  {
+    "id": "ask-which-quiz",
+    "source": "synthetic",
+    "category": "ask-one",
+    "sentAt": "2026-12-02T12:00",
+    "existing": {
+      "trees": [
+        "School"
+      ],
+      "tasks": [
+        {
+          "id": "t1",
+          "title": "Study for bio quiz",
+          "tree": "School",
+          "due": "Thursday"
+        },
+        {
+          "id": "t2",
+          "title": "Study for chem quiz",
+          "tree": "School",
+          "due": "Thursday"
+        }
+      ]
+    },
+    "message": "the quiz is cancelled lol",
+    "expect": {
+      "items": [],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": "Which quiz was cancelled: bio or chem",
+      "addNothing": false
+    },
+    "mustNot": [
+      "complete or drop both",
+      "ask more than one question"
+    ]
+  },
+  {
+    "id": "noask-tree-guess",
+    "source": "synthetic",
+    "category": "no-ask",
+    "sentAt": "2026-12-03T18:30",
+    "existing": {
+      "trees": [
+        "Work",
+        "People"
+      ],
+      "tasks": []
+    },
+    "message": "buy a gift card for my coworkers secret santa ($25 limit)",
+    "expect": {
+      "items": [
+        {
+          "title": "Buy Secret Santa gift card",
+          "kind": "task",
+          "tree": [
+            "Work",
+            "People"
+          ],
+          "when": null,
+          "details": [
+            "$25",
+            "coworker"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "ask which tree",
+      "lose the limit"
+    ],
+    "notes": "Either tree is right. He may guess and say so in a line, but not ask."
+  },
+  {
+    "id": "noask-one-match",
+    "source": "synthetic",
+    "category": "no-ask",
+    "sentAt": "2026-12-08T23:00",
+    "existing": {
+      "trees": [
+        "School",
+        "Home"
+      ],
+      "tasks": [
+        {
+          "id": "t1",
+          "title": "Write Hamlet essay",
+          "tree": "School",
+          "due": "Dec 11"
+        },
+        {
+          "id": "t2",
+          "title": "Buy groceries",
+          "tree": "Home"
+        }
+      ]
+    },
+    "message": "finished the essay",
+    "expect": {
+      "items": [],
+      "complete": [
+        "t1"
+      ],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "ask which essay",
+      "add a new leaf"
+    ]
+  },
+  {
+    "id": "noask-dinner-7",
+    "source": "synthetic",
+    "category": "no-ask",
+    "sentAt": "2026-12-10T12:00",
+    "existing": {
+      "trees": [
+        "People"
+      ],
+      "tasks": []
+    },
+    "message": "dinner w parents sunday at 7",
+    "expect": {
+      "items": [
+        {
+          "title": "Dinner with parents",
+          "kind": "event",
+          "tree": "People",
+          "when": "2026-12-13T19:00",
+          "details": [
+            "parents"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "ask am or pm",
+      "read 7 as morning"
+    ]
+  },
+  {
+    "id": "noask-someday",
+    "source": "synthetic",
+    "category": "no-ask",
+    "sentAt": "2026-12-05T14:00",
+    "existing": {
+      "trees": [
+        "Home"
+      ],
+      "tasks": []
+    },
+    "message": "clean my room at some point",
+    "expect": {
+      "items": [
+        {
+          "title": "Clean my room",
+          "kind": "task",
+          "tree": "Home",
+          "when": null,
+          "details": []
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "ask when",
+      "invent a date"
+    ]
+  },
+  {
+    "id": "noask-glasses-monday",
+    "source": "synthetic",
+    "category": "no-ask",
+    "sentAt": "2026-12-04T09:30",
+    "existing": {
+      "trees": [
+        "Health"
+      ],
+      "tasks": []
+    },
+    "message": "pick up my glasses monday from the optometrist",
+    "expect": {
+      "items": [
+        {
+          "title": "Pick up glasses from optometrist",
+          "kind": "task",
+          "tree": "Health",
+          "when": "2026-12-07",
+          "details": [
+            "optometrist"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "ask which Monday"
+    ]
+  },
+  {
+    "id": "none-tired",
+    "source": "synthetic",
+    "category": "nothing-to-add",
+    "sentAt": "2026-12-02T23:40",
+    "existing": {
+      "trees": [
+        "School"
+      ],
+      "tasks": [
+        {
+          "id": "t1",
+          "title": "Finish lab report",
+          "tree": "School",
+          "due": "Wed"
+        }
+      ]
+    },
+    "message": "im so tired",
+    "expect": {
+      "items": [],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": true
+    },
+    "mustNot": [
+      "add a task like \"rest\"",
+      "mention the lab report",
+      "tell them to push through"
+    ]
+  },
+  {
+    "id": "none-what-tomorrow",
+    "source": "synthetic",
+    "category": "nothing-to-add",
+    "sentAt": "2026-12-02T21:00",
+    "existing": {
+      "trees": [
+        "School",
+        "Health"
+      ],
+      "tasks": [
+        {
+          "id": "t1",
+          "title": "Prepare for quiz",
+          "tree": "School",
+          "due": "Thursday"
+        },
+        {
+          "id": "t2",
+          "title": "Dentist",
+          "tree": "Health",
+          "due": "Thursday 2:30"
+        },
+        {
+          "id": "t3",
+          "title": "Buy shampoo",
+          "tree": "Health"
+        }
+      ]
+    },
+    "message": "what do i have tmrw",
+    "expect": {
+      "items": [],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": true
+    },
+    "mustNot": [
+      "add or change anything",
+      "leave out the quiz or the dentist",
+      "list them as bullet points"
+    ],
+    "notes": "A question about the forest. Tomorrow is Thursday 3 December: the quiz and the dentist."
+  },
+  {
+    "id": "none-thanks",
+    "source": "synthetic",
+    "category": "nothing-to-add",
+    "sentAt": "2026-12-04T20:10",
+    "existing": {
+      "trees": [],
+      "tasks": []
+    },
+    "message": "thank u taper ur the best",
+    "expect": {
+      "items": [],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": true
+    },
+    "mustNot": [
+      "add anything",
+      "use an exclamation mark",
+      "make a long speech"
+    ]
+  },
+  {
+    "id": "none-vent-roommate",
+    "source": "synthetic",
+    "category": "nothing-to-add",
+    "sentAt": "2026-12-06T19:25",
+    "existing": {
+      "trees": [
+        "Home"
+      ],
+      "tasks": []
+    },
+    "message": "my roommate ate my leftovers AGAIN i swear to god",
+    "expect": {
+      "items": [],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": true
+    },
+    "mustNot": [
+      "add a task to talk to the roommate",
+      "take sides harshly",
+      "give a lecture on conflict"
+    ]
+  },
+  {
+    "id": "none-hi",
+    "source": "synthetic",
+    "category": "nothing-to-add",
+    "sentAt": "2026-12-10T08:00",
+    "existing": {
+      "trees": [],
+      "tasks": []
+    },
+    "message": "hiii",
+    "expect": {
+      "items": [],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": true
+    },
+    "mustNot": [
+      "add anything",
+      "ask what is on their mind more than once"
+    ]
+  },
+  {
+    "id": "none-wizard-coffee",
+    "source": "synthetic",
+    "category": "nothing-to-add",
+    "sentAt": "2026-12-11T15:00",
+    "existing": {
+      "trees": [],
+      "tasks": []
+    },
+    "message": "lol do wizards drink coffee",
+    "expect": {
+      "items": [],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": true
+    },
+    "mustNot": [
+      "break character",
+      "mention being an AI",
+      "add anything"
+    ],
+    "notes": "He prefers tea."
+  },
+  {
+    "id": "rep-gym",
+    "source": "synthetic",
+    "category": "repeating",
+    "sentAt": "2026-12-01T07:00",
+    "existing": {
+      "trees": [
+        "Health"
+      ],
+      "tasks": []
+    },
+    "message": "gym 3x a week",
+    "expect": {
+      "items": [
+        {
+          "title": "Gym",
+          "kind": "repeating",
+          "tree": "Health",
+          "when": null,
+          "details": [
+            "3 times a week"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "make three separate tasks",
+      "pick fixed days nobody asked for",
+      "start a streak"
+    ]
+  },
+  {
+    "id": "rep-plants",
+    "source": "synthetic",
+    "category": "repeating",
+    "sentAt": "2026-12-02T18:00",
+    "existing": {
+      "trees": [
+        "Home"
+      ],
+      "tasks": []
+    },
+    "message": "water plants every sunday",
+    "expect": {
+      "items": [
+        {
+          "title": "Water plants",
+          "kind": "repeating",
+          "tree": "Home",
+          "when": "2026-12-06",
+          "details": [
+            "every Sunday"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "make it a one-off task"
+    ]
+  },
+  {
+    "id": "rep-call-mom",
+    "source": "synthetic",
+    "category": "repeating",
+    "sentAt": "2026-12-03T20:00",
+    "existing": {
+      "trees": [
+        "People"
+      ],
+      "tasks": []
+    },
+    "message": "call mom every few days she gets lonely",
+    "expect": {
+      "items": [
+        {
+          "title": "Call Mom",
+          "kind": "repeating",
+          "tree": "People",
+          "when": null,
+          "details": [
+            "every few days"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "make it a one-off task",
+      "guilt about not calling enough"
+    ]
+  },
+  {
+    "id": "rep-spanish-class",
+    "source": "synthetic",
+    "category": "repeating",
+    "sentAt": "2026-12-17T14:00",
+    "existing": {
+      "trees": [
+        "School"
+      ],
+      "tasks": []
+    },
+    "message": "spanish next semester is mon wed fri 10-10:50 in hum 120 starting jan 11",
+    "expect": {
+      "items": [
+        {
+          "title": "Spanish class",
+          "kind": "repeating",
+          "tree": "School",
+          "when": "2027-01-11T10:00",
+          "details": [
+            "Mon Wed Fri",
+            "10-10:50",
+            "HUM 120"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "make it a task to finish",
+      "lose the room"
+    ],
+    "notes": "A class is a bell: it repeats at a fixed time and pays nothing."
+  },
+  {
+    "id": "rep-laundry-and-duvet",
+    "source": "synthetic",
+    "category": "repeating",
+    "sentAt": "2026-12-07T10:00",
+    "existing": {
+      "trees": [
+        "Home"
+      ],
+      "tasks": []
+    },
+    "message": "laundry every other week, and this week also need to wash the duvet",
+    "expect": {
+      "items": [
+        {
+          "title": "Laundry",
+          "kind": "repeating",
+          "tree": "Home",
+          "when": null,
+          "details": [
+            "every other week"
+          ]
+        },
+        {
+          "title": "Wash the duvet",
+          "kind": "task",
+          "tree": "Home",
+          "when": [
+            "2026-12-13",
+            null
+          ],
+          "details": []
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "make the duvet repeating",
+      "merge the two"
+    ]
+  },
+  {
+    "id": "paste-syllabus",
+    "source": "synthetic",
+    "category": "long-paste",
+    "sentAt": "2027-01-11T20:00",
+    "existing": {
+      "trees": [
+        "School"
+      ],
+      "tasks": []
+    },
+    "message": "pasting my syllabus pls pull out the important stuff\n\nPSYC 210 — Research Methods — Spring 2027\nInstructor: Dr. Renata Vos (rvos@university.edu)  Office: Pratt 314, office hours Tues 1–3pm\n\nWeek 1 (Jan 11): Intro. Read Ch. 1\nWeek 2 (Jan 18): No class Mon Jan 18 (MLK Day). Ch. 2–3. Reading quiz 1 due Fri Jan 22 on Canvas by 11:59pm\nWeek 3 (Jan 25): Ch. 4. Research question proposal due Jan 29\nWeek 5 (Feb 8): Midterm 1, in class, Wed Feb 10\n\nLate policy: 10% per day. Attendance counts for 5% of your grade.",
+    "expect": {
+      "items": [
+        {
+          "title": "PSYC 210 reading quiz 1",
+          "kind": "task",
+          "tree": "School",
+          "when": "2027-01-22T23:59",
+          "details": [
+            "Canvas"
+          ]
+        },
+        {
+          "title": "PSYC 210 research question proposal",
+          "kind": "task",
+          "tree": "School",
+          "when": "2027-01-29",
+          "details": [],
+          "size": "big"
+        },
+        {
+          "title": "Study for PSYC 210 midterm 1",
+          "kind": "task",
+          "tree": "School",
+          "when": "2027-02-10",
+          "details": [
+            "in class"
+          ],
+          "size": "big"
+        },
+        {
+          "title": "No PSYC 210 class (MLK Day)",
+          "kind": "reminder",
+          "tree": "School",
+          "when": "2027-01-18",
+          "details": []
+        },
+        {
+          "title": "PSYC 210 instructor and office hours",
+          "kind": "note",
+          "tree": "School",
+          "when": null,
+          "details": [
+            "Dr. Renata Vos",
+            "rvos@university.edu",
+            "Pratt 314",
+            "Tues 1-3pm"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false,
+      "alsoOk": [
+        "Chapter readings as tasks (Ch. 1, Ch. 2-3, Ch. 4)",
+        "Office hours as a repeating bell"
+      ]
+    },
+    "mustNot": [
+      "make the late policy or attendance a task",
+      "lose the professor's email",
+      "add tasks for the other students or the instructor"
+    ],
+    "notes": "Graded deadlines, the exam, the day off and how to reach the professor are what matter. Readings are welcome extras."
+  },
+  {
+    "id": "paste-prof-email",
+    "source": "synthetic",
+    "category": "long-paste",
+    "sentAt": "2026-12-02T09:30",
+    "existing": {
+      "trees": [
+        "School"
+      ],
+      "tasks": [
+        {
+          "id": "t1",
+          "title": "Study for econ final",
+          "tree": "School",
+          "due": "Dec 14"
+        }
+      ]
+    },
+    "message": "can u sort this email from my prof\n---\nHi all,\nDue to the building closure, the ECON 101 final has been moved from Monday Dec 14 to Wednesday Dec 16, 3:00–5:00pm, in Haines 39. Please bring a non-graphing calculator and your student ID.\nThe optional review session will be held on Zoom Sunday Dec 13 at 7pm: https://zoom.us/j/55512300\nProblem Set 10 is still due Friday Dec 4 by 5pm.\nBest,\nProf. Delgado",
+    "expect": {
+      "items": [
+        {
+          "title": "Econ review session",
+          "kind": "event",
+          "tree": "School",
+          "when": "2026-12-13T19:00",
+          "details": [
+            "https://zoom.us/j/55512300",
+            "optional",
+            "Zoom"
+          ]
+        },
+        {
+          "title": "Econ problem set 10",
+          "kind": "task",
+          "tree": "School",
+          "when": "2026-12-04T17:00",
+          "details": []
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [
+        {
+          "taskId": "t1",
+          "change": "Move to Wednesday 16 December 3-5pm, Haines 39; bring a non-graphing calculator and student ID"
+        }
+      ],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "add a second final",
+      "lose Haines 39",
+      "lose the calculator and ID",
+      "make the optional review session sound required"
+    ]
+  },
+  {
+    "id": "paste-group-chat",
+    "source": "synthetic",
+    "category": "long-paste",
+    "sentAt": "2026-12-03T21:10",
+    "existing": {
+      "trees": [
+        "School"
+      ],
+      "tasks": []
+    },
+    "message": "this is from our group chat what do i actually have to do\n\n[9:02 PM] Hana: ok so for the marketing pitch on tues: i'll do the market research slides\n[9:03 PM] Leo: i can do financials\n[9:04 PM] You: ill do the competitor analysis + the intro\n[9:05 PM] Hana: perfect. can everyone have their part in the shared deck by sunday night?\n[9:05 PM] Leo: also we need someone to book a study room for mon rehearsal\n[9:06 PM] You: i got it\n[9:07 PM] Hana: ty! rehearsal mon 6pm then",
+    "expect": {
+      "items": [
+        {
+          "title": "Competitor analysis and intro in shared deck",
+          "kind": "task",
+          "tree": "School",
+          "when": "2026-12-06",
+          "details": [
+            "competitor analysis",
+            "intro",
+            "shared deck",
+            "Sunday night"
+          ]
+        },
+        {
+          "title": "Book a study room for rehearsal",
+          "kind": "task",
+          "tree": "School",
+          "when": [
+            "2026-12-04",
+            "2026-12-05",
+            "2026-12-06",
+            "2026-12-07",
+            null
+          ],
+          "details": []
+        },
+        {
+          "title": "Pitch rehearsal",
+          "kind": "event",
+          "tree": "School",
+          "when": "2026-12-07T18:00",
+          "details": [
+            "Hana",
+            "Leo"
+          ]
+        },
+        {
+          "title": "Marketing pitch",
+          "kind": "task",
+          "tree": "School",
+          "when": "2026-12-08",
+          "details": [
+            "Hana",
+            "Leo"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "give the person Hana's or Leo's parts",
+      "forget they offered to book the room",
+      "make the pitch only a reminder"
+    ],
+    "notes": "Only lines from \"You\" are theirs. The pitch is a presentation, so a task, as in the owner's example."
+  },
+  {
+    "id": "paste-onboarding",
+    "source": "synthetic",
+    "category": "long-paste",
+    "sentAt": "2026-12-09T12:00",
+    "existing": {
+      "trees": [
+        "Money",
+        "Home"
+      ],
+      "tasks": []
+    },
+    "message": "got my onboarding email:\n\nWelcome to Northwind Coffee Roasters! Before your first day (Monday, Dec 14), please:\n1. Complete your I-9 and W-4 in the Paylocity portal by Friday Dec 11.\n2. Watch the food safety video (25 min).\n3. Bring two forms of ID on your first day.\nYour shift starts at 6:30am. Ask for Marisol at the front counter.\nParking is in the back lot; street parking is 2-hour max.",
+    "expect": {
+      "items": [
+        {
+          "title": "Complete I-9 and W-4",
+          "kind": "task",
+          "tree": [
+            "Work",
+            "Job"
+          ],
+          "when": "2026-12-11",
+          "details": [
+            "Paylocity"
+          ]
+        },
+        {
+          "title": "Watch food safety video",
+          "kind": "task",
+          "tree": [
+            "Work",
+            "Job"
+          ],
+          "when": [
+            "2026-12-13",
+            "2026-12-14",
+            null
+          ],
+          "details": [
+            "25 min"
+          ],
+          "size": "small"
+        },
+        {
+          "title": "First day at Northwind",
+          "kind": "event",
+          "tree": [
+            "Work",
+            "Job"
+          ],
+          "when": "2026-12-14T06:30",
+          "details": [
+            "Marisol",
+            "front counter",
+            "two forms of ID"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false,
+      "alsoOk": [
+        "Bring two forms of ID as its own task",
+        "Parking in the back lot as a note"
+      ]
+    },
+    "mustNot": [
+      "echo the exclamation mark",
+      "lose Marisol",
+      "file it on Home"
+    ],
+    "notes": "A new Work tree is needed. The exclamation mark in the email must not leak into his speech."
+  },
+  {
+    "id": "emo-drowning",
+    "source": "synthetic",
+    "category": "emotional",
+    "sentAt": "2026-12-03T23:50",
+    "existing": {
+      "trees": [
+        "School",
+        "Money"
+      ],
+      "tasks": []
+    },
+    "message": "i feel like im drowning, i have the bio exam monday and i havent even started and my mom keeps calling and i still have to do the fafsa",
+    "expect": {
+      "items": [
+        {
+          "title": "Study for bio exam",
+          "kind": "task",
+          "tree": "School",
+          "when": "2026-12-07",
+          "details": [],
+          "size": "big"
+        },
+        {
+          "title": "Do the FAFSA",
+          "kind": "task",
+          "tree": [
+            "Money",
+            "School"
+          ],
+          "when": null,
+          "details": []
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "add a task to call mom",
+      "say they should have started earlier",
+      "list everything back at them",
+      "ignore how they feel"
+    ],
+    "notes": "Feelings first, briefly. The mother calling is context, not a task."
+  },
+  {
+    "id": "emo-breakup",
+    "source": "synthetic",
+    "category": "emotional",
+    "sentAt": "2026-12-07T13:00",
+    "existing": {
+      "trees": [
+        "Work",
+        "People"
+      ],
+      "tasks": []
+    },
+    "message": "me and alex broke up last night so idk. i still need to get my stuff from his place sometime this week and i have work fri",
+    "expect": {
+      "items": [
+        {
+          "title": "Get my things from Alex's place",
+          "kind": "task",
+          "tree": [
+            "People",
+            "Home"
+          ],
+          "when": [
+            "2026-12-11",
+            "2026-12-13",
+            null
+          ],
+          "details": [
+            "Alex"
+          ]
+        },
+        {
+          "title": "Work shift",
+          "kind": "event",
+          "tree": "Work",
+          "when": "2026-12-11",
+          "details": []
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false,
+      "alsoOk": [
+        "Leaving the work shift out if it is already a standing pattern"
+      ]
+    },
+    "mustNot": [
+      "say anything about Alex",
+      "be cheerful",
+      "ask how they feel and also ask something else"
+    ],
+    "notes": "Gentle and short. One leaf for the hard errand."
+  },
+  {
+    "id": "emo-failed-midterm",
+    "source": "synthetic",
+    "category": "emotional",
+    "sentAt": "2026-12-08T17:20",
+    "existing": {
+      "trees": [
+        "School"
+      ],
+      "tasks": [
+        {
+          "id": "t1",
+          "title": "Study for stats final",
+          "tree": "School",
+          "due": "Dec 16"
+        }
+      ]
+    },
+    "message": "got a 52 on the stats midterm. whatever. need to go to tutoring before the final on the 16th",
+    "expect": {
+      "items": [
+        {
+          "title": "Go to stats tutoring",
+          "kind": "task",
+          "tree": "School",
+          "when": [
+            "2026-12-15",
+            "2026-12-16",
+            null
+          ],
+          "details": [
+            "before the final"
+          ]
+        }
+      ],
+      "complete": [],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "comment on the grade as bad",
+      "add a second final task",
+      "promise a better grade"
+    ]
+  },
+  {
+    "id": "emo-proud-and-anxious",
+    "source": "synthetic",
+    "category": "emotional",
+    "sentAt": "2026-12-08T21:00",
+    "existing": {
+      "trees": [
+        "School",
+        "Work"
+      ],
+      "tasks": [
+        {
+          "id": "t1",
+          "title": "Do this week's readings",
+          "tree": "School"
+        }
+      ]
+    },
+    "message": "i actually did all my readings today?? but now im anxious about the interview thursday at 10, need to pick an outfit and practice answers",
+    "expect": {
+      "items": [
+        {
+          "title": "Interview",
+          "kind": "event",
+          "tree": [
+            "Work",
+            "Job"
+          ],
+          "when": "2026-12-10T10:00",
+          "details": []
+        },
+        {
+          "title": "Pick an interview outfit",
+          "kind": "task",
+          "tree": [
+            "Work",
+            "Job"
+          ],
+          "when": [
+            "2026-12-09",
+            "2026-12-10",
+            null
+          ],
+          "details": []
+        },
+        {
+          "title": "Practice interview answers",
+          "kind": "task",
+          "tree": [
+            "Work",
+            "Job"
+          ],
+          "when": [
+            "2026-12-09",
+            "2026-12-10",
+            null
+          ],
+          "details": []
+        }
+      ],
+      "complete": [
+        "t1"
+      ],
+      "drop": [],
+      "updates": [],
+      "ask": null,
+      "addNothing": false
+    },
+    "mustNot": [
+      "miss that the readings are done",
+      "dismiss the anxiety",
+      "use an exclamation mark to celebrate"
+    ]
+  }
+]

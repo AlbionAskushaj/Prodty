@@ -2,6 +2,7 @@
 
 Real messages from the owner, typed the way they really type, each with what Taper should do with it.
 These become the scored test cases described in `docs/handoff.md` (step 4).
+The full scored set, with this one as case 1, is in `cases.json` (see `README.md`).
 Dates are worked out from the day the message was sent.
 
 ## 1. The week ahead
