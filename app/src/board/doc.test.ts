@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import * as Y from 'yjs'
 import {
   addItem, addThing, createUndo, fallThings, growSheet, initBoard, patchThings, pickUp, progress, raise,
-  readMeta, readThing, setItemDone, setText, thingsOf,
+  readMeta, readThing, removeItem, setItemDone, setItemText, setText, thingsOf,
 } from './doc'
 import { FIRST_SHEET } from './types'
 
@@ -95,6 +95,29 @@ describe('board document', () => {
     addItem(doc, id, 'b', a)
     const t = get(doc, id)
     expect(t.kind === 'checklist' && t.items.map(i => i.text)).toEqual(['a', 'b', 'c'])
+  })
+
+  it('removeItem removes an empty line', () => {
+    const doc = fresh()
+    const id = addThing(doc, list())
+    addItem(doc, id, 'a')
+    const blank = addItem(doc, id, '')
+    removeItem(doc, id, blank)
+    const t = get(doc, id)
+    expect(t.kind === 'checklist' && t.items.map(i => i.text)).toEqual(['a'])
+  })
+
+  it('removeItem leaves a line that has words', () => {
+    const doc = fresh()
+    const id = addThing(doc, list())
+    const a = addItem(doc, id, 'keep me')
+    removeItem(doc, id, a)
+    let t = get(doc, id)
+    expect(t.kind === 'checklist' && t.items.map(i => i.text)).toEqual(['keep me'])
+    setItemText(doc, id, a, '')
+    removeItem(doc, id, a)
+    t = get(doc, id)
+    expect(t.kind === 'checklist' && t.items).toEqual([])
   })
 
   it('setText merges two people typing', () => {

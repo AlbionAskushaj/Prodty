@@ -174,11 +174,15 @@ export function setItemDone(doc: Y.Doc, checklistId: string, itemId: string, don
   if (item) doc.transact(() => item.set('done', done), LOCAL)
 }
 
+/** Only an empty line can go (Backspace in a blank line). A line with words is never deleted, so typed text is not lost. */
 export function removeItem(doc: Y.Doc, checklistId: string, itemId: string): void {
   const items = itemsOf(doc, checklistId)
   if (!items) return
   const at = findItem(items, itemId)
-  if (at >= 0) doc.transact(() => items.delete(at, 1), LOCAL)
+  if (at < 0) return
+  const text = items.get(at).get('text')
+  if (text instanceof Y.Text && text.length > 0) return
+  doc.transact(() => items.delete(at, 1), LOCAL)
 }
 
 export function setTimer(doc: Y.Doc, id: string, patch: { minutes?: number; endsAt?: number | null }): void {
@@ -245,7 +249,11 @@ export function progress(doc: Y.Doc): { done: number; total: number } {
   return { done, total }
 }
 
-/** Undo covers things only, and only this person's own changes. */
+/**
+ * Undo covers things only, and only this person's own changes. Undoing your own add does
+ * remove the thing from the document, which is not the same as removing it from the board:
+ * redo brings it back, and that is the one place a thing leaves the document.
+ */
 export function createUndo(doc: Y.Doc): Y.UndoManager {
   return new Y.UndoManager(thingsOf(doc), { trackedOrigins: new Set([LOCAL]), captureTimeout: 500 })
 }
