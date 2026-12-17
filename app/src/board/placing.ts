@@ -20,6 +20,9 @@ import type { BoardSnapshot } from './view'
 export const WRITING_W = 420
 const CHECKLIST_W = 260
 export const LINK_W = 240
+const KETTLE_W = 140
+/** The kettle's own height, to keep clear of what stands there. */
+const KETTLE_H = 160
 /** Placing again in the middle steps this far off whatever is already there. */
 const STEP = 24
 
@@ -290,9 +293,14 @@ export function usePlacing({ doc, act, camera, latest, snap, setSelection, sizes
             ? { x: Math.round(at.x - LINK_W / 2), y: Math.round(at.y - STEP) }
             : stepOff({ x: Math.round(mid.x - LINK_W / 2), y: Math.round(mid.y - 40), w: LINK_W, h: 90 }, latest.current.things, sizes, visible()),
         )
+      } else if (tool === 'timer') {
+        // Placed a little above the middle, so its setter hangs in view below it.
+        const mid = middle()
+        const start = at ? { x: Math.round(at.x - KETTLE_W / 2), y: Math.round(at.y - STEP) } : { x: Math.round(mid.x - KETTLE_W / 2), y: Math.round(mid.y - 100) }
+        pin({ kind: 'timer', x: 0, y: 0, w: KETTLE_W, minutes: 25, endsAt: null, turn: 0 }, { ...start, w: KETTLE_W, h: KETTLE_H })
       } else if (tool === 'card' || tool === 'checklist') place(thingFor(tool), at)
     },
-    [middle, startDraft, place, latest, sizes, visible],
+    [middle, startDraft, place, pin, latest, sizes, visible],
   )
 
   // The caret on the paper, drawn as writing (or a link's field) that is not in the document yet.

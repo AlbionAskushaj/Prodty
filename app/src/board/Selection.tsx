@@ -25,6 +25,8 @@ const STALK = 34
 /** The bar keeps clear of the board's own buttons along the top and bottom. */
 const EDGE = 64
 const GAP = 10
+/** How far below a kettle its setter reaches: the gap, then the paper. */
+const SETTER_HANG = 30 + 182
 
 const COLORS: { color: BoardColor; name: string }[] = [
   { color: 'plain', name: 'Plain' },
@@ -232,6 +234,11 @@ export function Selection(props: SelectionProps): JSX.Element {
     const x = Math.min(around.x, ...xs) - REACH
     const y = Math.min(around.y, ...ys) - REACH
     around = { x, y, w: Math.max(around.x + around.w, ...xs) + REACH - x, h: Math.max(around.y + around.h, ...ys) + REACH - y }
+  }
+  // A resting kettle's setter hangs below it (30 px of gap, about 180 of paper), so the bar keeps clear of that too.
+  if (around && one?.kind === 'timer' && one.endsAt === null) {
+    const hang = (SETTER_HANG + 8) * view.cam.z * one.scale
+    around = { ...around, h: around.h + hang }
   }
   const spot = around ? barSpot(around, bar, view) : null
   const shared = things.length > 0 && things.every((t) => t.color === things[0].color) ? things[0].color : null

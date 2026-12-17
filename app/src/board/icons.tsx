@@ -130,6 +130,16 @@ export function StringIcon() {
   )
 }
 
+/** A kettle: the Timer tool. */
+export function KettleIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" {...stroke} strokeWidth={1.7} aria-hidden="true">
+      <path d="M6 19c-1.5-4-1-8 6-8.5 7 .5 7.5 4.5 6 8.5z" />
+      <path d="M6.5 15c-2-.5-3-3-4-5M17.5 13c3-.5 3.5 4 .5 4.5M10 7c1-1 3-1 4 0" />
+    </svg>
+  )
+}
+
 /** A loop drawn round a stretch of the map, with a name across it. */
 export function AreaIcon() {
   return (

@@ -11,6 +11,7 @@ import { Checklist } from './Checklist'
 import { LinkCard } from './LinkCard'
 import { Picture } from './Picture'
 import { StringLine } from './StringLine'
+import { Timer } from './Timer'
 import { Stroke } from './Stroke'
 import { Writing } from './Writing'
 
@@ -116,6 +117,7 @@ function ThingViewImpl({ thing, selected, editing, lifted, offset, ends }: Thing
   else if (kind === 'stroke') body = <Stroke thing={thing} />
   else if (kind === 'string' && ends) body = <StringLine thing={thing} ends={ends} />
   else if (kind === 'area') body = <Area thing={thing} editing={editing} />
+  else if (kind === 'timer') body = <Timer thing={thing} selected={selected} />
 
   return (
     <div

@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { JSX, ReactNode } from 'react'
 import type { ToolId } from './context'
-import { CardIcon, ChecklistIcon, CloseIcon, FallIcon, LinkIcon, PenIcon, PictureIcon, PlusIcon, RedoIcon, StringIcon, UndoIcon, WriteIcon } from './icons'
+import { CardIcon, ChecklistIcon, CloseIcon, FallIcon, KettleIcon, LinkIcon, PenIcon, PictureIcon, PlusIcon, RedoIcon, StringIcon, UndoIcon, WriteIcon } from './icons'
 
-// In the spec's order. Later parts add theirs here: Timer.
+// In the spec's order.
 const TOOLS: { id: ToolId; label: string; icon: () => JSX.Element }[] = [
   { id: 'write', label: 'Write', icon: WriteIcon },
   { id: 'card', label: 'Card', icon: CardIcon },
@@ -12,6 +12,7 @@ const TOOLS: { id: ToolId; label: string; icon: () => JSX.Element }[] = [
   { id: 'link', label: 'Link', icon: LinkIcon },
   { id: 'pen', label: 'Pen', icon: PenIcon },
   { id: 'string', label: 'String', icon: StringIcon },
+  { id: 'timer', label: 'Timer', icon: KettleIcon },
 ]
 
 /** Tools that stay in the hand until they are put down, at every size. */

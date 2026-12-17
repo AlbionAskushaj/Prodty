@@ -14,7 +14,7 @@ const KINDS: Record<Thing['kind'], string> = {
   stroke: 'Drawing',
   string: 'String',
   area: 'Area',
-  timer: 'Timer',
+  timer: 'Kettle',
 }
 const MOST_WORDS = 8
 const MOST_LETTERS = 60

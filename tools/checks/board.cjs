@@ -2,6 +2,7 @@
 // usage: node board.cjs <screenshot folder> [section]; exits 1 if any expectation fails
 const { chromium } = require('playwright')
 const { inkSection } = require('./board-ink.cjs')
+const { timerSection } = require('./board-timer.cjs')
 
 const out = process.argv[2]
 const only = process.argv[3]
@@ -1678,7 +1679,8 @@ async function sectionLink(browser, size) {
 const SECTIONS = { open: sectionOpen, write: sectionWrite, arrange: sectionArrange, paste: async (browser, size) => {
     await sectionPaste(browser, size)
     await sectionLink(browser, size)
-  }, ink: inkSection({ newPage, openTree, openLeaf, camera, still, touch, expect, out, thingsOnScreen, worldThings, pointOn, emptySpot, tapAt, dragBy, chooseTool, press, openFan, closeFan, rectOf, topAt }) }
+  }, ink: inkSection({ newPage, openTree, openLeaf, camera, still, touch, expect, out, thingsOnScreen, worldThings, pointOn, emptySpot, tapAt, dragBy, chooseTool, press, openFan, closeFan, rectOf, topAt }),
+  timer: timerSection({ newPage, openTree, openLeaf, expect, out, emptySpot, tapAt, dragBy, chooseTool, rectOf, worldThings, pointOn, savedState, touch }) }
 
 ;(async () => {
   const browser = await chromium.launch()

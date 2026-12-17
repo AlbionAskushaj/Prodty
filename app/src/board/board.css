@@ -870,6 +870,13 @@
   flex-direction: column;
   align-items: flex-end;
   gap: 8px;
+  /* On a short screen the list stays on it and scrolls inside itself. */
+  max-height: calc(100dvh - max(14px, env(safe-area-inset-bottom, 0px)) - 60px - max(12px, env(safe-area-inset-top, 0px)));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 2px 5px 6px 2px;
+  margin-right: -5px;
   animation: lift 0.15s ease-out both;
 }
 
@@ -881,6 +888,21 @@
   gap: 8px;
   background: var(--sepia);
   color: var(--card);
+}
+
+/* A wide screen that is short (a phone held sideways): the column would run off it, so it takes two columns. */
+@media (min-width: 760px) and (max-height: 599px) {
+  .board-tools {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    gap: 6px;
+  }
+
+  .board-tools .board-tools-rule,
+  .board-tools .board-history,
+  .board-tools > .board-tool[data-tray-toggle] {
+    grid-column: 1 / -1;
+  }
 }
 
 /* Undo, Redo and the fallen tray, at the foot of the tool column. */
@@ -1290,6 +1312,177 @@
   .board-tray,
   .thing-body {
     transition: none;
+    animation: none;
+  }
+}
+
+/* ---- the kettle: flat ink, with a small paper to set it ---- */
+
+.thing.timer {
+  --accent: var(--rust);
+}
+
+.thing.timer.gold {
+  --accent: var(--gold);
+}
+
+.thing.timer.moss {
+  --accent: var(--moss);
+}
+
+/* Picked out, its setter hangs below, so it is drawn over what stands near. */
+.board-world > .thing.timer.selected {
+  z-index: 1;
+}
+
+.kettle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.kettle-art {
+  display: block;
+  overflow: visible;
+  stroke: var(--sepia);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+
+.kettle-body,
+.kettle-spout {
+  fill: var(--card);
+}
+
+.kettle-band {
+  stroke: var(--accent);
+  stroke-width: 7;
+}
+
+.kettle-handle {
+  stroke-width: 4.5;
+}
+
+.kettle-knob {
+  fill: var(--accent);
+  stroke-width: 2.5;
+}
+
+.kettle.boiled .kettle-band {
+  stroke: var(--gold);
+}
+
+.kettle-steam path {
+  stroke-width: 2.5;
+  opacity: 0.8;
+  transform-box: fill-box;
+  animation: kettle-steam 2.6s ease-in infinite;
+}
+
+.kettle-steam path:nth-child(2) {
+  animation-delay: 0.7s;
+}
+
+.kettle-steam path:nth-child(3) {
+  animation-delay: 1.4s;
+}
+
+@keyframes kettle-steam {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  30% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+
+.kettle-note,
+.kettle-time {
+  margin: 2px 0 0;
+  padding: 0 10px;
+  font: 500 24px/1.25 var(--hand);
+  background: var(--card);
+  border: 1.5px solid var(--sepia);
+  border-radius: 5px;
+  box-shadow: 2px 2px 0 var(--sepia);
+}
+
+.kettle-note {
+  font-size: 20px;
+}
+
+.kettle .kettle-stop {
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 3px 20px 5px;
+  font-size: 1.05rem;
+  cursor: pointer;
+}
+
+.kettle-setter {
+  position: absolute;
+  top: calc(100% + 30px);
+  left: 50%;
+  width: 232px;
+  margin-left: -116px;
+  display: grid;
+  gap: 8px;
+  padding: 14px 12px 12px;
+  background: var(--card);
+  border: 1.5px solid var(--sepia);
+  border-radius: 6px;
+  box-shadow: 4px 4px 0 var(--sepia);
+}
+
+.kettle-setter::before {
+  content: '';
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  margin-left: -8px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--rust);
+  border: 1.5px solid var(--sepia);
+}
+
+.kettle-setter .pill {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 2px 6px 4px;
+  font-size: 1.15rem;
+  cursor: pointer;
+}
+
+.kettle-presets {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.kettle-steps {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  gap: 8px;
+}
+
+.kettle-length {
+  margin: 0;
+  font: 500 22px/1.1 var(--hand);
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kettle-steam path {
     animation: none;
   }
 }
