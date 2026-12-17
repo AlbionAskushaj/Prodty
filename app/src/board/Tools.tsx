@@ -1,21 +1,28 @@
 import { useEffect, useRef, useState } from 'react'
 import type { JSX, ReactNode } from 'react'
 import type { ToolId } from './context'
-import { CardIcon, ChecklistIcon, FallIcon, LinkIcon, PictureIcon, PlusIcon, RedoIcon, UndoIcon, WriteIcon } from './icons'
+import { CardIcon, ChecklistIcon, CloseIcon, FallIcon, LinkIcon, PenIcon, PictureIcon, PlusIcon, RedoIcon, StringIcon, UndoIcon, WriteIcon } from './icons'
 
-// In the spec's order. Later parts add theirs here: Pen, String, Timer.
+// In the spec's order. Later parts add theirs here: Timer.
 const TOOLS: { id: ToolId; label: string; icon: () => JSX.Element }[] = [
   { id: 'write', label: 'Write', icon: WriteIcon },
   { id: 'card', label: 'Card', icon: CardIcon },
   { id: 'checklist', label: 'Checklist', icon: ChecklistIcon },
   { id: 'picture', label: 'Picture', icon: PictureIcon },
   { id: 'link', label: 'Link', icon: LinkIcon },
+  { id: 'pen', label: 'Pen', icon: PenIcon },
+  { id: 'string', label: 'String', icon: StringIcon },
 ]
+
+/** Tools that stay in the hand until they are put down, at every size. */
+export const HELD = new Set<ToolId>(['pen', 'string'])
 
 interface ToolsProps {
   wide: boolean
-  /** The tool waiting for a click on the paper, on a wide screen. */
+  /** The tool waiting for a click on the paper on a wide screen, or the pen or string at any size. */
   armed: ToolId | null
+  /** Puts the armed tool down. */
+  onPutDown(): void
   onChoose(tool: ToolId): void
   canUndo: boolean
   canRedo: boolean
@@ -33,7 +40,7 @@ interface ToolsProps {
  * A column on the left edge of a wide screen, with Undo, Redo and the fallen tray at its foot. On a
  * phone, a round + that fans them out, with those three at the top of the fan.
  */
-export function Tools({ wide, armed, onChoose, canUndo, canRedo, onUndo, onRedo, fallen, trayOpen, onTray, tray }: ToolsProps): JSX.Element {
+export function Tools({ wide, armed, onPutDown, onChoose, canUndo, canRedo, onUndo, onRedo, fallen, trayOpen, onTray, tray }: ToolsProps): JSX.Element {
   const [open, setOpen] = useState(false)
   const fan = useRef<HTMLDivElement>(null)
 
@@ -59,7 +66,7 @@ export function Tools({ wide, armed, onChoose, canUndo, canRedo, onUndo, onRedo,
       key={id}
       type="button"
       className="pill board-tool"
-      aria-pressed={wide ? armed === id : undefined}
+      aria-pressed={wide || HELD.has(id) ? armed === id : undefined}
       onClick={() => {
         setOpen(false)
         onChoose(id)
@@ -111,24 +118,35 @@ export function Tools({ wide, armed, onChoose, canUndo, canRedo, onUndo, onRedo,
       </div>
     )
   }
+  // On a phone the fan folds away, so a held pen or string shows here, with a way to put it down.
+  const held = armed && HELD.has(armed) ? TOOLS.find((t) => t.id === armed) : null
   return (
-    <div className="board-control board-fan" ref={fan}>
-      {open && (
-        <div className="board-fan-list">
-          {history}
-          {trayButton}
-          {buttons}
-        </div>
+    <>
+      {held && (
+        <button type="button" className="pill board-control board-held" aria-label={`Put the ${held.id} down`} onClick={onPutDown}>
+          <held.icon />
+          {held.label}
+          <CloseIcon />
+        </button>
       )}
-      <button
-        type="button"
-        className={`icon-button board-round solid${open ? ' open' : ''}`}
-        aria-label="Add something"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        <PlusIcon />
-      </button>
-    </div>
+      <div className="board-control board-fan" ref={fan}>
+        {open && (
+          <div className="board-fan-list">
+            {history}
+            {trayButton}
+            {buttons}
+          </div>
+        )}
+        <button
+          type="button"
+          className={`icon-button board-round solid${open ? ' open' : ''}`}
+          aria-label="Add something"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          <PlusIcon />
+        </button>
+      </div>
+    </>
   )
 }

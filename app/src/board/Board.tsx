@@ -1,24 +1,25 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { JSX, ReactNode, RefObject } from 'react'
+import { flushSync } from 'react-dom'
 import type { Task, Tree } from '../state/types'
-import { fit, toWorld, worldTransform, zoomAt } from './camera'
+import { fit, toScreen, toWorld, worldTransform, zoomAt } from './camera'
 import type { Camera, View } from './camera'
 import { BoardContext, BoardRefContext } from './context'
 import type { BoardApi, ToolId } from './context'
 import { Controls } from './Controls'
-import { createUndo, fallThings, growSheet, patchThings, pickUp, progress, raise } from './doc'
+import { addThing, createUndo, fallThings, growSheet, patchThings, pickUp, progress, raise } from './doc'
 import type { Patch } from './doc'
-import { inMarquee } from './drag'
 import { FallenTray } from './FallenTray'
-import { bounds, boxOf, intersects, sheetFor, viewBox } from './geometry'
+import { bounds, boxOf, carried, intersects, sheetFor, viewBox } from './geometry'
 import type { GestureHandlers } from './gestures'
 import { useGestures } from './gestures'
 import { BackIcon } from './icons'
+import { canFasten, NO_PRESSURE, shiftString, stringEnds, stringPath, strokeBox, strokeIn, strokePath, thin } from './ink'
 import { useBoardKeys } from './keys'
 import { createSizeBook } from './measure'
 import type { SizeBook } from './measure'
 import { createMotion } from './motion'
-import { caretAt, isBlank, LINK_W, stepHistory, usePlacing, WRITING_W } from './placing'
+import { caretAt, isBlank, LINK_W, newId, stepHistory, usePlacing, WRITING_W } from './placing'
 import { readPaste } from './paste'
 import { PICTURE_LINES, releasePictures } from './pictures'
 import { Selection } from './Selection'
@@ -27,9 +28,10 @@ import { Sheet } from './Sheet'
 import { openBoard, readSummary, writeSummary } from './storage'
 import type { OpenBoard } from './storage'
 import { ThingView } from './things/ThingView'
-import { Tools } from './Tools'
-import type { BoardColor, Box, Point, Thing } from './types'
+import { HELD, Tools } from './Tools'
+import type { BoardColor, Box, Point, StringEnd, Thing } from './types'
 import { createBoardView } from './view'
+import type { BoardSnapshot } from './view'
 import './board.css'
 
 export interface BoardProps {
@@ -66,8 +68,67 @@ function useWide(): boolean {
   )
 }
 
-function contentOf(things: Thing[], sizes: SizeBook): Box | null {
-  return bounds(things.map((t) => boxOf(t, sizes)))
+type StringThing = Extract<Thing, { kind: 'string' }>
+type Ends = { a: Point; b: Point }
+type Carry = { ids: Set<string>; offset: Point } | null
+
+/** An area takes in what is picked out and this much paper around it. */
+const AREA_MARGIN = 48
+/** Zoomed out further than this, tapping an area's name flies to it. */
+const FLY_TO_AREA_BELOW = 0.4
+/** A string dragged less than this, in screen pixels, was a tap. */
+const STRING_SLOP = 8
+const STRING_HOW = 'Drag from one thing to another to tie them together with string.'
+
+const tidy = (n: number) => Math.round(n * 100) / 100
+
+/**
+ * Where a string's ends are drawn now: each tied end at its thing's edge, as the thing is drawn
+ * (reshaped, or carried by `carry`), and the string's own free ends carried with it. Null while a
+ * thing it is tied to is not standing.
+ */
+function endsOf(s: StringThing, byId: Map<string, Thing>, sizes: SizeBook, shape?: (t: Thing) => Thing, carry?: Carry): Ends | null {
+  const by = (id: string) => (carry?.ids.has(id) ? carry.offset : null)
+  const own = by(s.id)
+  const line = own ? shiftString(s, own.x, own.y) : s
+  return stringEnds(line, (id) => {
+    const t = byId.get(id)
+    if (!t || t.fallen || !canFasten(t.kind)) return null
+    const drawn = shape ? shape(t) : t
+    const box = boxOf(drawn, sizes)
+    const o = by(id)
+    return { box: o ? { ...box, x: box.x + o.x, y: box.y + o.y } : box, turn: drawn.turn }
+  })
+}
+
+const lineBox = ({ a, b }: Ends): Box => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.max(1, Math.abs(a.x - b.x)), h: Math.max(1, Math.abs(a.y - b.y)) })
+
+/** Where a thing lies in the world. A string has no box of its own: it is the box round its ends. */
+function extentOf(t: Thing, byId: Map<string, Thing>, sizes: SizeBook): Box | null {
+  if (t.kind !== 'string') return boxOf(t, sizes)
+  const ends = endsOf(t, byId, sizes)
+  return ends ? lineBox(ends) : null
+}
+
+function contentOf(snap: BoardSnapshot, sizes: SizeBook): Box | null {
+  return bounds(snap.things.flatMap((t) => extentOf(t, snap.byId, sizes) ?? []))
+}
+
+/** Moved by world units. A string's free ends move with it; an end tied to a thing stays tied. */
+function movedBy(t: Thing, dx: number, dy: number): Patch {
+  const at = { x: tidy(t.x + dx), y: tidy(t.y + dy) }
+  return t.kind === 'string' ? { ...at, ...shiftString(t, dx, dy) } : at
+}
+
+/**
+ * Whether a marquee takes a thing. Ink counts only where its ink is, and an area only when the marquee
+ * reaches its edge, so sweeping round a few cards inside a loop does not take the loop as well.
+ */
+function caught(t: Thing, m: Box, box: Box): boolean {
+  if (!intersects(m, box)) return false
+  if (t.kind === 'stroke') return strokeIn(t, m)
+  if (t.kind === 'area') return !(m.x > box.x && m.y > box.y && m.x + m.w < box.x + box.w && m.y + m.h < box.y + box.h)
+  return true
 }
 
 /** Opens the leaf's board from the device. Bare parchment shows until it is ready. */
@@ -125,8 +186,8 @@ export function Board(props: BoardProps): JSX.Element {
 }
 
 /** Your notes, or the middle of the sheet at full size when there are none yet. */
-function homeFor(things: Thing[], sizes: SizeBook, view: View): Camera {
-  const notes = contentOf(things, sizes)
+function homeFor(snap: BoardSnapshot, sizes: SizeBook, view: View): Camera {
+  const notes = contentOf(snap, sizes)
   return notes ? fit(notes, view, padFor(view), 1) : { x: -view.w / 2, y: -view.h / 2, z: 1 }
 }
 
@@ -182,7 +243,7 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
     motion.setSheet(snap.meta.sheet)
   }, [snap, motion])
   useEffect(() => motion.stop, [motion])
-  const home = useCallback(() => homeFor(latest.current.things, sizes, motion.size()), [sizes, motion])
+  const home = useCallback(() => homeFor(latest.current, sizes, motion.size()), [sizes, motion])
 
   // Opening: where it was left, or your notes the first time. Then keep the middle steady through resizes.
   useLayoutEffect(() => {
@@ -215,7 +276,7 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
 
   // After every change: the sheet keeps its margin around the notes, and the tree view hears the progress.
   useEffect(() => {
-    growSheet(doc, sheetFor(contentOf(snap.things, sizes), snap.meta.sheet))
+    growSheet(doc, sheetFor(contentOf(snap, sizes), snap.meta.sheet))
     const later = window.setTimeout(() => writeSummary(boardId, progress(doc)), SUMMARY_AFTER_MS)
     return () => clearTimeout(later)
   }, [snap, doc, sizes, boardId])
@@ -240,9 +301,12 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
     editingNow.current = editing
   })
 
+  // A string tied to a thing that has fallen is not drawn, and cannot be picked out, until the thing is picked up.
+  const unseen = useMemo(() => new Set(snap.things.filter((t) => t.kind === 'string' && !endsOf(t, snap.byId, sizes)).map((t) => t.id)), [snap, sizes])
   // Only standing things count as picked out: an undo or a fall can take one away.
-  const picked = useMemo(() => selection.filter((id) => snap.byId.has(id) && !snap.byId.get(id)?.fallen), [selection, snap])
+  const picked = useMemo(() => selection.filter((id) => snap.byId.has(id) && !snap.byId.get(id)?.fallen && !unseen.has(id)), [selection, snap, unseen])
   const pickedSet = useMemo(() => new Set(picked), [picked])
+  const order = useMemo(() => [...snap.things.filter((t) => t.kind === 'area'), ...snap.things.filter((t) => t.kind !== 'area')], [snap])
   if (picked.length === 0 && selectMore) setSelectMore(false)
   // Fallen things with nothing in them are not worth a place in the tray.
   const fallen = useMemo(
@@ -283,7 +347,7 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
       const patches: Record<string, Patch> = {}
       for (const id of selection) {
         const t = latest.current.byId.get(id)
-        if (t && !t.fallen) patches[id] = { x: t.x + dx, y: t.y + dy }
+        if (t && !t.fallen) patches[id] = movedBy(t, dx, dy)
       }
       const now = performance.now()
       if (now - lastNudge.current > NUDGE_RUN_MS) act(() => patchThings(doc, patches))
@@ -345,9 +409,46 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
     if (chosen === 'picture') {
       setTool(null)
       picker.current?.click()
+    } else if (HELD.has(chosen)) {
+      // The pen and the string are held at every size, until they are put down or used.
+      const next = tool === chosen ? null : chosen
+      setTool(next)
+      edit(null)
+      setSelection([])
+      if (next === 'string') notice(STRING_HOW)
     } else if (wide) setTool((was) => (was === chosen ? null : chosen))
     else applyTool(chosen)
   }
+  // The stroke or string being drawn. It is drawn straight onto its own path, never through a render,
+  // and becomes a thing in one change when it is let go.
+  const live = useRef<SVGPathElement>(null)
+  const inking = useRef<{ tool: 'pen' | 'string'; points: number[]; pen: boolean; from: Point; at: Point; down: Point } | null>(null)
+  const drawLive = () => {
+    const ink = inking.current
+    const path = live.current
+    if (!path) return
+    if (!ink) path.removeAttribute('d')
+    else if (ink.tool === 'pen') path.setAttribute('d', strokePath(ink.points, ink.pen))
+    else path.setAttribute('d', stringPath(ink.from, ink.at))
+    path.setAttribute('class', ink ? `board-live-${ink.tool}` : '')
+  }
+  /** The topmost thing a string can be tied to under a point on the screen, other than `not`. */
+  const fastenAt = (client: Point, not?: string): string | undefined => {
+    for (const el of document.elementsFromPoint(client.x, client.y)) {
+      if (el.closest('.board-picked, .board-control')) continue
+      const id = el.closest<HTMLElement>('[data-thing]')?.dataset.thing
+      const t = id && id !== not ? latest.current.byId.get(id) : undefined
+      if (t && !t.fallen && canFasten(t.kind)) return t.id
+    }
+    return undefined
+  }
+  const clientOf = (world: Point): Point => {
+    const r = rootRef.current?.getBoundingClientRect()
+    const p = toScreen(motion.get(), world)
+    return { x: p.x + (r?.left ?? 0), y: p.y + (r?.top ?? 0) }
+  }
+  const endAt = (world: Point, thing?: string): StringEnd => (thing ? { thing, x: tidy(world.x), y: tidy(world.y) } : { x: tidy(world.x), y: tidy(world.y) })
+
   const endCarry = (next: typeof carry) => {
     carrying.current = next
     setCarry(next)
@@ -355,7 +456,7 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
   const handlers: GestureHandlers = {
     onMoving: motion.hold,
     onTapPaper(at, e) {
-      if (tool && wide) {
+      if (tool && wide && !HELD.has(tool)) {
         setTool(null)
         applyTool(tool, at)
         return
@@ -367,13 +468,23 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
     // A first tap picks a thing out; a tap on the one already picked, or a double tap, edits it.
     // With Shift, or Select more on a phone, taps add and take away.
     onTapThing(id, e, double) {
+      // Far out, an area's name is a way to get there.
+      const tapped = latest.current.byId.get(id)
+      if (tapped?.kind === 'area' && motion.get().z < FLY_TO_AREA_BELOW && !e.shiftKey && !selectMore) {
+        edit(null)
+        setSelection([])
+        void motion.fly(fit(boxOf(tapped, sizes), motion.size(), padFor(motion.size()), 1))
+        return
+      }
+      // Ink and string have no words to write, so a second tap leaves them picked out.
+      const wordless = tapped?.kind === 'stroke' || tapped?.kind === 'string'
       if (double) {
         setSelection([id])
-        edit(id)
+        edit(wordless ? null : id)
       } else if (e.shiftKey || selectMore) {
         edit(null)
         setSelection(pickedSet.has(id) ? picked.filter((p) => p !== id) : [...picked, id])
-      } else if (picked.length === 1 && picked[0] === id) edit(id)
+      } else if (picked.length === 1 && picked[0] === id) edit(wordless ? null : id)
       else {
         edit(null)
         setSelection([id])
@@ -388,7 +499,19 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
         setSelection(ids)
       }
       edit(null)
-      endCarry({ ids: new Set(ids), offset: { x: 0, y: 0 } })
+      // An area carries whatever has its middle inside it when the drag begins.
+      const all = new Set(ids)
+      const now = latest.current
+      for (const picked of ids) {
+        const area = now.byId.get(picked)
+        if (area?.kind !== 'area') continue
+        const others = now.things.flatMap((t) => {
+          const box = all.has(t.id) ? null : extentOf(t, now.byId, sizes)
+          return box ? [{ id: t.id, box }] : []
+        })
+        for (const inside of carried(boxOf(area, sizes), others)) all.add(inside)
+      }
+      endCarry({ ids: all, offset: { x: 0, y: 0 } })
     },
     onCarry(dx, dy) {
       const was = carrying.current
@@ -403,7 +526,7 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
       const patches: Record<string, Patch> = {}
       for (const id of was.ids) {
         const t = latest.current.byId.get(id)
-        if (t) patches[id] = { x: Math.round((t.x + was.offset.x) * 100) / 100, y: Math.round((t.y + was.offset.y) * 100) / 100 }
+        if (t) patches[id] = movedBy(t, was.offset.x, was.offset.y)
       }
       act(() => patchThings(doc, patches))
     },
@@ -421,15 +544,108 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
       const cam = motion.get()
       const a = toWorld(cam, was.from)
       const b = toWorld(cam, was.to)
-      const found = inMarquee({ x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y }, latest.current.things.map((t) => ({ id: t.id, box: boxOf(t, sizes) })))
+      const m = { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) }
+      const now = latest.current
+      const found = now.things.filter((t) => {
+        const box = extentOf(t, now.byId, sizes)
+        return !!box && caught(t, m, box)
+      }).map((t) => t.id)
       edit(null)
       setSelection([...new Set([...picked, ...found])])
+    },
+    drawing: () => !!tool && HELD.has(tool),
+    onDrawStart(e) {
+      const at = api.toWorld(e.clientX, e.clientY)
+      edit(null)
+      inking.current = {
+        tool: tool === 'string' ? 'string' : 'pen',
+        points: [tidy(at.x), tidy(at.y), e.pointerType === 'pen' ? e.pressure : NO_PRESSURE],
+        pen: e.pointerType === 'pen',
+        from: at,
+        at,
+        down: { x: e.clientX, y: e.clientY },
+      }
+      drawLive()
+    },
+    onDraw(e) {
+      const ink = inking.current
+      if (!ink) return
+      // Every point the device saw since the last frame, so a quick flourish keeps its curve.
+      const all = e.getCoalescedEvents?.() ?? []
+      for (const p of all.length > 0 ? all : [e]) {
+        const at = api.toWorld(p.clientX, p.clientY)
+        ink.at = at
+        if (ink.tool === 'pen') ink.points.push(tidy(at.x), tidy(at.y), ink.pen ? p.pressure : NO_PRESSURE)
+      }
+      drawLive()
+    },
+    onDrawEnd(commit, e) {
+      const ink = inking.current
+      inking.current = null
+      if (!commit || !ink || !e) {
+        drawLive()
+        return
+      }
+      if (ink.tool === 'pen') {
+        // Thinned to points 1.5 px apart on the screen, then kept from the box's corner.
+        const kept = thin(ink.points, 1.5 / motion.get().z)
+        const box = strokeBox(kept)
+        const points = kept.map((n, i) => (i % 3 === 0 ? tidy(n - box.x) : i % 3 === 1 ? tidy(n - box.y) : tidy(n)))
+        flushSync(() => act(() => addThing(doc, { kind: 'stroke', x: box.x, y: box.y, w: box.w, h: box.h, points })))
+        drawLive()
+        return
+      }
+      drawLive()
+      const up = { x: e.clientX, y: e.clientY }
+      if (Math.hypot(up.x - ink.down.x, up.y - ink.down.y) < STRING_SLOP) {
+        notice(STRING_HOW)
+        return
+      }
+      const a = fastenAt(ink.down)
+      const b = fastenAt(up, a)
+      const from = endAt(ink.from, a)
+      const to = endAt(api.toWorld(up.x, up.y), b)
+      const id = newId()
+      flushSync(() => {
+        act(() => addThing(doc, { kind: 'string', x: from.x, y: from.y, w: 0, from, to }, { id }))
+        setTool(null)
+        setSelection([id])
+        // The line saying how is done with.
+        setLine(null)
+      })
     },
   }
 
   const shaped = (patches: Record<string, Patch>) => {
+    // A string's free end let go over a thing is tied to it.
+    for (const [id, patch] of Object.entries(patches)) {
+      const t = latest.current.byId.get(id)
+      if (t?.kind !== 'string') continue
+      for (const [end, other] of [['from', t.to], ['to', t.from]] as const) {
+        const moved = patch[end]
+        if (!moved || moved.thing) continue
+        const thing = fastenAt(clientOf(moved), other.thing)
+        if (thing) patch[end] = endAt(moved, thing)
+      }
+    }
     act(() => patchThings(doc, patches))
     setShaping(null)
+  }
+  // A loop round what is picked out, with the caret in its name. Drawn at once, so a phone shows its keyboard.
+  const nameArea = () => {
+    const now = latest.current
+    const around = bounds(picked.flatMap((id) => {
+      const t = now.byId.get(id)
+      return (t && extentOf(t, now.byId, sizes)) ?? []
+    }))
+    if (!around) return
+    const id = newId()
+    const m = AREA_MARGIN
+    flushSync(() => {
+      act(() => addThing(doc, { kind: 'area', x: Math.round(around.x - m), y: Math.round(around.y - m), w: Math.round(around.w + m * 2), h: Math.round(around.h + m * 2), name: '' }, { id }))
+      setSelection([id])
+      edit(id)
+    })
   }
   const colour = (color: BoardColor) => act(() => patchThings(doc, Object.fromEntries(picked.map((id) => [id, { color }]))))
   const layer = (to: 'front' | 'back') => act(() => raise(doc, picked, to))
@@ -449,19 +665,33 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
   const quiet = line ?? (saved ? null : CANNOT_KEEP)
   const closeTray = useCallback(() => setTrayOpen(false), [])
 
-  // Only what is near the view is drawn, plus whatever is picked out or being edited.
-  const near = viewBox(view.cam, view, 0.5)
-  const shown = snap.things.filter((t) => t.id === editing || pickedSet.has(t.id) || intersects(boxOf(t, sizes), near))
-  // One list, so a caret on the paper keeps its key, and its field, when it becomes a thing.
-  if (draftThing) shown.push(draftThing)
   // A thing being reshaped is drawn as it would be; every other thing keeps its very object.
   const drawn = (t: Thing): Thing => (shaping?.[t.id] ? ({ ...t, ...shaping[t.id] } as Thing) : t)
+  // Each string's ends as drawn this frame, following anything carried or reshaped. A string is drawn
+  // again only when its ends have moved (ThingView compares them), so a carry redraws just the strings it pulls.
+  const lines = new Map<string, Ends>()
+  for (const t of snap.things) {
+    if (t.kind !== 'string') continue
+    const ends = endsOf(drawn(t) as StringThing, snap.byId, sizes, drawn, carry)
+    if (ends) lines.set(t.id, ends)
+  }
+  const extent = (t: Thing): Box => {
+    const ends = t.kind === 'string' ? lines.get(t.id) : null
+    return ends ? lineBox(ends) : boxOf(t, sizes)
+  }
+
+  // Only what is near the view is drawn, plus whatever is picked out or being edited. Areas lie under
+  // every other thing, whatever their layer.
+  const near = viewBox(view.cam, view, 0.5)
+  const shown = order.filter((t) => (t.kind !== 'string' || lines.has(t.id)) && (t.id === editing || pickedSet.has(t.id) || intersects(extent(t), near)))
+  // One list, so a caret on the paper keeps its key, and its field, when it becomes a thing.
+  if (draftThing) shown.push(draftThing)
   const tray = trayOpen && fallen.length > 0 ? <FallenTray things={fallen} onPickUp={pickUpOne} onClose={closeTray} /> : null
 
   return (
     <BoardContext.Provider value={api}>
       <BoardRefContext.Provider value={apiRef}>
-        <Surface root={rootRef} handlers={handlers} armed={wide ? tool : null} shaping={!!shaping}>
+        <Surface root={rootRef} handlers={handlers} armed={wide || (tool && HELD.has(tool)) ? tool : null} shaping={!!shaping}>
           <div className="board-world" ref={worldRef}>
             <Sheet sheet={snap.meta.sheet} seed={snap.meta.seed} view={view} />
             {/* The world's things, over the paper, lowest layer first. */}
@@ -475,14 +705,19 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
                   editing={editing === t.id}
                   lifted={carried}
                   offset={carried ? carry?.offset : undefined}
+                  ends={lines.get(t.id)}
                 />
               )
             })}
+            <svg className="board-live" aria-hidden="true">
+              <path ref={live} />
+            </svg>
           </div>
           <Selection
             things={picked.map((id) => snap.byId.get(id)).filter((t): t is Thing => !!t).map(drawn)}
             view={view}
-            sizes={sizes}
+            extent={extent}
+            ends={(t) => lines.get(t.id) ?? null}
             wide={wide}
             hidden={!!carry || (!!editing && pickedSet.has(editing))}
             selectMore={selectMore}
@@ -493,6 +728,7 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
             onColor={colour}
             onLayer={layer}
             onRemove={() => remove(picked)}
+            onNameArea={nameArea}
           />
           {quiet && (
             <p className="board-notice" role="status">
@@ -502,6 +738,7 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
           <Tools
             wide={wide}
             armed={tool}
+            onPutDown={() => setTool(null)}
             onChoose={choose}
             canUndo={stacks.undo}
             canRedo={stacks.redo}

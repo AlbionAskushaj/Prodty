@@ -361,6 +361,211 @@
   line-height: 1.3;
 }
 
+/* ---- ink, string and named areas ---- */
+
+/* Only the ink, a string's line, and an area's loop and name can be pressed: the paper round them stays paper. */
+.board-world > .thing.stroke,
+.board-world > .thing.string,
+.board-world > .thing.area {
+  pointer-events: none;
+}
+
+.stroke-ink,
+.area-loop,
+.string-svg {
+  display: block;
+  overflow: visible;
+}
+
+/* Pen on paper: the nib's ink, a touch thinner than solid so the paper's grain shows through. */
+.stroke-ink path {
+  fill: var(--sepia);
+  fill-opacity: 0.94;
+  /* An unseen margin round the ink, so a thin line is not too fine to press. */
+  stroke: transparent;
+  stroke-width: 8;
+  stroke-linejoin: round;
+  pointer-events: visiblePainted;
+}
+
+.stroke.gold .stroke-ink path {
+  fill: color-mix(in srgb, var(--gold) 55%, #6b4a0c);
+}
+
+.stroke.rust .stroke-ink path {
+  fill: var(--rust);
+}
+
+.stroke.moss .stroke-ink path {
+  fill: color-mix(in srgb, var(--moss) 85%, var(--sepia));
+}
+
+/* A string is drawn in world units from its ends; its wrapper has no size of its own. */
+.string-svg {
+  position: absolute;
+}
+
+.string-line {
+  fill: none;
+  stroke: var(--sepia);
+  stroke-width: 2px;
+  stroke-dasharray: 8 6;
+  stroke-linecap: round;
+}
+
+.string-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 16px;
+  stroke-linecap: round;
+  pointer-events: stroke;
+}
+
+.string-knot {
+  fill: var(--sepia);
+}
+
+.string.gold .string-line {
+  stroke: color-mix(in srgb, var(--gold) 55%, #6b4a0c);
+}
+
+.string.gold .string-knot {
+  fill: color-mix(in srgb, var(--gold) 55%, #6b4a0c);
+}
+
+.string.rust .string-line {
+  stroke: var(--rust);
+}
+
+.string.rust .string-knot {
+  fill: var(--rust);
+}
+
+.string.moss .string-line {
+  stroke: color-mix(in srgb, var(--moss) 85%, var(--sepia));
+}
+
+.string.moss .string-knot {
+  fill: color-mix(in srgb, var(--moss) 85%, var(--sepia));
+}
+
+/* Picked out, a string has no box to outline: a soft rust band runs under its line instead. */
+.thing.string.selected .thing-body {
+  outline: none;
+}
+
+.thing.string.selected .string-hit {
+  stroke: color-mix(in srgb, var(--rust) 28%, transparent);
+  stroke-width: 10px;
+}
+
+/* An area: a loop of dotted ink, as a map rings a region, with its name lettered across the top. */
+.area-line {
+  fill: none;
+  stroke: var(--sepia);
+  stroke-width: 3;
+  stroke-dasharray: 3 14;
+  stroke-linecap: round;
+  opacity: 0.7;
+}
+
+.area-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 18;
+  pointer-events: stroke;
+}
+
+.area.gold .area-line {
+  stroke: color-mix(in srgb, var(--gold) 55%, #6b4a0c);
+}
+
+.area.rust .area-line {
+  stroke: var(--rust);
+}
+
+.area.moss .area-line {
+  stroke: color-mix(in srgb, var(--moss) 85%, var(--sepia));
+}
+
+.area-label {
+  position: absolute;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-family: var(--map);
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: 0.3em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* The name at about half strength, like lettering on an old map, with a halo of paper so the loop does not cut it. */
+.area-name {
+  display: inline-block;
+  padding-left: 0.3em;
+  color: var(--sepia);
+  opacity: 0.45;
+  text-shadow: 0 0 3px var(--parch), 0 0 6px var(--parch);
+  pointer-events: auto;
+}
+
+.area.gold .area-name {
+  color: color-mix(in srgb, var(--gold) 55%, #6b4a0c);
+}
+
+.area.rust .area-name {
+  color: var(--rust);
+}
+
+.area.moss .area-name {
+  color: color-mix(in srgb, var(--moss) 85%, var(--sepia));
+}
+
+/* Naming it: the words full strength while they are typed. */
+.area-label .area-field {
+  display: inline-grid;
+  min-width: 6ch;
+  opacity: 0.9;
+  white-space: normal;
+}
+
+/* Carried, an area stays under what it carries. */
+.board-world > .thing.area.lifted {
+  z-index: 0;
+}
+
+/* With the pen or string in hand, the whole paper is for drawing, things included. */
+.board[data-tool='pen'] .board-world > .thing,
+.board[data-tool='string'] .board-world > .thing {
+  cursor: crosshair;
+}
+
+/* What is being drawn, before it is let go. */
+.board-live {
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.board-live-pen {
+  fill: var(--sepia);
+  fill-opacity: 0.94;
+}
+
+.board-live-string {
+  fill: none;
+  stroke: var(--sepia);
+  stroke-width: 2px;
+  stroke-dasharray: 8 6;
+  stroke-linecap: round;
+}
+
 /* Picked out: a dashed rust line round it, turned with it. The handles sit on its corners. */
 .thing.selected .thing-body {
   outline: 2px dashed var(--rust);
@@ -666,6 +871,16 @@
   align-items: flex-end;
   gap: 8px;
   animation: lift 0.15s ease-out both;
+}
+
+/* On a phone, the pen or string in hand, with a way to put it down. */
+.board-held.pill {
+  left: max(12px, env(safe-area-inset-left, 0px));
+  bottom: max(14px, env(safe-area-inset-bottom, 0px));
+  align-items: center;
+  gap: 8px;
+  background: var(--sepia);
+  color: var(--card);
 }
 
 /* Undo, Redo and the fallen tray, at the foot of the tool column. */
@@ -1046,6 +1261,15 @@
     bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + 56px);
     width: auto;
     max-height: 55vh;
+  }
+
+  /* The bar never runs off a narrow screen: a row that cannot fit wraps instead. */
+  .board-bar {
+    max-width: calc(100% - 16px);
+  }
+
+  .board-bar-row {
+    flex-wrap: wrap;
   }
 
   .board-fan-list .board-history .pill {

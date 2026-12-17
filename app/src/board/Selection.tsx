@@ -4,14 +4,15 @@ import { toScreen } from './camera'
 import type { Camera } from './camera'
 import { useBoardRef } from './context'
 import type { Patch } from './doc'
-import { keepTurned, scaleFromCorner, turnAbout, turnTo, widthFromSide } from './drag'
+import { keepTurned, resizeFromCorner, scaleFromCorner, turnAbout, turnTo, widthFromSide } from './drag'
 import type { Corner, Side } from './drag'
-import { boxOf, centre } from './geometry'
-import { FallIcon, ToBackIcon, ToFrontIcon, TurnIcon } from './icons'
-import type { SizeBook } from './measure'
+import { centre } from './geometry'
+import { AreaIcon, FallIcon, ToBackIcon, ToFrontIcon, TurnIcon } from './icons'
 import type { BoardColor, Box, Point, Thing } from './types'
 
-type Handle = Corner | Side | 'turn'
+type Handle = Corner | Side | 'turn' | 'from' | 'to'
+/** A string's two ends as drawn. */
+type Ends = { a: Point; b: Point }
 
 /** Kinds whose width is where their words wrap, so they have side handles. */
 const WRAPS = new Set<Thing['kind']>(['writing', 'card', 'checklist', 'link'])
@@ -31,12 +32,22 @@ const COLORS: { color: BoardColor; name: string }[] = [
   { color: 'rust', name: 'Rust' },
   { color: 'moss', name: 'Moss' },
 ]
-const CURSORS: Record<Handle, string> = { nw: 'nwse-resize', se: 'nwse-resize', ne: 'nesw-resize', sw: 'nesw-resize', w: 'ew-resize', e: 'ew-resize', turn: 'grab' }
+const CURSORS: Record<Handle, string> = { nw: 'nwse-resize', se: 'nwse-resize', ne: 'nesw-resize', sw: 'nesw-resize', w: 'ew-resize', e: 'ew-resize', turn: 'grab', from: 'move', to: 'move' }
 
 const tidy = (n: number, places = 2) => Math.round(n * 10 ** places) / 10 ** places
 
-/** Where each handle of one thing sits on the screen, its outline turned with it. */
-function handlesOf(thing: Thing, box: Box, cam: Camera): { name: Handle; at: Point }[] {
+/**
+ * Where each handle of one thing sits on the screen, its outline turned with it. A string has a handle
+ * only at a free end; an area's corners change its width and height, and it does not turn.
+ */
+function handlesOf(thing: Thing, box: Box, cam: Camera, ends: Ends | null): { name: Handle; at: Point }[] {
+  if (thing.kind === 'string') {
+    if (!ends) return []
+    const out: { name: Handle; at: Point }[] = []
+    if (!thing.from.thing) out.push({ name: 'from', at: toScreen(cam, ends.a) })
+    if (!thing.to.thing) out.push({ name: 'to', at: toScreen(cam, ends.b) })
+    return out
+  }
   const pad = OUTLINE * thing.scale
   const g = { x: box.x - pad, y: box.y - pad, w: box.w + pad * 2, h: box.h + pad * 2 }
   const c = centre(box)
@@ -50,6 +61,7 @@ function handlesOf(thing: Thing, box: Box, cam: Camera): { name: Handle; at: Poi
   if (WRAPS.has(thing.kind)) {
     out.push({ name: 'w', at: screen({ x: g.x, y: c.y }) }, { name: 'e', at: screen({ x: g.x + g.w, y: c.y }) })
   }
+  if (thing.kind === 'area') return out
   // Straight up from the middle of the top edge, as the thing is turned.
   const top = screen({ x: c.x, y: g.y })
   const r = (thing.turn * Math.PI) / 180
@@ -58,11 +70,11 @@ function handlesOf(thing: Thing, box: Box, cam: Camera): { name: Handle; at: Poi
 }
 
 /** The screen box round some things as they are drawn, turned. */
-function screenBounds(things: Thing[], sizes: SizeBook, cam: Camera): Box | null {
+function screenBounds(things: Thing[], extent: (t: Thing) => Box, cam: Camera): Box | null {
   const xs: number[] = []
   const ys: number[] = []
   for (const t of things) {
-    const box = boxOf(t, sizes)
+    const box = extent(t)
     const c = centre(box)
     for (const p of [{ x: box.x, y: box.y }, { x: box.x + box.w, y: box.y }, { x: box.x, y: box.y + box.h }, { x: box.x + box.w, y: box.y + box.h }]) {
       const s = toScreen(cam, turnAbout(p, c, t.turn))
@@ -79,7 +91,15 @@ function screenBounds(things: Thing[], sizes: SizeBook, cam: Camera): Box | null
 /** The new shape of a thing whose handle has been dragged to a world point. */
 function reshape(handle: Handle, thing: Thing, box: Box, pointer: Point, snap: boolean): Patch {
   const c = centre(box)
+  if (handle === 'from' || handle === 'to') return { [handle]: { x: tidy(pointer.x), y: tidy(pointer.y) } }
   if (handle === 'turn') return { turn: tidy(turnTo(c, pointer, snap), 1) }
+  if (thing.kind === 'area' && handle !== 'w' && handle !== 'e') {
+    // The handle stands out on the outline, beyond the corner; the corner itself is that far in from the pointer.
+    const pad = OUTLINE * thing.scale
+    const corner = { x: pointer.x + (handle === 'nw' || handle === 'sw' ? pad : -pad), y: pointer.y + (handle === 'nw' || handle === 'ne' ? pad : -pad) }
+    const next = resizeFromCorner(box, handle, corner)
+    return { x: tidy(next.x), y: tidy(next.y), w: tidy(next.w / thing.scale, 1), h: tidy(next.h / thing.scale, 1) }
+  }
   // The pointer as the unturned thing sees it.
   const p = turnAbout(pointer, c, -thing.turn)
   if (handle === 'w' || handle === 'e') {
@@ -117,7 +137,10 @@ interface SelectionProps {
   /** What is picked out, as it is drawn. */
   things: Thing[]
   view: { cam: Camera; w: number; h: number }
-  sizes: SizeBook
+  /** Where a thing lies in the world: its box, or for a string the box round its two ends. */
+  extent(t: Thing): Box
+  /** A string's ends as drawn. */
+  ends(t: Thing): Ends | null
   wide: boolean
   /** Handles and bar step aside while things are carried or words are written. */
   hidden: boolean
@@ -131,6 +154,8 @@ interface SelectionProps {
   onColor(color: BoardColor): void
   onLayer(to: 'front' | 'back'): void
   onRemove(): void
+  /** Draws a named loop round what is picked out. */
+  onNameArea(): void
 }
 
 /**
@@ -138,10 +163,10 @@ interface SelectionProps {
  * remove. Drawn over the paper in screen pixels, so they keep one size at every zoom.
  */
 export function Selection(props: SelectionProps): JSX.Element {
-  const { things, view, sizes, wide, hidden, selectMore, marquee } = props
+  const { things, view, extent, ends, wide, hidden, selectMore, marquee } = props
   const board = useBoardRef()
   const barRef = useRef<HTMLDivElement>(null)
-  const [bar, setBar] = useState({ w: wide ? 430 : 250, h: wide ? 48 : 98 })
+  const [bar, setBar] = useState({ w: wide ? 580 : 360, h: wide ? 48 : 98 })
   const dragging = useRef<{ handle: Handle; thing: Thing; box: Box; pointer: number } | null>(null)
   // Measured sizes change after the words rewrap; this hears of it and draws the handles again.
   const [, redraw] = useState(0)
@@ -168,14 +193,14 @@ export function Selection(props: SelectionProps): JSX.Element {
   }, [ids])
 
   const one = things.length === 1 ? things[0] : null
-  const handles = showing && one ? handlesOf(one, boxOf(one, sizes), view.cam) : []
+  const handles = showing && one ? handlesOf(one, extent(one), view.cam, ends(one)) : []
 
   const grab = (handle: Handle) => (e: ReactPointerEvent<HTMLDivElement>) => {
     if (!one || (e.pointerType === 'mouse' && e.button !== 0)) return
     e.preventDefault()
     e.stopPropagation()
     e.currentTarget.setPointerCapture(e.pointerId)
-    dragging.current = { handle, thing: one, box: boxOf(one, sizes), pointer: e.pointerId }
+    dragging.current = { handle, thing: one, box: extent(one), pointer: e.pointerId }
   }
   const pull = (e: ReactPointerEvent<HTMLDivElement>) => {
     const d = dragging.current
@@ -199,7 +224,7 @@ export function Selection(props: SelectionProps): JSX.Element {
   }
 
   // Round the handles too, so the bar never covers one.
-  const outline = showing ? screenBounds(things, sizes, view.cam) : null
+  const outline = showing ? screenBounds(things, extent, view.cam) : null
   let around = outline
   if (around && handles.length > 0) {
     const xs = handles.map((h) => h.at.x)
@@ -214,11 +239,17 @@ export function Selection(props: SelectionProps): JSX.Element {
   let stalk: { from: Point; to: Point } | null = null
   const turnHandle = handles.find((h) => h.name === 'turn')
   if (one && turnHandle) {
-    const box = boxOf(one, sizes)
+    const box = extent(one)
     const c = centre(box)
     stalk = { from: toScreen(view.cam, turnAbout({ x: c.x, y: box.y - OUTLINE * one.scale }, c, one.turn)), to: turnHandle.at }
   }
 
+  const nameButton = (
+    <button type="button" className="board-bar-button" aria-label="Name this area" onClick={props.onNameArea}>
+      <AreaIcon />
+      <span>Name this area</span>
+    </button>
+  )
   const removeButton = (
     <button type="button" className="board-bar-button" aria-label="Remove" onClick={props.onRemove}>
       <FallIcon />
@@ -291,6 +322,7 @@ export function Selection(props: SelectionProps): JSX.Element {
             {wide && (
               <>
                 <span className="board-bar-rule" aria-hidden="true" />
+                {nameButton}
                 {removeButton}
               </>
             )}
@@ -300,6 +332,7 @@ export function Selection(props: SelectionProps): JSX.Element {
               <button type="button" className="board-bar-button" aria-pressed={selectMore} onClick={props.onSelectMore}>
                 <span>Select more</span>
               </button>
+              {nameButton}
               {removeButton}
             </div>
           )}

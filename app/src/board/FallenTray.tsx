@@ -11,7 +11,7 @@ const KINDS: Record<Thing['kind'], string> = {
   checklist: 'Checklist',
   picture: 'Picture',
   link: 'Link',
-  stroke: 'Ink',
+  stroke: 'Drawing',
   string: 'String',
   area: 'Area',
   timer: 'Timer',

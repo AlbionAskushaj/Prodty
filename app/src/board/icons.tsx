@@ -108,6 +108,38 @@ export function LinkIcon() {
   )
 }
 
+/** A dip pen's nib and a curl of ink. */
+export function PenIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" {...stroke} strokeWidth={1.7} aria-hidden="true">
+      <path d="M14.5 3.5l6 6-8.5 8.5-4.5 1 1-4.5z" />
+      <path d="M12 9.5l2.5 2.5" />
+      <path d="M3.5 20.5c1-2 3-2.5 4-1.5" />
+    </svg>
+  )
+}
+
+/** A dashed route between two pins. */
+export function StringIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" {...stroke} strokeWidth={1.7} aria-hidden="true">
+      <circle cx="5" cy="17.5" r="2" fill="currentColor" />
+      <circle cx="19" cy="6.5" r="2" fill="currentColor" />
+      <path d="M6.5 16c3-1 3.5-6 6-7.5s3-1.2 5-1.5" strokeDasharray="2.6 2.4" />
+    </svg>
+  )
+}
+
+/** A loop drawn round a stretch of the map, with a name across it. */
+export function AreaIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" {...stroke} strokeWidth={1.6} aria-hidden="true">
+      <path d="M5 8c2-3.5 12-4 14.5-.5s1 10-6.5 11S2.5 16 3.5 12" strokeDasharray="2.4 2.2" />
+      <path d="M8 11.5h8" />
+    </svg>
+  )
+}
+
 /** Add something: the tools fan out. */
 export function PlusIcon() {
   return (

@@ -23,6 +23,12 @@ export interface GestureHandlers {
   /** Shift and a drag on empty paper: the two corners, in client pixels. */
   onMarquee?(from: Point, to: Point): void
   onMarqueeEnd?(commit: boolean): void
+  /** Whether a tool that draws is armed: then one finger, or the mouse, draws instead of moving anything. */
+  drawing?(): boolean
+  /** A drawing begins, goes on, and ends. `commit` is false when it was cut short and leaves nothing. */
+  onDrawStart?(e: PointerEvent): void
+  onDraw?(e: PointerEvent): void
+  onDrawEnd?(commit: boolean, e: PointerEvent | null): void
 }
 
 /** A press that moves less than this, in screen pixels, is a tap. */
@@ -41,6 +47,8 @@ const COAST_FADE = 325
 const SAMPLE_MS = 90
 /** A finger that rested this long before lifting had stopped, so it does not coast. */
 const STOPPED_MS = 100
+/** A second finger landing this soon after the first means two fingers were meant: the stroke just begun goes. */
+const PINCH_WITHIN_MS = 150
 
 const CONTROLS = '.board-control, .board-picked, button, a[href], input, textarea, select, [contenteditable]'
 
@@ -78,7 +86,7 @@ function wantsSpace(target: EventTarget | null): boolean {
 /** Safari's own pinch events. */
 interface GestureEvent extends UIEvent { scale: number; clientX: number; clientY: number }
 
-type Mode = 'none' | 'press' | 'pan' | 'pinch' | 'carry' | 'marquee'
+type Mode = 'none' | 'press' | 'pan' | 'pinch' | 'carry' | 'marquee' | 'draw'
 
 /**
  * Moving the paper: the wheel, dragging empty paper, holding space, one finger to pan, two to zoom.
@@ -86,6 +94,10 @@ type Mode = 'none' | 'press' | 'pan' | 'pinch' | 'carry' | 'marquee'
  * already picked out at once, while a quick finger drag that starts on a thing moves the paper.
  * Two fingers always move the paper, wherever they land. Gestures switch on what is pressing, never
  * on the screen's width.
+ *
+ * With the pen or the string armed, the mouse or one finger draws, over paper and things alike. Two
+ * fingers still move the paper: a second finger landing within 150 ms cancels what the first began,
+ * and one landing later (a palm, say) is ignored until it lifts.
  */
 export function useGestures(surface: RefObject<HTMLElement | null>, handlers: GestureHandlers): void {
   const board = useBoard()
@@ -120,6 +132,9 @@ export function useGestures(surface: RefObject<HTMLElement | null>, handlers: Ge
     let coast = 0
     let space = false
     let moving = false
+    // The pointer that is drawing, and when it began.
+    let drawId = -1
+    let drawAt = 0
 
     const setMoving = (on: boolean) => {
       if (moving === on) return
@@ -174,12 +189,49 @@ export function useGestures(surface: RefObject<HTMLElement | null>, handlers: Ge
       hold = 0
     }
 
+    /** Ends a drawing, kept or not. */
+    function endDraw(commit: boolean, e: PointerEvent | null) {
+      mode = 'none'
+      drawId = -1
+      handlersRef.current.onDrawEnd?.(commit, e)
+    }
+
     function down(e: PointerEvent) {
       stopCoast()
       const mouse = e.pointerType === 'mouse'
       if (mouse && e.button !== 0 && e.button !== 1) return
       const grab = mouse && (space || e.button === 1)
       const target = pressedAt(e)
+      if (mode === 'draw') {
+        // Soon after the first finger, a second means a pinch: the stroke just begun leaves nothing.
+        // Later, it is a palm or a stray touch, and the drawing carries on without it.
+        if (mouse || e.pointerId === drawId || e.timeStamp - drawAt > PINCH_WITHIN_MS) return
+        endDraw(false, null)
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+        try {
+          el.setPointerCapture(e.pointerId)
+        } catch {
+          // Gone already; the next event tidies it up.
+        }
+        mode = 'pinch'
+        pinch = pair()
+        setMoving(true)
+        return
+      }
+      if (!grab && pointers.size === 0 && handlersRef.current.drawing?.() && (isPaper(target) || thingUnder(target))) {
+        e.preventDefault()
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+        try {
+          el.setPointerCapture(e.pointerId)
+        } catch {
+          // Gone already; the next event tidies it up.
+        }
+        mode = 'draw'
+        drawId = e.pointerId
+        drawAt = e.timeStamp
+        handlersRef.current.onDrawStart?.(e)
+        return
+      }
       const under = grab ? null : thingUnder(target)
       const thing = under && handlersRef.current.canCarry?.(under) ? under : null
       // Controls, and a thing whose words are being edited, keep their own presses, unless a finger is
@@ -227,6 +279,10 @@ export function useGestures(surface: RefObject<HTMLElement | null>, handlers: Ge
       if (!was) return
       const now = { x: e.clientX, y: e.clientY }
       pointers.set(e.pointerId, now)
+      if (mode === 'draw') {
+        if (e.pointerId === drawId) handlersRef.current.onDraw?.(e)
+        return
+      }
       if (mode === 'press') {
         const slop = pressed && e.pointerType !== 'mouse' ? REST_SLOP : TAP_SLOP
         if (Math.hypot(now.x - start.x, now.y - start.y) < slop) return
@@ -266,6 +322,13 @@ export function useGestures(surface: RefObject<HTMLElement | null>, handlers: Ge
       if (!pointers.has(e.pointerId)) return
       pointers.delete(e.pointerId)
       stopHold()
+      if (mode === 'draw') {
+        if (e.pointerId === drawId) {
+          pointers.clear()
+          endDraw(e.type === 'pointerup', e)
+        }
+        return
+      }
       if (mode === 'press' && e.type === 'pointerup') tap(e)
       if (mode === 'carry' || mode === 'marquee') {
         const was = mode
@@ -340,6 +403,11 @@ export function useGestures(surface: RefObject<HTMLElement | null>, handlers: Ge
     function blur() {
       space = false
       el.classList.remove('space-held')
+      // Leaving the window mid-stroke leaves nothing half drawn.
+      if (mode === 'draw') {
+        pointers.clear()
+        endDraw(false, null)
+      }
     }
 
     el.addEventListener('pointerdown', down)

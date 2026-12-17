@@ -8,6 +8,7 @@ import type { BoardApi, ToolId } from './context'
 import { addThing, fallThings, ME } from './doc'
 import type { NewThing } from './doc'
 import { boxOf, intersects, viewBox } from './geometry'
+import { LOOSE } from './ink'
 import { estimateSize } from './measure'
 import { frameHeight, PICTURE_LINES, PICTURE_W, PictureError, preparePicture, savePicture } from './pictures'
 import type { PictureProblem } from './pictures'
@@ -50,8 +51,9 @@ const MOST_STEPS = 400
  * spot covers some corner, the one covering the fewest wins, the earliest on a tie.
  */
 export function stepOff(start: Box, things: Thing[], sizes: SizeBook, view?: Box): Point {
+  // Ink, string and areas lie loose on the paper: a loop round the whole screen must not push a card away.
   const corners = things
-    .filter((t) => !t.fallen)
+    .filter((t) => !t.fallen && !LOOSE.has(t.kind))
     .map((t) => {
       const box = boxOf(t, sizes)
       return { x: box.x, y: box.y, w: Math.min(CORNER, box.w), h: Math.min(CORNER, box.h) }

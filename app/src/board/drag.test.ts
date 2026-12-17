@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { inMarquee, keepTurned, scaleFromCorner, turnAbout, turnTo, widthFromSide } from './drag'
+import { inMarquee, keepTurned, resizeFromCorner, scaleFromCorner, turnAbout, turnTo, widthFromSide } from './drag'
 
 // A thing at (100, 200), 300 wide and 100 tall on screen at scale 2: 150 by 50 before scaling.
 const box = { x: 100, y: 200, w: 300, h: 100 }
@@ -113,5 +113,13 @@ describe('drag', () => {
     const after = turnAbout({ x: moved.x, y: moved.y }, { x: moved.x + moved.w / 2, y: moved.y + moved.h / 2 }, turn)
     expect(after.x).toBeCloseTo(kept.x, 9)
     expect(after.y).toBeCloseTo(kept.y, 9)
+  })
+
+  it('an area resizes freely from a corner, the opposite corner still', () => {
+    const area = { x: 0, y: 0, w: 400, h: 300 }
+    expect(resizeFromCorner(area, 'se', { x: 600, y: 350 })).toEqual({ x: 0, y: 0, w: 600, h: 350 })
+    expect(resizeFromCorner(area, 'nw', { x: 100, y: -50 })).toEqual({ x: 100, y: -50, w: 300, h: 350 })
+    // Never smaller than 80 either way, and never turned inside out.
+    expect(resizeFromCorner(area, 'ne', { x: -900, y: 900 })).toEqual({ x: 0, y: 220, w: 80, h: 80 })
   })
 })

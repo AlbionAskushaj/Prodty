@@ -56,6 +56,17 @@ describe('stepOff', () => {
     expect(stepOff({ x: 0, y: 0, w: 240, h: 80 }, [fallen], sizes)).toEqual({ x: 0, y: 0 })
   })
 
+  it('ink, string and areas push nothing aside', () => {
+    const sizes = createSizeBook()
+    const loose = [
+      { id: 's', kind: 'stroke', x: -500, y: -500, w: 2000, h: 2000, points: [0, 0, 0.5], scale: 1, turn: 0, layer: 1, color: 'plain', by: 'me', at: '' },
+      { id: 'l', kind: 'string', x: 0, y: 0, w: 0, from: { x: 0, y: 0 }, to: { x: 400, y: 300 }, scale: 1, turn: 0, layer: 1, color: 'plain', by: 'me', at: '' },
+      { id: 'a', kind: 'area', x: 0, y: 0, w: 1200, h: 900, name: 'chapter 1', scale: 1, turn: 0, layer: 1, color: 'plain', by: 'me', at: '' },
+    ] as Thing[]
+    expect(stepOff({ x: 0, y: 0, w: 240, h: 80 }, loose, sizes)).toEqual({ x: 0, y: 0 })
+    expect(stepOff({ x: 0, y: 0, w: 240, h: 80 }, loose, sizes, { x: -100, y: -100, w: 800, h: 600 })).toEqual({ x: 0, y: 0 })
+  })
+
   it('keeps every corner clear among several things', () => {
     const sizes = createSizeBook()
     const things = [card('a', 0, 0), card('b', 280, 30), card('c', 120, 40)]

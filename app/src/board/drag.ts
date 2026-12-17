@@ -28,6 +28,19 @@ export function scaleFromCorner(box: Box, corner: Corner, pointer: Point, scale:
   return { x: west ? kept.x - w : kept.x, y: north ? kept.y - h : kept.y, scale: next }
 }
 
+/** Smaller than this an area cannot hold anything. */
+const MIN_AREA = 80
+
+/** A new box for an area whose corner is dragged to `pointer`: width and height change freely, the opposite corner stays put. */
+export function resizeFromCorner(box: Box, corner: Corner, pointer: Point): Box {
+  const west = corner === 'nw' || corner === 'sw'
+  const north = corner === 'nw' || corner === 'ne'
+  const kept = { x: west ? box.x + box.w : box.x, y: north ? box.y + box.h : box.y }
+  const w = Math.max(MIN_AREA, west ? kept.x - pointer.x : pointer.x - kept.x)
+  const h = Math.max(MIN_AREA, north ? kept.y - pointer.y : pointer.y - kept.y)
+  return { x: west ? kept.x - w : kept.x, y: north ? kept.y - h : kept.y, w, h }
+}
+
 /** A new wrap width (before scaling) and place for a side dragged to `pointer`. The other side stays put. */
 export function widthFromSide(box: Box, side: Side, pointer: Point, scale: number): { x: number; w: number } {
   if (side === 'e') return { x: box.x, w: Math.max(MIN_WIDTH, (pointer.x - box.x) / scale) }

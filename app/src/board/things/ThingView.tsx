@@ -5,10 +5,13 @@ import { useBoardRef } from '../context'
 import type { BoardApi } from '../context'
 import { boxOf } from '../geometry'
 import type { Point, Thing } from '../types'
+import { Area } from './Area'
 import { Card } from './Card'
 import { Checklist } from './Checklist'
 import { LinkCard } from './LinkCard'
 import { Picture } from './Picture'
+import { StringLine } from './StringLine'
+import { Stroke } from './Stroke'
 import { Writing } from './Writing'
 
 /** How far a carried thing leans, in degrees. */
@@ -22,6 +25,8 @@ interface ThingViewProps {
   lifted?: boolean
   /** How far it is being carried from where it stands, in world units. */
   offset?: Point
+  /** A string's two ends as drawn, worked out by the board from where its things stand. */
+  ends?: { a: Point; b: Point }
 }
 
 /** While it is being edited, the camera keeps the thing above a phone's keyboard, and the page itself stays put. */
@@ -38,7 +43,16 @@ function useKeptInView(editing: boolean, thing: Thing, el: RefObject<HTMLDivElem
       const b = board.current
       const visible = vv ? { x: vv.offsetLeft, y: vv.offsetTop, w: vv.width, h: vv.height } : { x: 0, y: 0, w: innerWidth, h: innerHeight }
       const cam = b.camera.get()
-      const next = keepInView(cam, boxOf(latest.current, b.sizes), visible)
+      // An area can be far bigger than the screen: what has to stay in sight is its name being typed.
+      const name = latest.current.kind === 'area' ? el.current?.querySelector('.area-name') : null
+      let box = boxOf(latest.current, b.sizes)
+      if (name) {
+        const r = name.getBoundingClientRect()
+        const a = b.toWorld(r.left, r.top)
+        const z = b.toWorld(r.right, r.bottom)
+        box = { x: a.x, y: a.y, w: z.x - a.x, h: z.y - a.y }
+      }
+      const next = keepInView(cam, box, visible)
       if (next !== cam) b.camera.set(next)
     }
     vv?.addEventListener('resize', follow)
@@ -56,21 +70,23 @@ function useKeptInView(editing: boolean, thing: Thing, el: RefObject<HTMLDivElem
   }, [editing, el, board])
 }
 
-function ThingViewImpl({ thing, selected, editing, lifted, offset }: ThingViewProps): JSX.Element {
+function ThingViewImpl({ thing, selected, editing, lifted, offset, ends }: ThingViewProps): JSX.Element {
   const board = useBoardRef()
   const el = useRef<HTMLDivElement>(null)
   const { id } = thing
 
   // The size book holds the size before scaling, so it is read from layout, never from the zoomed screen box.
+  // A string has no box of its own: its extent is its two ends.
+  const measured = thing.kind !== 'string'
   useLayoutEffect(() => {
     const node = el.current
-    if (!node) return
+    if (!node || !measured) return
     const report = () => board.current.sizes.set(id, { w: node.offsetWidth, h: node.offsetHeight })
     report()
     const watch = new ResizeObserver(report)
     watch.observe(node)
     return () => watch.disconnect()
-  }, [id, board])
+  }, [id, board, measured])
 
   useKeptInView(editing, thing, el, board)
 
@@ -80,11 +96,16 @@ function ThingViewImpl({ thing, selected, editing, lifted, offset }: ThingViewPr
   const mouseDown = (e: MouseEvent) => {
     if (editing && !(e.target instanceof Element && e.target.closest('textarea, button'))) e.preventDefault()
   }
-  const x = thing.x + (offset?.x ?? 0)
-  const y = thing.y + (offset?.y ?? 0)
   const kind = thing.kind
+  // A string is drawn in world units from its ends, which already allow for anything being carried.
+  const loose = kind === 'string'
+  const x = loose ? 0 : thing.x + (offset?.x ?? 0)
+  const y = loose ? 0 : thing.y + (offset?.y ?? 0)
+  const scale = loose ? 1 : thing.scale
   const classes = ['thing', kind, thing.color, selected && 'selected', editing && 'editing', lifted && 'lifted'].filter(Boolean).join(' ')
-  const size = kind === 'writing' ? { maxWidth: thing.w } : { width: thing.w }
+  const size = kind === 'writing' ? { maxWidth: thing.w } : kind === 'stroke' || kind === 'area' ? { width: thing.w, height: thing.h } : loose ? {} : { width: thing.w }
+  // Ink leans as a card does when carried; a string and an area never lean.
+  const leans = kind !== 'string' && kind !== 'area'
 
   let body: JSX.Element | null = null
   if (kind === 'writing') body = <Writing thing={thing} editing={editing} />
@@ -92,22 +113,35 @@ function ThingViewImpl({ thing, selected, editing, lifted, offset }: ThingViewPr
   else if (kind === 'checklist') body = <Checklist thing={thing} editing={editing} />
   else if (kind === 'picture') body = <Picture thing={thing} editing={editing} />
   else if (kind === 'link') body = <LinkCard thing={thing} editing={editing} />
+  else if (kind === 'stroke') body = <Stroke thing={thing} />
+  else if (kind === 'string' && ends) body = <StringLine thing={thing} ends={ends} />
+  else if (kind === 'area') body = <Area thing={thing} editing={editing} />
 
   return (
     <div
       ref={el}
       className={classes}
       data-thing={id}
-      style={{ transform: `translate(${x}px, ${y}px) scale(${thing.scale})`, ...size }}
+      style={{ transform: `translate(${x}px, ${y}px) scale(${scale})`, ...size }}
       onMouseDown={mouseDown}
     >
       {/* It leans about its own middle, a little more while it is carried, and stands straight while it is being edited. */}
-      <div className="thing-body" style={{ rotate: `${editing ? 0 : thing.turn + (lifted ? LEAN : 0)}deg` }}>
+      <div className="thing-body" style={{ rotate: `${editing || loose ? 0 : thing.turn + (lifted && leans ? LEAN : 0)}deg` }}>
         {body}
       </div>
     </div>
   )
 }
 
-/** The wrapper every kind is drawn inside. A thing nobody changed is the same object, so it does not redraw. */
-export const ThingView = memo(ThingViewImpl)
+type Ends = ThingViewProps['ends']
+const sameEnds = (a: Ends, b: Ends) => a === b || (!!a && !!b && a.a.x === b.a.x && a.a.y === b.a.y && a.b.x === b.b.x && a.b.y === b.b.y)
+
+/**
+ * The wrapper every kind is drawn inside. A thing nobody changed is the same object, so it does not
+ * redraw; a string's ends are worked out afresh each frame, so they are compared by where they are.
+ */
+export const ThingView = memo(
+  ThingViewImpl,
+  (was, now) =>
+    was.thing === now.thing && was.selected === now.selected && was.editing === now.editing && was.lifted === now.lifted && was.offset === now.offset && sameEnds(was.ends, now.ends),
+)
