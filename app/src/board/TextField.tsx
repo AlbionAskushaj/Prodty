@@ -1,0 +1,55 @@
+import { useLayoutEffect, useRef } from 'react'
+import type { JSX, KeyboardEvent } from 'react'
+
+interface TextFieldProps {
+  value: string
+  onChange(next: string): void
+  placeholder?: string
+  autoFocus?: boolean
+  onEnter?(): void
+  onBackspaceEmpty?(): void
+  className?: string
+}
+
+/**
+ * A textarea that grows with what is in it, in both directions up to its parent's width. A hidden copy
+ * of the words beside it sets the size, so the paper never scrolls inside a field.
+ */
+export function TextField({ value, onChange, placeholder, autoFocus, onEnter, onBackspaceEmpty, className }: TextFieldProps): JSX.Element {
+  const field = useRef<HTMLTextAreaElement>(null)
+
+  // Focused while the event that asked for it is still running, so a phone opens its keyboard.
+  // The caret goes to the end, and nothing scrolls to find it: the board moves the camera instead.
+  useLayoutEffect(() => {
+    const el = field.current
+    if (!autoFocus || !el) return
+    el.focus({ preventScroll: true })
+    el.setSelectionRange(el.value.length, el.value.length)
+  }, [autoFocus])
+
+  const keyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.nativeEvent.isComposing) return
+    if (e.key === 'Enter' && !e.shiftKey && onEnter) {
+      e.preventDefault()
+      onEnter()
+    } else if (e.key === 'Backspace' && value === '' && onBackspaceEmpty) {
+      e.preventDefault()
+      onBackspaceEmpty()
+    }
+  }
+
+  return (
+    <div className={`text-field${className ? ` ${className}` : ''}`} data-value={value || placeholder || ''}>
+      <textarea
+        ref={field}
+        rows={1}
+        cols={1}
+        value={value}
+        placeholder={placeholder}
+        spellCheck
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={keyDown}
+      />
+    </div>
+  )
+}

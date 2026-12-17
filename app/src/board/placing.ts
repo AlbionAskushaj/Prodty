@@ -1,0 +1,130 @@
+import { useCallback, useMemo, useRef, useState } from 'react'
+import type { Dispatch, RefObject, SetStateAction } from 'react'
+import { flushSync } from 'react-dom'
+import type * as Y from 'yjs'
+import { toWorld } from './camera'
+import type { Camera, View } from './camera'
+import type { BoardApi, ToolId } from './context'
+import { addThing, fallThings, ME } from './doc'
+import type { NewThing } from './doc'
+import { estimateSize } from './measure'
+import { CARD_W, cardTurn } from './seed'
+import type { Point, Thing } from './types'
+import type { BoardSnapshot } from './view'
+
+export const WRITING_W = 420
+const CHECKLIST_W = 260
+/** Placing again in the middle steps this far off whatever is already there. */
+const STEP = 24
+
+export function newId(): string {
+  return typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+}
+
+/** A new card or checklist, before it has a place. */
+function thingFor(tool: 'card' | 'checklist'): NewThing {
+  if (tool === 'card') return { kind: 'card', x: 0, y: 0, w: CARD_W, text: '', turn: cardTurn() }
+  return { kind: 'checklist', x: 0, y: 0, w: CHECKLIST_W, title: '', items: [{ id: newId(), text: '', done: false }], turn: cardTurn() }
+}
+
+/** Where a caret goes for a point the person pressed: just left of it, on the line's middle. */
+export const caretAt = (p: Point): Point => ({ x: p.x - 4, y: p.y - 20 })
+
+interface PlacingParts {
+  doc: Y.Doc
+  act(change: () => void): void
+  camera: { get(): Camera; size(): View }
+  /** Read in handlers. */
+  latest: RefObject<BoardSnapshot>
+  /** The snapshot being drawn. */
+  snap: BoardSnapshot
+  setSelection: Dispatch<SetStateAction<string[]>>
+}
+
+/** What is being edited, the caret not yet a thing, and putting new things on the paper. */
+export function usePlacing({ doc, act, camera, latest, snap, setSelection }: PlacingParts) {
+  const [editing, setEditing] = useState<string | null>(null)
+  const [draft, setDraft] = useState<BoardApi['draft']>(null)
+
+  // Leaving a thing: a caret left on the paper goes, and writing rubbed out to nothing falls away.
+  const editingNow = useRef<string | null>(null)
+  const edit = useCallback(
+    (id: string | null) => {
+      const was = editingNow.current
+      if (was === id) return
+      editingNow.current = id
+      const left = was ? latest.current.byId.get(was) : undefined
+      if (left?.kind === 'writing' && !left.fallen && left.text.trim() === '') act(() => fallThings(doc, [left.id]))
+      setDraft((d) => (d && d.id !== id ? null : d))
+      setEditing(id)
+    },
+    [act, doc, latest],
+  )
+
+  // Drawn at once, so the field is focused while the tap is still being handled and a phone shows its keyboard.
+  const startDraft = useCallback(
+    (kind: 'writing' | 'link', at: Point) => {
+      const id = newId()
+      flushSync(() => {
+        setDraft({ id, kind, at })
+        setSelection([])
+        edit(id)
+      })
+    },
+    [edit, setSelection],
+  )
+
+  const middle = useCallback(() => {
+    const { w, h } = camera.size()
+    return toWorld(camera.get(), { x: w / 2, y: h / 2 })
+  }, [camera])
+
+  // `at` is where it hangs from: the middle of its top edge, a little above, where a card's pin goes.
+  const place = useCallback(
+    (thing: NewThing, at?: Point) => {
+      const id = newId()
+      let spot: Point
+      if (at) spot = { x: Math.round(at.x - thing.w / 2), y: Math.round(at.y - STEP) }
+      else {
+        const size = estimateSize({ ...thing, id, layer: 0, scale: 1, turn: 0, color: 'plain', by: ME, at: '' } as Thing)
+        const mid = middle()
+        spot = { x: Math.round(mid.x - size.w / 2), y: Math.round(mid.y - size.h / 2) }
+        while (latest.current.things.some((t) => Math.abs(t.x - spot.x) < 1 && Math.abs(t.y - spot.y) < 1)) {
+          spot = { x: spot.x + STEP, y: spot.y + STEP }
+        }
+      }
+      flushSync(() => {
+        act(() => addThing(doc, { ...thing, ...spot }, { id }))
+        setSelection([id])
+        edit(id)
+      })
+      return id
+    },
+    [act, doc, edit, middle, latest, setSelection],
+  )
+
+  /** A tool used at a point on the paper, or in the middle of the screen. */
+  const applyTool = useCallback(
+    (tool: ToolId, at?: Point) => {
+      if (tool === 'write') {
+        const mid = middle()
+        startDraft('writing', at ? caretAt(at) : { x: mid.x - WRITING_W / 4, y: mid.y - 20 })
+      } else if (tool === 'card' || tool === 'checklist') place(thingFor(tool), at)
+    },
+    [middle, startDraft, place],
+  )
+
+  // The caret on the paper, drawn as writing that is not in the document yet.
+  const pending = draft && !snap.byId.has(draft.id) ? draft : null
+  const draftThing = useMemo<Thing | null>(
+    () =>
+      pending?.kind === 'writing'
+        ? { id: pending.id, kind: 'writing', x: pending.at.x, y: pending.at.y, w: WRITING_W, text: '', scale: 1, turn: 0, layer: 0, color: 'plain', by: ME, at: '' }
+        : null,
+    [pending],
+  )
+
+  return { editing, edit, draft: pending, draftThing, startDraft, place, applyTool }
+}

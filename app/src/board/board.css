@@ -9,6 +9,8 @@
   position: fixed;
   inset: 0;
   overflow: hidden;
+  /* Clipped, not just hidden: a caret near the edge must never scroll the board itself. */
+  overflow: clip;
   touch-action: none;
   overscroll-behavior: none;
   user-select: none;
@@ -118,6 +120,202 @@
     linear-gradient(to top, rgba(96, 60, 22, 0.32), transparent 320px);
 }
 
+/* ---- things on the paper ---- */
+
+.board[data-tool] {
+  cursor: crosshair;
+}
+
+.board-world > .thing {
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  cursor: default;
+}
+
+/* What is being edited is drawn over its neighbours, so its words are never hidden. Its place in the pile is kept. */
+.board-world > .thing.editing {
+  z-index: 1;
+}
+
+.thing-body {
+  position: relative;
+  transition: rotate 0.15s ease;
+}
+
+.thing-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Writing straight on the paper, in ink. A faint halo of paper keeps it clear of the map beneath. */
+.thing.writing {
+  width: max-content;
+}
+
+.writing .thing-body {
+  padding: 2px 6px 4px;
+  font: 500 28px/1.15 var(--hand);
+  color: var(--sepia);
+  text-shadow: 0 0 2px var(--parch), 0 0 5px var(--parch);
+}
+
+/* A pinned card of paper. */
+.card .thing-body,
+.checklist .thing-body {
+  min-height: 52px;
+  padding: 13px 16px 14px;
+  font-size: 20px;
+  line-height: 1.35;
+  background: var(--card);
+  border: 1.5px solid var(--sepia);
+  border-radius: 5px;
+  box-shadow: 4px 4px 0 var(--sepia);
+}
+
+.card .thing-body::before,
+.checklist .thing-body::before {
+  content: '';
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  margin-left: -8px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--rust);
+  border: 1.5px solid var(--sepia);
+}
+
+.thing.gold .thing-body {
+  background: color-mix(in srgb, var(--gold) 40%, var(--card));
+}
+
+.thing.selected .thing-body {
+  outline: 2px dashed var(--rust);
+  outline-offset: 6px;
+}
+
+/* Where the caret is writing straight on the paper. */
+.thing.writing.editing .thing-body {
+  outline: 1.5px dashed color-mix(in srgb, var(--sepia) 45%, transparent);
+  outline-offset: 2px;
+}
+
+.thing.card.editing .thing-body,
+.thing.checklist.editing .thing-body {
+  box-shadow: 4px 4px 0 var(--sepia), 0 0 0 3px color-mix(in srgb, var(--gold) 70%, transparent);
+}
+
+/* A field that grows with its words: a hidden copy beside the textarea sets the size. */
+.text-field {
+  display: grid;
+  min-width: 1.5ch;
+}
+
+.text-field::after {
+  content: attr(data-value) ' ';
+  visibility: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.text-field::after,
+.text-field > textarea {
+  grid-area: 1 / 1;
+  font: inherit;
+  letter-spacing: inherit;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.text-field > textarea {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  resize: none;
+  color: inherit;
+  background: transparent;
+  outline: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+  caret-color: var(--rust);
+}
+
+.text-field > textarea::placeholder {
+  color: color-mix(in srgb, var(--sepia) 45%, transparent);
+  font-style: italic;
+}
+
+/* A checklist: a title, then lines to tick. */
+.check-title {
+  margin: 0 0 6px;
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.check-line {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 2px 0;
+}
+
+.check-line .check-text {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.check-line.done .check-text {
+  color: #6b5d55;
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--sepia) 55%, transparent);
+  text-decoration-thickness: 1.5px;
+}
+
+.tick {
+  position: relative;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 4px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: var(--card);
+  border: 2px solid var(--sepia);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+/* A bigger place to tap than the box it draws. */
+.tick::before {
+  content: '';
+  position: absolute;
+  inset: -10px;
+}
+
+.tick[aria-checked='true']::after {
+  content: '';
+  width: 11px;
+  height: 6px;
+  border-left: 3px solid var(--moss);
+  border-bottom: 3px solid var(--moss);
+  transform: rotate(-45deg) translate(1px, -1px);
+}
+
+.tick:focus-visible {
+  outline: 2px solid var(--rust);
+  outline-offset: 2px;
+}
+
 /* ---- the controls: over the paper, never scaled with it ---- */
 
 .board-control {
@@ -173,8 +371,8 @@
 }
 
 @media (hover: hover) {
-  .board .pill:not(.solid):not(:disabled):hover,
-  .board-round:not(:disabled):hover {
+  .board .pill:not(.solid):not([aria-pressed='true']):not(:disabled):hover,
+  .board-round:not(.solid):not(:disabled):hover {
     background: var(--gold);
   }
 }
@@ -251,6 +449,53 @@
   color: var(--rust);
 }
 
+/* The tools: a column down the left edge of a wide screen. */
+.board-tools {
+  left: max(12px, env(safe-area-inset-left, 0px));
+  top: 50%;
+  transform: translateY(-50%);
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+}
+
+.board .board-tool {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.board .pill[aria-pressed='true'] {
+  background: var(--sepia);
+  color: var(--card);
+}
+
+/* On a phone, a round + beside the toggle fans them out above it. */
+.board-fan {
+  right: max(12px, env(safe-area-inset-right, 0px));
+  bottom: max(14px, env(safe-area-inset-bottom, 0px));
+}
+
+.board-round.solid.icon-button {
+  background: var(--sepia);
+  color: var(--card);
+}
+
+.board-round.solid.open svg {
+  transform: rotate(45deg);
+}
+
+.board-fan-list {
+  position: absolute;
+  right: 0;
+  bottom: 52px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  animation: lift 0.15s ease-out both;
+}
+
 /* The one quiet line at the top: what the board needs to say, said plainly. */
 .board-notice {
   position: absolute;
@@ -274,6 +519,11 @@
 }
 
 @media (max-width: 759.98px) {
+  /* The + sits in the corner, the toggle beside it. */
+  .board-bottom {
+    right: calc(max(12px, env(safe-area-inset-right, 0px)) + 48px);
+  }
+
   .board-notice {
     top: calc(max(12px, env(safe-area-inset-top, 0px)) + 56px);
     max-width: calc(100% - 32px);
@@ -287,7 +537,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .board-control,
-  .board-menu {
+  .board-menu,
+  .board-fan-list,
+  .thing-body {
     transition: none;
     animation: none;
   }

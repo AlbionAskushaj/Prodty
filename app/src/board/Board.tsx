@@ -3,19 +3,25 @@ import type { JSX, ReactNode, RefObject } from 'react'
 import type { Task, Tree } from '../state/types'
 import { fit, toWorld, worldTransform, zoomAt } from './camera'
 import type { Camera, View } from './camera'
-import { BoardContext } from './context'
+import { BoardContext, BoardRefContext } from './context'
 import type { BoardApi, ToolId } from './context'
 import { Controls } from './Controls'
 import { createUndo, growSheet, progress } from './doc'
-import { bounds, boxOf, sheetFor } from './geometry'
+import { bounds, boxOf, intersects, sheetFor, viewBox } from './geometry'
+import type { GestureHandlers } from './gestures'
 import { useGestures } from './gestures'
 import { BackIcon } from './icons'
+import { useBoardKeys } from './keys'
 import { createSizeBook } from './measure'
 import type { SizeBook } from './measure'
 import { createMotion } from './motion'
+import { caretAt, usePlacing } from './placing'
+import { seedBoard } from './seed'
 import { Sheet } from './Sheet'
 import { openBoard, readSummary, writeSummary } from './storage'
 import type { OpenBoard } from './storage'
+import { ThingView } from './things/ThingView'
+import { Tools } from './Tools'
 import type { Box, Thing } from './types'
 import { createBoardView } from './view'
 import './board.css'
@@ -60,6 +66,10 @@ function contentOf(things: Thing[], sizes: SizeBook): Box | null {
 export function Board(props: BoardProps): JSX.Element {
   const boardId = props.task.boardId ?? props.task.id
   const [opened, setOpened] = useState<OpenBoard | null>(null)
+  const task = useRef(props.task)
+  useLayoutEffect(() => {
+    task.current = props.task
+  })
 
   useEffect(() => {
     let live = true
@@ -70,6 +80,8 @@ export function Board(props: BoardProps): JSX.Element {
         return
       }
       held = board
+      // Before the first view is chosen, so the first opening frames the cards.
+      seedBoard(board.doc, task.current)
       setOpened(board)
     })
     return () => {
@@ -127,7 +139,6 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
   const [far, setFar] = useState(false)
   const [tool, setTool] = useState<ToolId | null>(null)
   const [selection, setSelection] = useState<string[]>([])
-  const [editing, edit] = useState<string | null>(null)
   const [line, setLine] = useState<string | null>(null)
   const noticeTimer = useRef(0)
 
@@ -168,9 +179,15 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
     const left = readSummary(boardId)?.camera
     const usable = !!left && [left.x, left.y, left.z].every(Number.isFinite) && left.z > 0
     motion.place(usable ? left : home(), true)
+    // Kept straight away, and after a resize: the view opened on is where it was left, even if nothing
+    // moves, and the notes it framed can grow later.
+    const keep = () => writeSummary(boardId, { camera: motion.get() })
+    keep()
     const watch = new ResizeObserver(() => {
       const was = motion.size()
-      if (root.clientWidth !== was.w || root.clientHeight !== was.h) motion.resize({ w: root.clientWidth, h: root.clientHeight })
+      if (root.clientWidth === was.w && root.clientHeight === was.h) return
+      motion.resize({ w: root.clientWidth, h: root.clientHeight })
+      keep()
     })
     watch.observe(root)
     return () => watch.disconnect()
@@ -190,6 +207,15 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
   }, [setLine])
   useEffect(() => () => clearTimeout(noticeTimer.current), [])
 
+  const act = useCallback(
+    (change: () => void) => {
+      undo.stopCapturing()
+      change()
+    },
+    [undo],
+  )
+  const { editing, edit, draft, draftThing, startDraft, place, applyTool } = usePlacing({ doc, act, camera: motion, latest, snap, setSelection })
+
   const api = useMemo<BoardApi>(
     () => ({
       boardId,
@@ -203,10 +229,7 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
         const r = rootRef.current?.getBoundingClientRect()
         return toWorld(motion.get(), { x: clientX - (r?.left ?? 0), y: clientY - (r?.top ?? 0) })
       },
-      act(change) {
-        undo.stopCapturing()
-        change()
-      },
+      act,
       tool,
       setTool,
       selection,
@@ -216,9 +239,36 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
       editing,
       edit,
       notice,
+      draft,
+      startDraft,
+      place,
     }),
-    [boardId, doc, undo, sizes, wide, motion, view, tool, selection, editing, notice],
+    [boardId, doc, undo, sizes, wide, motion, view, act, tool, selection, editing, edit, notice, draft, startDraft, place],
   )
+  const apiRef = useRef(api)
+  useLayoutEffect(() => {
+    apiRef.current = api
+  })
+  useBoardKeys(api)
+
+  // Choosing a tool: on a wide screen it waits for a click on the paper; on a phone it places at once.
+  const choose = (chosen: ToolId) => {
+    if (wide) setTool((was) => (was === chosen ? null : chosen))
+    else applyTool(chosen)
+  }
+  const handlers: GestureHandlers = {
+    onMoving: motion.hold,
+    onTapPaper(at) {
+      if (tool && wide) {
+        setTool(null)
+        applyTool(tool, at)
+        return
+      }
+      edit(null)
+      setSelection([])
+    },
+    onDoubleTapPaper: (at) => startDraft('writing', caretAt(at)),
+  }
 
   const toggle = () => {
     setFar(!far)
@@ -230,39 +280,51 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
   }
   const quiet = line ?? (saved ? null : CANNOT_KEEP)
 
+  // Only what is near the view is drawn, plus whatever is picked out or being edited.
+  const near = viewBox(view.cam, view, 0.5)
+  const shown = snap.things.filter((t) => t.id === editing || selection.includes(t.id) || intersects(boxOf(t, sizes), near))
+  // One list, so a caret on the paper keeps its key, and its field, when it becomes a thing.
+  if (draftThing) shown.push(draftThing)
+
   return (
     <BoardContext.Provider value={api}>
-      <Surface root={rootRef} onMoving={motion.hold}>
-        <div className="board-world" ref={worldRef}>
-          <Sheet sheet={snap.meta.sheet} seed={snap.meta.seed} view={view} />
-          {/* THE WORLD'S THINGS are drawn here, over the paper, lowest layer first, from snap.things. */}
-        </div>
-        {quiet && (
-          <p className="board-notice" role="status">
-            {quiet}
-          </p>
-        )}
-        <Controls
-          task={props.task}
-          tree={props.tree}
-          wide={wide}
-          far={far}
-          onBack={props.onBack}
-          onToggle={toggle}
-          onZoom={zoom}
-          onDone={props.onDone}
-          onDrop={props.onDrop}
-        />
-      </Surface>
+      <BoardRefContext.Provider value={apiRef}>
+        <Surface root={rootRef} handlers={handlers} armed={wide ? tool : null}>
+          <div className="board-world" ref={worldRef}>
+            <Sheet sheet={snap.meta.sheet} seed={snap.meta.seed} view={view} />
+            {/* The world's things, over the paper, lowest layer first. */}
+            {shown.map((t) => (
+              <ThingView key={t.id} thing={t} selected={selection.includes(t.id)} editing={editing === t.id} />
+            ))}
+          </div>
+          {quiet && (
+            <p className="board-notice" role="status">
+              {quiet}
+            </p>
+          )}
+          <Tools wide={wide} armed={tool} onChoose={choose} />
+          <Controls
+            task={props.task}
+            tree={props.tree}
+            wide={wide}
+            far={far}
+            onBack={props.onBack}
+            onToggle={toggle}
+            onZoom={zoom}
+            onDone={props.onDone}
+            onDrop={props.onDrop}
+          />
+        </Surface>
+      </BoardRefContext.Provider>
     </BoardContext.Provider>
   )
 }
 
 /** The board's root. It sits inside the board's context, so the gestures can move the camera. */
-function Surface({ root, onMoving, children }: { root: RefObject<HTMLDivElement | null>; onMoving: (moving: boolean) => void; children: ReactNode }) {
-  useGestures(root, { onMoving })
+function Surface({ root, handlers, armed, children }: { root: RefObject<HTMLDivElement | null>; handlers: GestureHandlers; armed: ToolId | null; children: ReactNode }) {
+  useGestures(root, handlers)
   return (
-    <div className="board" ref={root} data-ready="true">
+    <div className="board" ref={root} data-ready="true" data-tool={armed ?? undefined}>
       {children}
     </div>
   )
