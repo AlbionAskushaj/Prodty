@@ -87,6 +87,27 @@ export function ChecklistIcon() {
   )
 }
 
+/** A small photo with a sun and a hill. */
+export function PictureIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" {...stroke} strokeWidth={1.7} aria-hidden="true">
+      <rect x="3.5" y="4.5" width="17" height="15" rx="1.5" />
+      <circle cx="9" cy="9.5" r="1.6" />
+      <path d="M4 17.5l5-4.5 3.5 3 3-2.5 4.5 4" />
+    </svg>
+  )
+}
+
+/** Two links of a chain. */
+export function LinkIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" {...stroke} strokeWidth={1.7} aria-hidden="true">
+      <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
+      <path d="M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1" />
+    </svg>
+  )
+}
+
 /** Add something: the tools fan out. */
 export function PlusIcon() {
   return (

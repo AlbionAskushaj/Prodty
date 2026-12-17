@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 import { flushSync } from 'react-dom'
 import type * as Y from 'yjs'
@@ -9,6 +9,8 @@ import { addThing, fallThings, ME } from './doc'
 import type { NewThing } from './doc'
 import { boxOf, intersects } from './geometry'
 import { estimateSize } from './measure'
+import { frameHeight, PICTURE_LINES, PICTURE_W, PictureError, preparePicture, savePicture } from './pictures'
+import type { PictureProblem } from './pictures'
 import { CARD_W, cardTurn } from './seed'
 import type { Box, Point, Thing } from './types'
 import type { SizeBook } from './measure'
@@ -16,6 +18,7 @@ import type { BoardSnapshot } from './view'
 
 export const WRITING_W = 420
 const CHECKLIST_W = 260
+export const LINK_W = 240
 /** Placing again in the middle steps this far off whatever is already there. */
 const STEP = 24
 
@@ -96,10 +99,11 @@ interface PlacingParts {
   snap: BoardSnapshot
   setSelection: Dispatch<SetStateAction<string[]>>
   sizes: SizeBook
+  notice(text: string): void
 }
 
 /** What is being edited, the caret not yet a thing, and putting new things on the paper. */
-export function usePlacing({ doc, act, camera, latest, snap, setSelection, sizes }: PlacingParts) {
+export function usePlacing({ doc, act, camera, latest, snap, setSelection, sizes, notice }: PlacingParts) {
   const [editing, setEditing] = useState<string | null>(null)
   const [draft, setDraft] = useState<BoardApi['draft']>(null)
 
@@ -151,26 +155,75 @@ export function usePlacing({ doc, act, camera, latest, snap, setSelection, sizes
     return toWorld(camera.get(), { x: w / 2, y: h / 2 })
   }, [camera])
 
+  // Drawn at once, so a caret placed with it is focused while the tap is still being handled.
+  const put = useCallback(
+    (thing: NewThing, spot: Point, startEditing: boolean) => {
+      const id = newId()
+      flushSync(() => {
+        act(() => addThing(doc, { ...thing, ...spot }, { id }))
+        setSelection([id])
+        if (startEditing) edit(id)
+      })
+      return id
+    },
+    [act, doc, edit, setSelection],
+  )
+
   // `at` is where it hangs from: the middle of its top edge, a little above, where a card's pin goes.
   const place = useCallback(
     (thing: NewThing, at?: Point) => {
-      const id = newId()
       let spot: Point
       if (at) spot = { x: Math.round(at.x - thing.w / 2), y: Math.round(at.y - STEP) }
       else {
-        const size = estimateSize({ ...thing, id, layer: 0, scale: 1, turn: 0, color: 'plain', by: ME, at: '' } as Thing)
+        const size = estimateSize({ ...thing, id: '', layer: 0, scale: 1, turn: 0, color: 'plain', by: ME, at: '' } as Thing)
         const mid = middle()
         const start = { x: Math.round(mid.x - size.w / 2), y: Math.round(mid.y - size.h / 2), ...size }
         spot = stepOff(start, latest.current.things, sizes)
       }
-      flushSync(() => {
-        act(() => addThing(doc, { ...thing, ...spot }, { id }))
-        setSelection([id])
-        edit(id)
-      })
-      return id
+      return put(thing, spot, true)
     },
-    [act, doc, edit, middle, latest, setSelection, sizes],
+    [middle, latest, sizes, put],
+  )
+
+  const clearSpot = useCallback((start: Box) => stepOff(start, latest.current.things, sizes), [latest, sizes])
+
+  // A picture finishing after the board has closed has nowhere to go; it stays kept on the device.
+  const alive = useRef(true)
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+    }
+  }, [])
+
+  const addPictures = useCallback(
+    async (files: Blob[], at?: Point, opts?: { exact?: boolean }) => {
+      let problem: PictureProblem | null = null
+      let placed = 0
+      for (const file of files) {
+        let kept: { pictureId: string; w: number; h: number }
+        try {
+          const prepared = await preparePicture(file)
+          kept = { pictureId: await savePicture(prepared), w: prepared.w, h: prepared.h }
+        } catch (error) {
+          problem ??= error instanceof PictureError ? error.problem : 'unreadable'
+          continue
+        }
+        if (!alive.current) return
+        const h = frameHeight(kept.w, kept.h)
+        const thing: NewThing = { kind: 'picture', x: 0, y: 0, w: PICTURE_W, h, pictureId: kept.pictureId, caption: '', turn: cardTurn() }
+        // Each steps 24 px off whatever stands there, the one before included, so the person sees what
+        // they have and not a pile. A spot the person chose themselves is kept, the batch stepping off each other.
+        if (at && opts?.exact) put(thing, { x: Math.round(at.x - thing.w / 2 + placed * STEP), y: Math.round(at.y - h / 2 + placed * STEP) }, false)
+        else {
+          const mid = at ?? middle()
+          put(thing, clearSpot({ x: Math.round(mid.x - thing.w / 2), y: Math.round(mid.y - h / 2), w: thing.w, h }), false)
+        }
+        placed++
+      }
+      if (problem && alive.current) notice(PICTURE_LINES[problem])
+    },
+    [put, clearSpot, middle, notice],
   )
 
   /** A tool used at a point on the paper, or in the middle of the screen. */
@@ -179,20 +232,30 @@ export function usePlacing({ doc, act, camera, latest, snap, setSelection, sizes
       if (tool === 'write') {
         const mid = middle()
         startDraft('writing', at ? caretAt(at) : { x: mid.x - WRITING_W / 4, y: mid.y - 20 })
+      } else if (tool === 'link') {
+        const mid = middle()
+        startDraft(
+          'link',
+          at
+            ? { x: Math.round(at.x - LINK_W / 2), y: Math.round(at.y - STEP) }
+            : stepOff({ x: Math.round(mid.x - LINK_W / 2), y: Math.round(mid.y - 40), w: LINK_W, h: 90 }, latest.current.things, sizes),
+        )
       } else if (tool === 'card' || tool === 'checklist') place(thingFor(tool), at)
     },
-    [middle, startDraft, place],
+    [middle, startDraft, place, latest, sizes],
   )
 
-  // The caret on the paper, drawn as writing that is not in the document yet.
+  // The caret on the paper, drawn as writing (or a link's field) that is not in the document yet.
   const pending = draft && !snap.byId.has(draft.id) ? draft : null
   const draftThing = useMemo<Thing | null>(
     () =>
       pending?.kind === 'writing'
         ? { id: pending.id, kind: 'writing', x: pending.at.x, y: pending.at.y, w: WRITING_W, text: '', scale: 1, turn: 0, layer: 0, color: 'plain', by: ME, at: '' }
-        : null,
+        : pending?.kind === 'link'
+          ? { id: pending.id, kind: 'link', x: pending.at.x, y: pending.at.y, w: LINK_W, url: '', title: '', scale: 1, turn: 0, layer: 0, color: 'plain', by: ME, at: '' }
+          : null,
     [pending],
   )
 
-  return { editing, edit, draft: pending, draftThing, startDraft, place, applyTool }
+  return { editing, edit, draft: pending, draftThing, startDraft, place, clearSpot, addPictures, applyTool }
 }

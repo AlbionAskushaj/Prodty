@@ -12,7 +12,7 @@ const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRigh
  * The board's keys. Escape steps back: it drops the tool, then stops editing, then clears the selection.
  * Delete removes what is picked out, the arrows nudge it, and Ctrl or Cmd with Z, Shift and Z, or Y
  * step through the history. While a field has the caret only Escape and undo and redo are the board's;
- * every other key belongs to the words. On a wide screen, a letter typed with nothing picked out and no
+ * every other key belongs to the words, and a field marked as keeping its own undo keeps that too. On a wide screen, a letter typed with nothing picked out and no
  * field in use starts writing at the pointer.
  */
 export function useBoardKeys(api: BoardApi): void {
@@ -34,6 +34,8 @@ export function useBoardKeys(api: BoardApi): void {
       const command = (e.ctrlKey || e.metaKey) && !e.altKey
       const letter = e.key.toLowerCase()
       if (command && (letter === 'z' || letter === 'y')) {
+        // A field that is not yet a thing keeps its own undo: the browser's, for what was typed in it.
+        if (e.target instanceof Element && e.target.closest('[data-own-undo]')) return
         e.preventDefault()
         if (letter === 'y' || e.shiftKey) b.history.redo()
         else b.history.undo()

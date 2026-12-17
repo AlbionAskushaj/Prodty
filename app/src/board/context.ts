@@ -4,7 +4,7 @@ import type * as Y from 'yjs'
 import type { Camera } from './camera'
 import type { NewThing } from './doc'
 import type { SizeBook } from './measure'
-import type { Point } from './types'
+import type { Box, Point } from './types'
 
 export type ToolId = 'write' | 'card' | 'checklist' | 'picture' | 'link' | 'pen' | 'string' | 'timer'
 
@@ -43,6 +43,14 @@ export interface BoardApi {
   startDraft(kind: 'writing' | 'link', at: Point): void
   /** Adds it, selects it, starts editing. With no `at`, the middle of the view, stepped 24 px off anything already there. */
   place(thing: NewThing, at?: Point): string
+  /** Where something that would stand in `start` can go so it covers no standing thing's corner: there, or stepped 24 px down and right. */
+  clearSpot(start: Box): Point
+  /**
+   * Prepares, stores and pins each picture, stepping 24 px between them. They are centred on `at`
+   * (the pointer, or the middle of the view with none) and stepped off anything standing there, unless
+   * `exact` says the person chose the spot, as a drop does. Says a line through `notice` for any it refuses.
+   */
+  addPictures(files: Blob[], at?: Point, opts?: { exact?: boolean }): Promise<void>
 }
 
 // Empty outside a board, which useBoard reports plainly.

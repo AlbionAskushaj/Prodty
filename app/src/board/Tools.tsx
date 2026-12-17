@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import type { JSX, ReactNode } from 'react'
 import type { ToolId } from './context'
-import { CardIcon, ChecklistIcon, FallIcon, PlusIcon, RedoIcon, UndoIcon, WriteIcon } from './icons'
+import { CardIcon, ChecklistIcon, FallIcon, LinkIcon, PictureIcon, PlusIcon, RedoIcon, UndoIcon, WriteIcon } from './icons'
 
-// In the spec's order. Later parts add theirs here: Picture, Link, Pen, String, Timer.
+// In the spec's order. Later parts add theirs here: Pen, String, Timer.
 const TOOLS: { id: ToolId; label: string; icon: () => JSX.Element }[] = [
   { id: 'write', label: 'Write', icon: WriteIcon },
   { id: 'card', label: 'Card', icon: CardIcon },
   { id: 'checklist', label: 'Checklist', icon: ChecklistIcon },
+  { id: 'picture', label: 'Picture', icon: PictureIcon },
+  { id: 'link', label: 'Link', icon: LinkIcon },
 ]
 
 interface ToolsProps {

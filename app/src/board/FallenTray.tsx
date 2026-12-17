@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import type { JSX } from 'react'
 import { ME } from './doc'
 import { CloseIcon } from './icons'
+import { parseLink, siteOf } from './link'
 import type { Thing } from './types'
 
 const KINDS: Record<Thing['kind'], string> = {
@@ -24,7 +25,10 @@ function firstWords(thing: Thing): string {
   if (thing.kind === 'writing' || thing.kind === 'card') words = thing.text
   else if (thing.kind === 'checklist') words = thing.title.trim() || thing.items.find((i) => i.text.trim())?.text || ''
   else if (thing.kind === 'picture') words = thing.caption
-  else if (thing.kind === 'link') words = thing.title || thing.url
+  else if (thing.kind === 'link') {
+    const url = parseLink(thing.url)
+    words = thing.title.trim() || (url ? siteOf(url) : thing.url)
+  }
   else if (thing.kind === 'area') words = thing.name
   else if (thing.kind === 'timer') words = `${thing.minutes} minutes`
   const all = words.trim().split(/\s+/).filter(Boolean)

@@ -42,7 +42,7 @@ const SAMPLE_MS = 90
 /** A finger that rested this long before lifting had stopped, so it does not coast. */
 const STOPPED_MS = 100
 
-const CONTROLS = '.board-control, .board-picked, button, input, textarea, select, [contenteditable]'
+const CONTROLS = '.board-control, .board-picked, button, a[href], input, textarea, select, [contenteditable]'
 
 /** Empty paper is anything that is not a thing on the board or a control. */
 function isPaper(target: EventTarget | null): boolean {

@@ -9,13 +9,15 @@ interface TextFieldProps {
   onEnter?(): void
   onBackspaceEmpty?(): void
   className?: string
+  /** Ctrl or Cmd with Z undoes this field's own typing, not the board's. For a field that is not yet a thing. */
+  ownUndo?: boolean
 }
 
 /**
  * A textarea that grows with what is in it, in both directions up to its parent's width. A hidden copy
  * of the words beside it sets the size, so the paper never scrolls inside a field.
  */
-export function TextField({ value, onChange, placeholder, autoFocus, onEnter, onBackspaceEmpty, className }: TextFieldProps): JSX.Element {
+export function TextField({ value, onChange, placeholder, autoFocus, onEnter, onBackspaceEmpty, className, ownUndo }: TextFieldProps): JSX.Element {
   const field = useRef<HTMLTextAreaElement>(null)
 
   // Focused while the event that asked for it is still running, so a phone opens its keyboard.
@@ -40,7 +42,7 @@ export function TextField({ value, onChange, placeholder, autoFocus, onEnter, on
   }
 
   return (
-    <div className={`text-field${className ? ` ${className}` : ''}`} data-value={value || placeholder || ''}>
+    <div className={`text-field${className ? ` ${className}` : ''}`} data-value={value || placeholder || ''} data-own-undo={ownUndo ? '' : undefined}>
       <textarea
         ref={field}
         rows={1}

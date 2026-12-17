@@ -14,7 +14,7 @@ import type { BoardColor, Box, Point, Thing } from './types'
 type Handle = Corner | Side | 'turn'
 
 /** Kinds whose width is where their words wrap, so they have side handles. */
-const WRAPS = new Set<Thing['kind']>(['writing', 'card', 'checklist'])
+const WRAPS = new Set<Thing['kind']>(['writing', 'card', 'checklist', 'link'])
 /** Matches the dashed outline's offset round a picked thing, before scaling. */
 const OUTLINE = 7
 /** Half of the 44 px a handle takes to touch. */

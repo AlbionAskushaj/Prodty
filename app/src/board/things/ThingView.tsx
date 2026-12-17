@@ -7,6 +7,8 @@ import { boxOf } from '../geometry'
 import type { Point, Thing } from '../types'
 import { Card } from './Card'
 import { Checklist } from './Checklist'
+import { LinkCard } from './LinkCard'
+import { Picture } from './Picture'
 import { Writing } from './Writing'
 
 /** How far a carried thing leans, in degrees. */
@@ -88,6 +90,8 @@ function ThingViewImpl({ thing, selected, editing, lifted, offset }: ThingViewPr
   if (kind === 'writing') body = <Writing thing={thing} editing={editing} />
   else if (kind === 'card') body = <Card thing={thing} editing={editing} />
   else if (kind === 'checklist') body = <Checklist thing={thing} editing={editing} />
+  else if (kind === 'picture') body = <Picture thing={thing} editing={editing} />
+  else if (kind === 'link') body = <LinkCard thing={thing} editing={editing} />
 
   return (
     <div

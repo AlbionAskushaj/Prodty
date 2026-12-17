@@ -1057,7 +1057,567 @@ async function sectionArrange(browser, size) {
   await context.close()
 }
 
-const SECTIONS = { open: sectionOpen, write: sectionWrite, arrange: sectionArrange }
+
+// ---- paste: pictures, links and what is pasted ----
+
+const REFUSED = {
+  notPicture: 'That is not a picture I can pin. Try a photo or a screenshot.',
+  unreadable: 'I could not make that picture out. Try saving it as a photo first.',
+}
+
+/** Page-side helpers: real-looking test pictures drawn on a canvas, and pastes and drops built from them. */
+function pasteTools() {
+  window.__blobUrls = 0
+  const make = URL.createObjectURL.bind(URL)
+  URL.createObjectURL = (b) => { window.__blobUrls++; return make(b) }
+
+  /** spec: { w, h, name, type, hue, noise, content } */
+  async function file(spec) {
+    if (spec.content !== undefined) return new File([spec.content], spec.name, { type: spec.type })
+    const c = document.createElement('canvas')
+    c.width = spec.w
+    c.height = spec.h
+    const g = c.getContext('2d')
+    const { w, h } = spec
+    const hue = spec.hue ?? 30
+    if (spec.noise) {
+      const d = g.createImageData(w, h)
+      for (let i = 0; i < d.data.length; i += 4) {
+        d.data[i] = Math.random() * 255; d.data[i + 1] = Math.random() * 255; d.data[i + 2] = Math.random() * 255; d.data[i + 3] = 255
+      }
+      g.putImageData(d, 0, 0)
+    } else {
+      const sky = g.createLinearGradient(0, 0, 0, h)
+      sky.addColorStop(0, `hsl(${hue}, 70%, 70%)`)
+      sky.addColorStop(1, `hsl(${hue + 35}, 85%, 90%)`)
+      g.fillStyle = sky
+      g.fillRect(0, 0, w, h)
+      g.fillStyle = `hsl(${hue + 10}, 95%, 60%)`
+      g.beginPath(); g.arc(w * 0.72, h * 0.3, Math.min(w, h) * 0.13, 0, Math.PI * 2); g.fill()
+      g.fillStyle = `hsl(${hue + 90}, 35%, 38%)`
+      g.beginPath(); g.moveTo(0, h); g.lineTo(0, h * 0.68); g.quadraticCurveTo(w * 0.3, h * 0.4, w * 0.58, h * 0.7); g.lineTo(w * 0.58, h); g.fill()
+      g.fillStyle = `hsl(${hue + 100}, 40%, 26%)`
+      g.beginPath(); g.moveTo(w * 0.3, h); g.quadraticCurveTo(w * 0.65, h * 0.45, w, h * 0.62); g.lineTo(w, h); g.fill()
+    }
+    const type = spec.type || 'image/png'
+    const blob = await new Promise((r) => c.toBlob(r, type, spec.quality ?? 0.92))
+    return new File([blob], spec.name || 'picture.png', { type })
+  }
+  window.__file = file
+  async function transfer(spec) {
+    const dt = new DataTransfer()
+    for (const f of spec.files || []) dt.items.add(await file(f))
+    for (const f of spec.held || []) dt.items.add(f)
+    if (spec.text) dt.setData('text/plain', spec.text)
+    return dt
+  }
+  /** Where a real paste would land: the focused field, or the page body. */
+  const aim = (selector) => (selector ? document.querySelector(selector) : document.activeElement && document.activeElement !== document.body ? document.activeElement : document.body)
+  window.__paste = async (spec) => {
+    const dt = await transfer(spec)
+    const target = aim(spec.selector)
+    const sent = target.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }))
+    return { prevented: !sent, target: target.tagName }
+  }
+  window.__drop = async (x, y, spec) => {
+    const dt = await transfer(spec)
+    const target = document.elementFromPoint(x, y)
+    const init = { dataTransfer: dt, clientX: x, clientY: y, bubbles: true, cancelable: true }
+    const over = !target.dispatchEvent(new DragEvent('dragover', init))
+    const dropped = !target.dispatchEvent(new DragEvent('drop', init))
+    return { overPrevented: over, dropPrevented: dropped }
+  }
+  /** Every picture the device holds, read back from its own store and decoded: the real stored sizes. */
+  window.__stored = () => new Promise((resolve, reject) => {
+    const open = indexedDB.open('prodty-pictures', 1)
+    open.onupgradeneeded = () => open.result.createObjectStore('pictures')
+    open.onerror = () => reject(open.error)
+    open.onsuccess = () => {
+      const store = open.result.transaction('pictures').objectStore('pictures')
+      const keys = store.getAllKeys()
+      const values = store.getAll()
+      values.onsuccess = async () => {
+        const out = []
+        for (let i = 0; i < values.result.length; i++) {
+          const blob = values.result[i]
+          const bitmap = await createImageBitmap(blob)
+          out.push({ key: keys.result[i], type: blob.type, size: blob.size, w: bitmap.width, h: bitmap.height })
+          bitmap.close()
+        }
+        open.result.close()
+        resolve(out)
+      }
+    }
+  })
+  /** The longest pause between two frames while something runs, in ms. */
+  window.__watchFrames = () => {
+    const watch = { last: performance.now(), worst: 0, on: true }
+    const tick = () => {
+      const now = performance.now()
+      watch.worst = Math.max(watch.worst, now - watch.last)
+      watch.last = now
+      if (watch.on) requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+    window.__frames = watch
+  }
+}
+
+/** A real png from the page, for a file chooser. */
+const pngBytes = (page, spec) => page.evaluate(async (s) => {
+  const c = document.createElement('canvas')
+  c.width = s.w; c.height = s.h
+  const g = c.getContext('2d')
+  const grad = g.createLinearGradient(0, 0, s.w, s.h)
+  grad.addColorStop(0, '#e3b548'); grad.addColorStop(1, '#6f7d3c')
+  g.fillStyle = grad; g.fillRect(0, 0, s.w, s.h)
+  g.fillStyle = '#c8532c'; g.beginPath(); g.arc(s.w / 2, s.h / 2, s.h / 4, 0, Math.PI * 2); g.fill()
+  const blob = await new Promise((r) => c.toBlob(r, 'image/png'))
+  return [...new Uint8Array(await blob.arrayBuffer())]
+}, spec).then((bytes) => Buffer.from(bytes))
+
+const noticeText = (page) => page.evaluate(() => document.querySelector('.board-notice')?.textContent ?? null)
+const linkCards = (page) => page.locator('.thing.link a').count()
+const kindCount = async (page, kind) => (await thingsOnScreen(page)).filter((t) => new RegExp(`\\b${kind}\\b`).test(t.kind)).length
+
+async function sectionPaste(browser, size) {
+  const { tag } = size
+  const { context, page, errors, foreign } = await newPage(browser, size, [pasteTools])
+  const { width: w, height: h } = size.viewport
+  const cdp = size.hasTouch ? await context.newCDPSession(page) : null
+
+  await openTree(page)
+  await openLeaf(page, 'Study for the quiz')
+  await page.waitForTimeout(400)
+
+  const grid = []
+  for (let y = 0.22; y < 0.9; y += 0.08) for (let x = 0.12; x < 0.9; x += 0.08) grid.push([Math.round(w * x), Math.round(h * y)])
+  const spot = async () => {
+    const found = await emptySpot(page, grid)
+    if (!found) throw new Error('no empty paper on screen')
+    return found
+  }
+  const away = async () => tapAt(page, size, await spot())
+  const total = async () => (await thingsOnScreen(page)).length
+  const settle = () => page.waitForTimeout(500)
+  /** The picture things, once their images have loaded. */
+  const pictures = () => page.evaluate(async () => {
+    const out = []
+    for (const el of document.querySelectorAll('.thing.picture')) {
+      const img = el.querySelector('img')
+      if (img && !img.complete) await new Promise((r) => { img.onload = r; img.onerror = r; setTimeout(r, 1500) })
+      const r = el.getBoundingClientRect()
+      out.push({ id: el.dataset.thing, x: r.x, y: r.y, w: r.width, h: r.height, natural: img ? img.naturalWidth : -1, src: img?.src ?? null, missing: el.textContent })
+    }
+    return out
+  })
+  await page.evaluate(() => window.__watchFrames())
+
+  // The Picture tool opens the file picker, and the picture goes mid-screen
+  const toolBefore = (await pictures()).length
+  const picker = page.waitForEvent('filechooser', { timeout: 4000 })
+  if (size.hasTouch) {
+    await page.getByRole('button', { name: 'Add something' }).tap()
+    await page.waitForTimeout(250)
+    await page.screenshot({ path: `${out}/${tag}-fan.png` })
+    await page.getByRole('button', { name: 'Picture', exact: true }).tap()
+  } else await page.getByRole('button', { name: 'Picture', exact: true }).click()
+  const chooser = await picker
+  expect(tag, 'the picker takes pictures, several at once', chooser.isMultiple() && (await page.evaluate(() => document.querySelector('input[type="file"]')?.accept)) === 'image/*')
+  await chooser.setFiles({ name: 'chosen.png', mimeType: 'image/png', buffer: await pngBytes(page, { w: 900, h: 600 }) })
+  await settle()
+  const chosen = await pictures()
+  const picked = chosen[chosen.length - 1]
+  expect(tag, 'the picture chosen from the picker is pinned', chosen.length === toolBefore + 1 && picked?.natural > 0, { toolBefore, now: chosen.length })
+  expect(tag, 'it goes mid-screen, stepped off what is there', !!picked && Math.abs(picked.x + picked.w / 2 - w / 2) < 200 && Math.abs(picked.y + picked.h / 2 - h / 2) < 200, picked)
+  expect(tag, 'the same file can be picked again', await page.evaluate(() => document.querySelector('input[type="file"]')?.value === ''))
+  await page.keyboard.press('Escape')
+  await closeFan(page, size)
+
+  // A pasted picture lands on the board, wherever the caret is
+  const stored0 = (await page.evaluate(() => window.__stored())).length
+  const pickedBefore = (await pictures()).length
+  const before = await total()
+  if (!size.hasTouch) await page.mouse.move(Math.round(w * 0.6), Math.round(h * 0.45))
+  const first = await page.evaluate(() => window.__paste({ files: [{ w: 800, h: 600, name: 'image.png', type: 'image/png', hue: 25 }] }))
+  await settle()
+  let pics = await pictures()
+  expect(tag, 'a pasted picture makes one .thing.picture', pics.length === pickedBefore + 1 && (await total()) === before + 1, { pics: pics.length })
+  expect(tag, 'the paste is taken over from the browser', first.prevented === true, first)
+  expect(tag, 'the picture shows (naturalWidth > 0)', pics[pics.length - 1]?.natural > 0, pics)
+  // A mouse that has been somewhere is where a paste lands; a phone has none, so the middle of the screen.
+  const aimed = size.hasTouch ? { x: w / 2, y: h / 2 } : { x: Math.round(w * 0.6), y: Math.round(h * 0.45) }
+  const newest = pics[pics.length - 1]
+  const near = newest && Math.abs(newest.x + newest.w / 2 - aimed.x) < 150 && Math.abs(newest.y + newest.h / 2 - aimed.y) < 150
+  expect(tag, size.hasTouch ? 'on a phone it lands mid-screen' : 'on a wide screen it lands at the pointer', near, { got: newest, aimed })
+  expect(tag, 'it is 320 wide at first', pics[pics.length - 1] && Math.abs(newest.w - 320 * (await camera(page)).z) < 2, newest)
+  const stored1 = await page.evaluate(() => window.__stored())
+  expect(tag, 'one picture was stored', stored1.length === stored0 + 1, { stored0, now: stored1.length })
+
+  // A very large picture is shrunk before it is kept: read from the stored blob itself
+  const big = await page.evaluate(() => window.__paste({ files: [{ w: 3000, h: 2000, name: 'big.png', type: 'image/png', hue: 140 }] }))
+  await page.waitForTimeout(1200)
+  const stored2 = await page.evaluate(() => window.__stored())
+  const added = stored2.filter((s) => !stored1.some((o) => o.key === s.key))
+  expect(tag, 'a 3000x2000 picture is stored no larger than 1600 on its long side', added.length === 1 && Math.max(added[0].w, added[0].h) === 1600 && added[0].w === 1600 && added[0].h === 1067, { big, added })
+  expect(tag, 'the stored picture is a real picture type', added.length === 1 && /^image\/(webp|jpeg|png)$/.test(added[0].type), added)
+
+  // Several at once step off each other
+  const manyBefore = (await pictures()).length
+  await page.evaluate(() => window.__paste({ files: [{ w: 600, h: 400, name: 'a.png', type: 'image/png', hue: 200 }, { w: 400, h: 600, name: 'b.png', type: 'image/png', hue: 320 }] }))
+  await settle()
+  const many = await pictures()
+  const lastTwo = many.slice(-2)
+  expect(tag, 'two pasted at once add two', many.length === manyBefore + 2, { manyBefore, now: many.length })
+  expect(tag, 'the second steps off the first, so both corners show', lastTwo.length === 2 && (Math.abs(lastTwo[0].x - lastTwo[1].x) >= 10 || Math.abs(lastTwo[0].y - lastTwo[1].y) >= 10), lastTwo)
+
+  // What is not a picture, or cannot be read, adds nothing and raises nothing
+  const thingsBefore = await total()
+  const storedBefore = (await page.evaluate(() => window.__stored())).length
+  await page.evaluate(() => window.__paste({ files: [{ content: 'this is only text', name: 'notes.png', type: 'image/png' }] }))
+  await page.waitForTimeout(700)
+  expect(tag, 'a text file renamed .png adds nothing', (await total()) === thingsBefore && (await page.evaluate(() => window.__stored())).length === storedBefore, { thingsBefore, now: await total() })
+  expect(tag, 'it says the could-not-make-it-out line', (await noticeText(page)) === REFUSED.unreadable, await noticeText(page))
+  await page.evaluate(() => window.__paste({ files: [{ content: 'plain words', name: 'notes.txt', type: 'text/plain' }] }))
+  await page.waitForTimeout(400)
+  expect(tag, 'a file that is not a picture says the not-a-picture line and adds nothing', (await noticeText(page)) === REFUSED.notPicture && (await total()) === thingsBefore, { said: await noticeText(page) })
+  await page.evaluate(() => window.__paste({ files: [{ content: '', name: 'empty', type: '' }] }))
+  await page.waitForTimeout(400)
+  expect(tag, 'a file with no type is tried, not refused on its type', (await noticeText(page)) === REFUSED.notPicture || (await noticeText(page)) === REFUSED.unreadable, await noticeText(page))
+  expect(tag, 'neither raised a page error', errors.length === 0, errors)
+
+  // Links
+  const linkBefore = await kindCount(page, 'link')
+  const linkPaste = await page.evaluate(() => window.__paste({ text: 'https://example.com/page' }))
+  await settle()
+  const link = await page.evaluate(() => {
+    const a = document.querySelector('.thing.link a')
+    return a && { href: a.getAttribute('href'), rel: a.getAttribute('rel'), target: a.getAttribute('target'), text: a.textContent, site: document.querySelector('.thing.link .link-site')?.textContent, address: document.querySelector('.thing.link .link-address')?.textContent }
+  })
+  expect(tag, 'a pasted address becomes one link card', (await kindCount(page, 'link')) === linkBefore + 1 && linkPaste.prevented, { linkPaste })
+  expect(tag, 'its Open anchor has that exact href, a new tab and rel noopener noreferrer', !!link && link.href === 'https://example.com/page' && link.rel === 'noopener noreferrer' && link.target === '_blank' && link.text === 'Open', link)
+  expect(tag, 'the card names the site and shows the whole address', !!link && link.site === 'example.com' && link.address === 'https://example.com/page', link)
+
+  // Let go of the new card and wait out the line that was said, so the picture shows what the board looks like.
+  await away()
+  await page.waitForFunction(() => !document.querySelector('.board-notice'), null, { timeout: 6000 })
+  await page.screenshot({ path: `${out}/${tag}-pictures.png` })
+
+  // Unsafe things are plain words
+  const writingBefore = await kindCount(page, 'writing')
+  for (const text of ['javascript:alert(1)', 'data:text/html,<b>x</b>', '<img src=x onerror=alert(1)>', 'JaVaScRiPt:alert(1)']) {
+    await page.evaluate((t) => window.__paste({ text: t }), text)
+    await page.waitForTimeout(250)
+  }
+  const unsafe = await page.evaluate(() => ({
+    writing: [...document.querySelectorAll('.thing.writing .thing-text')].map((e) => e.textContent),
+    anchors: [...document.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')),
+    elements: document.querySelectorAll('.thing b, .thing img[src="x"]').length,
+  }))
+  expect(tag, 'four unsafe pastes become four writings', (await kindCount(page, 'writing')) === writingBefore + 4, { before: writingBefore, now: await kindCount(page, 'writing') })
+  expect(tag, 'they read as exactly what was pasted', ['javascript:alert(1)', 'data:text/html,<b>x</b>', '<img src=x onerror=alert(1)>', 'JaVaScRiPt:alert(1)'].every((t) => unsafe.writing.includes(t)), unsafe)
+  expect(tag, 'no anchor on the board has an unsafe href, and no markup was made', unsafe.anchors.every((a) => /^https?:\/\//.test(a)) && unsafe.elements === 0, unsafe)
+
+  // Plain text becomes writing; in a card it joins the card
+  const thingsA = await total()
+  await page.evaluate(() => window.__paste({ text: 'remember the second chapter' }))
+  await settle()
+  const said = (await thingsOnScreen(page)).find((t) => /\bwriting\b/.test(t.kind) && t.text.trim() === 'remember the second chapter')
+  expect(tag, 'pasted plain text becomes writing', !!said && (await total()) === thingsA + 1, said && brief([said]))
+
+  await chooseTool(page, size, 'Card')
+  if (!size.hasTouch) await tapAt(page, size, await spot())
+  await page.keyboard.type('Ask: ', { delay: 5 })
+  const inCard = await total()
+  const joined = await page.evaluate(() => window.__paste({ text: 'about the quiz' }))
+  await page.keyboard.insertText('about the quiz')
+  await page.waitForTimeout(250)
+  const cardText = await page.evaluate(() => document.activeElement?.value)
+  expect(tag, 'with the caret in a card the browser keeps the paste for the card', joined.prevented === false && joined.target === 'TEXTAREA', joined)
+  expect(tag, 'it joins the card\'s text and adds no thing', cardText === 'Ask: about the quiz' && (await total()) === inCard, { cardText })
+  const linkInCard = await page.evaluate(() => window.__paste({ text: 'https://example.com/in-a-card' }))
+  await page.waitForTimeout(250)
+  expect(tag, 'a link pasted into a card stays text for the card', linkInCard.prevented === false && (await kindCount(page, 'link')) === linkBefore + 1, linkInCard)
+  const picInCard = await page.evaluate(() => window.__paste({ files: [{ w: 500, h: 500, name: 'c.png', type: 'image/png', hue: 90 }] }))
+  await settle()
+  expect(tag, 'a picture pasted with the caret in a card still goes on the board', picInCard.prevented === true && (await pictures()).length === many.length + 1, { picInCard })
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(250)
+
+  // A real clipboard through the real keys, where the browser lets the check use one
+  let realKeys = 'skipped'
+  try {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    await page.evaluate(() => navigator.clipboard.writeText('https://example.org/from-the-keys'))
+    await page.evaluate(() => document.activeElement && document.activeElement.blur())
+    const linksNow = await kindCount(page, 'link')
+    await page.keyboard.press('Control+V')
+    await settle()
+    realKeys = (await kindCount(page, 'link')) === linksNow + 1 ? 'worked' : 'no link made'
+  } catch (e) {
+    realKeys = `skipped: ${String(e).split('\n')[0]}`
+  }
+  console.log(`info ${tag}: pasting with the real Ctrl+V: ${realKeys}`)
+  if (!/^skipped/.test(realKeys)) expect(tag, 'a real Ctrl+V of an address makes a link card', realKeys === 'worked', realKeys)
+
+  // Dropping, wide only: the picture lands where it is dropped
+  if (!size.hasTouch) {
+    const dropAt = await spot()
+    const lastBefore = (await pictures()).length
+    const dropped = await page.evaluate(([x, y]) => window.__drop(x, y, { files: [{ w: 640, h: 480, name: 'dropped.png', type: 'image/png', hue: 330 }] }), [dropAt.x, dropAt.y])
+    await settle()
+    const now = await pictures()
+    const mine = now[now.length - 1]
+    const centre = mine && { x: mine.x + mine.w / 2, y: mine.y + mine.h / 2 }
+    expect(tag, 'dragging a file over the paper is allowed, so the browser does not leave the page', dropped.overPrevented && dropped.dropPrevented, dropped)
+    expect(tag, 'a dropped picture lands within 20 px of where it was dropped', now.length === lastBefore + 1 && !!centre && Math.hypot(centre.x - dropAt.x, centre.y - dropAt.y) <= 20, { dropAt, centre })
+    const t0 = await total()
+    await page.evaluate(([x, y]) => window.__drop(x, y, { files: [{ content: 'words', name: 'a.txt', type: 'text/plain' }] }), [dropAt.x, dropAt.y])
+    await page.waitForTimeout(400)
+    expect(tag, 'dropping something that is not a picture says so and changes nothing', (await noticeText(page)) === REFUSED.notPicture && (await total()) === t0, await noticeText(page))
+    expect(tag, 'the page is still the board', await page.evaluate(() => !!document.querySelector('.board[data-ready="true"]')))
+  }
+
+  // A big phone photo does not freeze the board
+  // Made first and held, so the gap measured is the app's own work and not the check drawing noise.
+  const photo = await page.evaluate(async () => {
+    window.__heavy = await window.__file({ w: 4000, h: 3000, name: 'IMG_4012.jpg', type: 'image/jpeg', noise: true, quality: 0.97 })
+    return window.__heavy.size
+  })
+  await page.evaluate(() => window.__watchFrames())
+  const heavy = await page.evaluate(async () => {
+    const start = performance.now()
+    const r = await window.__paste({ held: [window.__heavy] })
+    return { r, made: performance.now() - start }
+  })
+  await page.waitForFunction(() => document.querySelectorAll('.thing.picture').length >= 1, null, { timeout: 5000 })
+  await page.waitForTimeout(2500)
+  const frames = await page.evaluate(() => { window.__frames.on = false; return window.__frames.worst })
+  const heavyStored = await page.evaluate(() => window.__stored())
+  console.log(`info ${tag}: a ${(photo / 1048576).toFixed(1)} MB photo: pasted in ${Math.round(heavy.made)} ms; longest gap between frames while it was prepared and kept: ${Math.round(frames)} ms`)
+  expect(tag, 'the board keeps drawing while a 12 MB photo is prepared (no gap over 500 ms)', frames < 500, { frames })
+  expect(tag, 'the heavy photo is shrunk and pinned', heavyStored.some((s) => s.w === 1600 && s.h === 1200), heavyStored.map((s) => [s.w, s.h]))
+
+  // Select, move, resize, remove and pick up work for a picture and a link
+  const arrangedPics = await pictures()
+  const target = arrangedPics[arrangedPics.length - 1]
+  // The newest picture is already picked out; let go first, so a tap picks it and does not edit it.
+  await away()
+  await still(page)
+  const pointer = await pointOn(page, target.id)
+  if (!pointer) throw new Error('nowhere to press the picture')
+  await tapAt(page, size, pointer)
+  const handles = await page.evaluate(() => [...document.querySelectorAll('.board-handle')].map((el) => el.dataset.handle).sort())
+  expect(tag, 'a picked picture has corners and a turn handle, no side handles', JSON.stringify(handles) === JSON.stringify(['ne', 'nw', 'se', 'sw', 'turn']), handles)
+  const start = await thingNamed(page, target.id)
+  const on = await pointOn(page, target.id)
+  await dragBy(page, size, cdp, on, 50, 30)
+  const moved = await thingNamed(page, target.id)
+  expect(tag, 'a picture is carried', Math.abs(moved.x - start.x - 50 / (await camera(page)).z) < 1, { start: start.x, now: moved.x })
+  // A corner that is on the screen, pulled outwards.
+  const outward = { se: [1, 1], ne: [1, -1], sw: [-1, 1], nw: [-1, -1] }
+  let grip = null, way = null
+  for (const name of ['se', 'ne', 'sw', 'nw']) {
+    const at = await handleAt(page, name)
+    if (at && at.x > 26 && at.x < w - 26 && at.y > 70 && at.y < h - 90) { grip = at; way = outward[name]; break }
+  }
+  if (!grip) throw new Error('no corner of the picture is on the screen')
+  await dragBy(page, size, cdp, grip, 60 * way[0], 50 * way[1])
+  const grown = await thingNamed(page, target.id)
+  expect(tag, 'a corner scales a picture', grown.scale > start.scale * 1.05, { before: start.scale, after: grown.scale })
+  await press(page, size, 'Remove')
+  await page.waitForTimeout(500)
+  const gone = !(await pictures()).some((p) => p.id === target.id)
+  expect(tag, 'removing a picture lets it fall off the paper', gone)
+  await openFan(page, size)
+  const trayButton = page.getByRole('button', { name: /^Fallen things/ })
+  await trayButton.click({ force: true }).catch(async () => trayButton.tap())
+  await page.waitForTimeout(300)
+  const trayWords = await page.evaluate(() => [...document.querySelectorAll('.board-tray li .board-tray-words')].map((e) => e.textContent))
+  expect(tag, 'the tray names it a Picture', trayWords.some((t) => /^Picture/.test(t)), trayWords)
+  await page.screenshot({ path: `${out}/${tag}-tray.png` })
+  await page.getByRole('button', { name: 'Pick up' }).first().click({ force: true }).catch(async () => page.getByRole('button', { name: 'Pick up' }).first().tap())
+  await page.waitForTimeout(400)
+  expect(tag, 'picking it up puts it back, still showing', (await pictures()).some((p) => p.id === target.id && p.natural > 0))
+  await page.keyboard.press('Escape')
+  await closeFan(page, size)
+  await away()
+
+  // The link card is a text kind: side handles, and it can fall and come back
+  const linkEl = await page.evaluate(() => document.querySelector('.thing.link')?.dataset.thing)
+  const linkPoint = await pointOn(page, linkEl)
+  if (!linkPoint) throw new Error('nowhere to press the link card')
+  await tapAt(page, size, linkPoint)
+  const linkHandles = await page.evaluate(() => [...document.querySelectorAll('.board-handle')].map((el) => el.dataset.handle).sort())
+  expect(tag, 'a picked link card has side handles too', linkHandles.includes('w') && linkHandles.includes('e'), linkHandles)
+  const wasW = (await thingNamed(page, linkEl)).w
+  const eastGrip = await handleAt(page, 'e')
+  await dragBy(page, size, cdp, eastGrip, 60, 0)
+  expect(tag, 'a side handle widens the link card', (await thingNamed(page, linkEl)).w > wasW + 20, { before: wasW, after: (await thingNamed(page, linkEl)).w })
+  // Its label
+  await tapAt(page, size, (await pointOn(page, linkEl)) || linkPoint)
+  await page.keyboard.type('Quiz page', { delay: 5 })
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(250)
+  const label = await page.evaluate((id) => document.querySelector(`[data-thing="${id}"] .link-label`)?.textContent, linkEl)
+  expect(tag, 'a link card takes a label', label === 'Quiz page', label)
+  await away()
+  // It falls, and the tray names it by its label; picking it up puts it back with its Open button
+  await tapAt(page, size, (await pointOn(page, linkEl)) || linkPoint)
+  await press(page, size, 'Remove')
+  expect(tag, 'a removed link card falls off the paper', !(await page.evaluate((id) => !!document.querySelector(`[data-thing="${id}"]`), linkEl)))
+  await openFan(page, size)
+  await page.getByRole('button', { name: /^Fallen things/ }).click({ force: true }).catch(async () => page.getByRole('button', { name: /^Fallen things/ }).tap())
+  await page.waitForTimeout(300)
+  const linkWords = await page.evaluate(() => [...document.querySelectorAll('.board-tray li .board-tray-words')].map((e) => e.textContent))
+  expect(tag, 'the tray names it a Link, by its label', linkWords.some((t) => t === 'Link · Quiz page'), linkWords)
+  await page.getByRole('button', { name: 'Pick up' }).first().click({ force: true }).catch(async () => page.getByRole('button', { name: 'Pick up' }).first().tap())
+  await page.waitForTimeout(400)
+  expect(tag, 'picking it up puts the link card back, still a link', (await page.evaluate((id) => document.querySelector(`[data-thing="${id}"] a`)?.getAttribute('href'), linkEl)) === 'https://example.com/page')
+  await page.keyboard.press('Escape')
+  await closeFan(page, size)
+  await away()
+
+  // Reload: pictures and link are still there and still show
+  await still(page)
+  await page.waitForTimeout(700)
+  const keptPics = (await pictures()).length
+  await page.reload()
+  await page.waitForTimeout(800)
+  await page.click('.tree-tag >> nth=0')
+  await page.waitForSelector('.tree-view')
+  await page.waitForTimeout(300)
+  await openLeaf(page, 'Study for the quiz')
+  await page.waitForTimeout(600)
+  const back = await pictures()
+  const near2 = back.filter((p) => p.x + p.w > 0 && p.x < w && p.y + p.h > 0 && p.y < h)
+  expect(tag, 'after a reload the pictures on screen still show', near2.length > 0 && near2.every((p) => p.natural > 0), { keptPics, back: back.length, near: near2.length, natural: near2.map((p) => p.natural) })
+  expect(tag, 'the link card is still a link', (await page.evaluate(() => document.querySelector('.thing.link a')?.getAttribute('href'))) === 'https://example.com/page')
+
+  // A picture that leaves the view and returns keeps its address: nothing is decoded twice
+  const mine = back.find((p) => p.natural > 0)
+  const urlsBefore = await page.evaluate(() => window.__blobUrls)
+  const srcBefore = mine.src
+  const cam0 = await camera(page)
+  for (let i = 0; i < 6; i++) await page.evaluate(() => document.querySelector('.board').dispatchEvent(new WheelEvent('wheel', { deltaY: 1500, deltaX: 1500, bubbles: true, cancelable: true })))
+  await page.waitForTimeout(400)
+  const farAway = await page.evaluate((id) => !document.querySelector(`[data-thing="${id}"]`), mine.id)
+  // The sheet has edges, so come back by the distance actually travelled.
+  const cam1 = await camera(page)
+  await page.evaluate(([dx, dy]) => document.querySelector('.board').dispatchEvent(new WheelEvent('wheel', { deltaX: dx, deltaY: dy, bubbles: true, cancelable: true })), [cam1.tx - cam0.tx, cam1.ty - cam0.ty])
+  await page.waitForTimeout(150)
+  const returned = await page.evaluate((id) => {
+    const img = document.querySelector(`[data-thing="${id}"] img`)
+    return img && { complete: img.complete, natural: img.naturalWidth, src: img.src }
+  }, mine.id)
+  console.log(`info ${tag}: away ${farAway}; returned ${JSON.stringify(returned && { complete: returned.complete, natural: returned.natural })}; new addresses made while away: ${(await page.evaluate(() => window.__blobUrls)) - urlsBefore}`)
+  expect(tag, 'it left the page while far away', farAway)
+  expect(tag, 'it comes back showing at once, from the same address', !!returned && returned.src === srcBefore && returned.natural > 0, { returned, srcBefore })
+  expect(tag, 'returning made no new address', (await page.evaluate(() => window.__blobUrls)) === urlsBefore)
+
+  expect(tag, 'no page errors', errors.length === 0, errors)
+  expect(tag, 'no request leaves the device', foreign.length === 0, foreign)
+  await context.close()
+}
+
+// The link tool: a draft that keeps its own undo
+async function sectionLink(browser, size) {
+  const { tag } = size
+  const { context, page, errors, foreign } = await newPage(browser, size, [pasteTools])
+  const { width: w, height: h } = size.viewport
+  await openTree(page)
+  await openLeaf(page, 'Study for the quiz')
+  await page.waitForTimeout(400)
+  const grid = []
+  for (let y = 0.22; y < 0.9; y += 0.08) for (let x = 0.12; x < 0.9; x += 0.08) grid.push([Math.round(w * x), Math.round(h * y)])
+  const spot = async () => {
+    const found = await emptySpot(page, grid)
+    if (!found) throw new Error('no empty paper on screen')
+    return found
+  }
+  const field = page.locator('textarea[placeholder="Paste or type a link"]')
+
+  // Something on the board to undo, so a wrong undo would show
+  await doubleTap(page, size, await spot())
+  await page.keyboard.type('first thought', { delay: 5 })
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(300)
+  const writingBefore = await kindCount(page, 'writing')
+
+  await chooseTool(page, size, 'Link', size.hasTouch ? `${tag}-fan-link` : undefined)
+  if (!size.hasTouch) await tapAt(page, size, await spot())
+  await page.waitForTimeout(250)
+  expect(tag, 'the Link tool starts a one-line field reading "Paste or type a link"', (await field.count()) === 1 && (await field.evaluate((el) => el === document.activeElement)))
+  const fontSize = await field.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
+  expect(tag, 'the field is at least 16 px, so phones do not zoom', fontSize >= 16, fontSize)
+  await page.screenshot({ path: `${out}/${tag}-link-draft.png` })
+
+  await page.keyboard.type('not a link', { delay: 5 })
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(250)
+  const hint = await page.evaluate(() => document.querySelector('.link-hint')?.textContent ?? null)
+  expect(tag, 'Enter on something that is not a link says so kindly', hint === 'That does not look like a link yet.', hint)
+  expect(tag, 'it adds nothing, and the field stays', (await linkCards(page)) === 0 && (await field.count()) === 1 && (await field.inputValue()) === 'not a link')
+  await page.screenshot({ path: `${out}/${tag}-link-hint.png` })
+
+  // Undo inside the draft is the draft's, not the board's
+  await page.keyboard.type(' at all', { delay: 5 })
+  await page.keyboard.press('Control+z')
+  await page.waitForTimeout(250)
+  const afterUndo = await field.inputValue().catch(() => null)
+  const writingAfter = await kindCount(page, 'writing')
+  expect(tag, 'Ctrl+Z in the draft leaves the board\'s own work alone', writingAfter === writingBefore, { writingBefore, writingAfter })
+  expect(tag, 'Ctrl+Z in the draft undoes the draft\'s own typing', afterUndo !== null && afterUndo !== 'not a link at all', afterUndo)
+  expect(tag, 'the draft is still there after it', (await field.count()) === 1)
+
+  // A real address makes the card
+  await field.fill('')
+  await page.keyboard.type('javascript:alert(1)', { delay: 2 })
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(250)
+  expect(tag, 'an unsafe address is refused in the draft too', (await linkCards(page)) === 0 && (await field.count()) === 1)
+  await field.fill('')
+  await page.keyboard.type('www.example.com/quiz', { delay: 2 })
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(400)
+  const card = await page.evaluate(() => {
+    const a = document.querySelector('.thing.link a')
+    return a && { href: a.getAttribute('href'), site: document.querySelector('.thing.link .link-site')?.textContent, selected: document.querySelector('.thing.link')?.classList.contains('selected') }
+  })
+  expect(tag, 'Enter with a real address makes the card, with https added', !!card && card.href === 'https://www.example.com/quiz' && card.site === 'example.com', card)
+  expect(tag, 'the draft is gone and the new card is picked out', (await field.count()) === 0 && !!card?.selected, card)
+  await page.screenshot({ path: `${out}/${tag}-link.png` })
+
+  // Undo steps the board again once the draft is gone
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Control+z')
+  await page.waitForTimeout(300)
+  expect(tag, 'afterwards Ctrl+Z undoes the link card', (await linkCards(page)) === 0)
+
+  // The fan still fits on a phone
+  if (size.hasTouch) {
+    await page.getByRole('button', { name: 'Add something' }).tap()
+    await page.waitForTimeout(300)
+    const fan = await page.evaluate(() => [...document.querySelectorAll('.board-fan-list .pill')].map((el) => {
+      const r = el.getBoundingClientRect()
+      return { name: el.textContent.trim(), x: r.x, y: r.y, r: r.right, b: r.bottom, h: r.height }
+    }))
+    const inside = fan.every((p) => p.x >= 0 && p.y >= 0 && p.r <= w && p.b <= h)
+    const names = fan.map((p) => p.name)
+    expect(tag, 'the fan holds Picture and Link with the rest, all on the screen', inside && names.includes('Picture') && names.includes('Link'), fan)
+    expect(tag, 'every fan button is at least 40 px tall', fan.every((p) => p.h >= 40), fan.map((p) => p.h))
+    await page.screenshot({ path: `${out}/${tag}-fan.png` })
+  }
+
+  expect(tag, 'no page errors', errors.length === 0, errors)
+  expect(tag, 'no request leaves the device', foreign.length === 0, foreign)
+  await context.close()
+}
+
+const SECTIONS = { open: sectionOpen, write: sectionWrite, arrange: sectionArrange, paste: async (browser, size) => {
+    await sectionPaste(browser, size)
+    await sectionLink(browser, size)
+  } }
 
 ;(async () => {
   const browser = await chromium.launch()
@@ -1068,7 +1628,7 @@ const SECTIONS = { open: sectionOpen, write: sectionWrite, arrange: sectionArran
       try {
         await run(browser, size)
       } catch (e) {
-        expect(size.tag, `section ${name} ran to the end`, false, String(e).split('\n')[0])
+        expect(size.tag, `section ${name} ran to the end`, false, process.env.CHECK_STACK ? String(e.stack).split('\n').slice(0, 6).join(' | ') : String(e).split('\n')[0])
       }
     }
   }

@@ -6,7 +6,7 @@ import type { Camera, View } from './camera'
 import { BoardContext, BoardRefContext } from './context'
 import type { BoardApi, ToolId } from './context'
 import { Controls } from './Controls'
-import { createUndo, fallThings, growSheet, patchThings, pickUp, progress, raise } from './doc'
+import { addThing, createUndo, fallThings, growSheet, patchThings, pickUp, progress, raise } from './doc'
 import type { Patch } from './doc'
 import { inMarquee } from './drag'
 import { FallenTray } from './FallenTray'
@@ -18,7 +18,9 @@ import { useBoardKeys } from './keys'
 import { createSizeBook } from './measure'
 import type { SizeBook } from './measure'
 import { createMotion } from './motion'
-import { caretAt, isBlank, stepHistory, usePlacing } from './placing'
+import { caretAt, isBlank, LINK_W, newId, stepHistory, usePlacing, WRITING_W } from './placing'
+import { readPaste } from './paste'
+import { PICTURE_LINES, releasePictures } from './pictures'
 import { Selection } from './Selection'
 import { seedBoard } from './seed'
 import { Sheet } from './Sheet'
@@ -96,6 +98,7 @@ export function Board(props: BoardProps): JSX.Element {
       if (held) {
         // The last change may still be waiting on its debounce.
         writeSummary(boardId, progress(held.doc))
+        releasePictures()
         void held.close()
       }
     }
@@ -231,7 +234,7 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
     },
     [undo],
   )
-  const { editing, edit, draft, draftThing, startDraft, place, applyTool } = usePlacing({ doc, act, camera: motion, latest, snap, setSelection, sizes })
+  const { editing, edit, draft, draftThing, startDraft, place, clearSpot, addPictures, applyTool } = usePlacing({ doc, act, camera: motion, latest, snap, setSelection, sizes, notice })
   const editingNow = useRef(editing)
   useLayoutEffect(() => {
     editingNow.current = editing
@@ -323,18 +326,26 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
       draft,
       startDraft,
       place,
+      clearSpot,
+      addPictures,
     }),
-    [boardId, doc, undo, sizes, wide, motion, view, act, tool, picked, remove, nudge, history, editing, edit, notice, draft, startDraft, place],
+    [boardId, doc, undo, sizes, wide, motion, view, act, tool, picked, remove, nudge, history, editing, edit, notice, draft, startDraft, place, clearSpot, addPictures],
   )
   const apiRef = useRef(api)
   useLayoutEffect(() => {
     apiRef.current = api
   })
   useBoardKeys(api)
+  usePasteAndDrop(rootRef, apiRef)
+  const picker = useRef<HTMLInputElement>(null)
 
   // Choosing a tool: on a wide screen it waits for a click on the paper; on a phone it places at once.
   const choose = (chosen: ToolId) => {
-    if (wide) setTool((was) => (was === chosen ? null : chosen))
+    // The picker opens at once, while the tap is still being handled. The pictures go mid-screen.
+    if (chosen === 'picture') {
+      setTool(null)
+      picker.current?.click()
+    } else if (wide) setTool((was) => (was === chosen ? null : chosen))
     else applyTool(chosen)
   }
   const endCarry = (next: typeof carry) => {
@@ -502,6 +513,19 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
             tray={wide ? tray : null}
           />
           {!wide && tray}
+          <input
+            ref={picker}
+            type="file"
+            accept="image/*"
+            multiple
+            hidden
+            onChange={(e) => {
+              // Copied before it is cleared, so the same file can be picked again.
+              const files = [...(e.target.files ?? [])]
+              e.target.value = ''
+              if (files.length > 0) void addPictures(files)
+            }}
+          />
           <Controls
             task={props.task}
             tree={props.tree}
@@ -517,6 +541,95 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
       </BoardRefContext.Provider>
     </BoardContext.Provider>
   )
+}
+
+/**
+ * Pictures, links and words pasted or dropped onto the board. Paste uses the paste event only. It
+ * is heard on the document, not the board's root: with nothing focused the browser aims a paste at
+ * the page body, which the root does not contain. Pictures always go onto the paper; with the caret
+ * in a field, text and links stay in that field.
+ */
+function usePasteAndDrop(root: RefObject<HTMLDivElement | null>, board: RefObject<BoardApi>): void {
+  useEffect(() => {
+    const el = root.current
+    if (!el) return
+    // Where a mouse last was; a finger has no pointer to paste at.
+    let pointer: Point | null = null
+    const track = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse') pointer = { x: e.clientX, y: e.clientY }
+    }
+    const pointerAt = () => (pointer ? board.current.toWorld(pointer.x, pointer.y) : undefined)
+
+    const paste = (e: ClipboardEvent) => {
+      const target = e.target
+      const page = target === document.body || target === document.documentElement || target === document
+      if (!page && !(target instanceof Element && target.closest('.board'))) return
+      const data = e.clipboardData
+      if (!data) return
+      const files = [...data.files]
+      if (files.length === 0) {
+        for (const item of data.items) {
+          const file = item.kind === 'file' ? item.getAsFile() : null
+          if (file) files.push(file)
+        }
+      }
+      const pasted = readPaste({ files, text: data.getData('text/plain') })
+      const b = board.current
+      if (pasted?.kind === 'pictures') {
+        e.preventDefault()
+        void b.addPictures(pasted.files, pointerAt())
+        return
+      }
+      if (target instanceof Element && target.closest('input, textarea, select, [contenteditable]')) return
+      e.preventDefault()
+      if (!pasted) {
+        if (files.length > 0) b.notice(PICTURE_LINES['not-a-picture'])
+        return
+      }
+      // A link hangs from the pointer, as a card does; writing starts at it, as typing would. With no
+      // pointer, the middle of the view. Either steps off what stands there, so pastes never pile.
+      const at = pointerAt()
+      const mid = b.toWorld(b.view.w / 2, b.view.h / 2)
+      const id = newId()
+      if (pasted.kind === 'link') {
+        const start = at ? { x: at.x - LINK_W / 2, y: at.y - 24 } : { x: mid.x - LINK_W / 2, y: mid.y - 60 }
+        const spot = b.clearSpot({ ...start, w: LINK_W, h: 120 })
+        b.act(() => addThing(b.doc, { kind: 'link', ...spot, w: LINK_W, url: pasted.url.href, title: '' }, { id }))
+      } else {
+        const start = at ? caretAt(at) : { x: mid.x - WRITING_W / 4, y: mid.y - 20 }
+        const spot = b.clearSpot({ ...start, w: WRITING_W, h: 60 })
+        b.act(() => addThing(b.doc, { kind: 'writing', ...spot, w: WRITING_W, text: pasted.text }, { id }))
+      }
+      b.select([id])
+    }
+
+    // Letting a file fall on the page would make the browser leave it for the file.
+    const hasFiles = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files')
+    const over = (e: DragEvent) => {
+      if (!hasFiles(e)) return
+      e.preventDefault()
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'
+    }
+    const drop = (e: DragEvent) => {
+      if (!hasFiles(e)) return
+      e.preventDefault()
+      const files = [...(e.dataTransfer?.files ?? [])]
+      if (files.length > 0) void board.current.addPictures(files, board.current.toWorld(e.clientX, e.clientY), { exact: true })
+    }
+
+    window.addEventListener('pointermove', track)
+    document.addEventListener('paste', paste)
+    el.addEventListener('dragenter', over)
+    el.addEventListener('dragover', over)
+    el.addEventListener('drop', drop)
+    return () => {
+      window.removeEventListener('pointermove', track)
+      document.removeEventListener('paste', paste)
+      el.removeEventListener('dragenter', over)
+      el.removeEventListener('dragover', over)
+      el.removeEventListener('drop', drop)
+    }
+  }, [root, board])
 }
 
 /** The board's root. It sits inside the board's context, so the gestures can move the camera. */

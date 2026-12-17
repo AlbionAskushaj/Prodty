@@ -181,7 +181,9 @@
 
 /* A pinned card of paper. */
 .card .thing-body,
-.checklist .thing-body {
+.checklist .thing-body,
+.picture .thing-body,
+.link .thing-body {
   min-height: 52px;
   padding: 13px 16px 14px;
   font-size: 20px;
@@ -193,7 +195,9 @@
 }
 
 .card .thing-body::before,
-.checklist .thing-body::before {
+.checklist .thing-body::before,
+.picture .thing-body::before,
+.link .thing-body::before {
   content: '';
   position: absolute;
   top: -9px;
@@ -207,7 +211,9 @@
 }
 
 .card.lifted .thing-body,
-.checklist.lifted .thing-body {
+.checklist.lifted .thing-body,
+.picture.lifted .thing-body,
+.link.lifted .thing-body {
   box-shadow: 4px 4px 0 var(--sepia), 10px 16px 18px rgba(58, 42, 28, 0.35);
 }
 
@@ -217,17 +223,23 @@
 
 /* Colours: a card takes a wash of it; writing takes it as its ink. */
 .card.gold .thing-body,
-.checklist.gold .thing-body {
+.checklist.gold .thing-body,
+.picture.gold .thing-body,
+.link.gold .thing-body {
   background: color-mix(in srgb, var(--gold) 40%, var(--card));
 }
 
 .card.rust .thing-body,
-.checklist.rust .thing-body {
+.checklist.rust .thing-body,
+.picture.rust .thing-body,
+.link.rust .thing-body {
   background: color-mix(in srgb, var(--rust) 26%, var(--card));
 }
 
 .card.moss .thing-body,
-.checklist.moss .thing-body {
+.checklist.moss .thing-body,
+.picture.moss .thing-body,
+.link.moss .thing-body {
   background: color-mix(in srgb, var(--moss) 30%, var(--card));
 }
 
@@ -243,6 +255,112 @@
   color: color-mix(in srgb, var(--moss) 85%, var(--sepia));
 }
 
+/* A photo pinned in a frame of card paper, with a line in Caveat beneath it. */
+.picture .thing-body {
+  min-height: 0;
+  padding: 10px;
+}
+
+.picture-photo {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--sepia) 14%, var(--card));
+  border: 1px solid color-mix(in srgb, var(--sepia) 55%, transparent);
+}
+
+.picture-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* The press belongs to the thing, so a mouse carries it instead of starting the browser's own picture drag. */
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+.picture-missing {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 8px;
+  text-align: center;
+  font-size: 16px;
+  font-style: italic;
+  line-height: 1.3;
+}
+
+.picture-caption {
+  box-sizing: border-box;
+  min-height: 36px;
+  margin: 0;
+  padding-top: 5px;
+  font: 500 22px/1.2 var(--hand);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* A web address pinned on a card. */
+.link-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.link-site {
+  margin: 0;
+  font: 400 23px/1.15 var(--map);
+  letter-spacing: 0.02em;
+}
+
+.link-address {
+  margin: 5px 0 0;
+  max-width: 100%;
+  font-size: 16px;
+  line-height: 1.3;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: color-mix(in srgb, var(--sepia) 78%, var(--card));
+}
+
+.link-label {
+  margin: 8px 0 0;
+  max-width: 100%;
+  font: 500 24px/1.15 var(--hand);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.link-label.text-field {
+  width: 100%;
+}
+
+.link-card .link-open {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 11px;
+  min-height: 40px;
+  padding: 3px 20px 5px;
+  font-size: 1.05rem;
+  cursor: pointer;
+}
+
+/* The field a link starts as, before it is a card. */
+.link-field {
+  font-size: 18px;
+  line-height: 1.3;
+}
+
+.link-hint {
+  margin: 7px 0 0;
+  font-size: 16px;
+  font-style: italic;
+  line-height: 1.3;
+}
+
 /* Picked out: a dashed rust line round it, turned with it. The handles sit on its corners. */
 .thing.selected .thing-body {
   outline: 2px dashed var(--rust);
@@ -256,7 +374,9 @@
 }
 
 .thing.card.editing .thing-body,
-.thing.checklist.editing .thing-body {
+.thing.checklist.editing .thing-body,
+.thing.picture.editing .thing-body,
+.thing.link.editing .thing-body {
   box-shadow: 4px 4px 0 var(--sepia), 0 0 0 3px color-mix(in srgb, var(--gold) 70%, transparent);
 }
 
