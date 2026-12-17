@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { JSX, ReactNode, RefObject } from 'react'
 import type { Task, Tree } from '../state/types'
-import { between, clampToSheet, fit, toWorld, worldTransform, zoomAt } from './camera'
+import { fit, toWorld, worldTransform, zoomAt } from './camera'
 import type { Camera, View } from './camera'
 import { BoardContext } from './context'
 import type { BoardApi, ToolId } from './context'
@@ -12,10 +12,10 @@ import { useGestures } from './gestures'
 import { BackIcon } from './icons'
 import { createSizeBook } from './measure'
 import type { SizeBook } from './measure'
+import { createMotion } from './motion'
 import { Sheet } from './Sheet'
 import { openBoard, readSummary, writeSummary } from './storage'
 import type { OpenBoard } from './storage'
-import { FIRST_SHEET } from './types'
 import type { Box, Thing } from './types'
 import { createBoardView } from './view'
 import './board.css'
@@ -35,10 +35,7 @@ export interface BoardProps {
 
 const CANNOT_KEEP = 'This map cannot be kept on this device just now. It will last until you close the page.'
 const NOTICE_MS = 4000
-const VIEW_EVERY_MS = 120
-const STILL_AFTER_MS = 150
 const SUMMARY_AFTER_MS = 400
-const FLY_MS = 450
 const ZOOM_MS = 200
 const WIDE = '(min-width: 760px)'
 
@@ -54,8 +51,6 @@ function useWide(): boolean {
     () => window.matchMedia(WIDE).matches,
   )
 }
-
-const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
 
 function contentOf(things: Thing[], sizes: SizeBook): Box | null {
   return bounds(things.map((t) => boxOf(t, sizes)))
@@ -108,141 +103,6 @@ export function Board(props: BoardProps): JSX.Element {
   return <OpenedBoard key={boardId} board={opened} boardId={boardId} props={props} />
 }
 
-interface Motion {
-  get(): Camera
-  size(): View
-  /** Every camera change comes through here, and through the sheet's edge. Quiet changes do not count as moving. */
-  place(next: Camera, quiet?: boolean): void
-  set(next: Camera): void
-  fly(to: Camera, ms?: number): Promise<void>
-  /** A finger or the mouse is holding the paper, so it is still moving even when it is still. */
-  hold(on: boolean): void
-  resize(size: View): void
-  /** The elements it moves, once they are on the page. */
-  mount(root: HTMLElement, world: HTMLElement): void
-  setSheet(sheet: Box): void
-  stop(): void
-}
-
-/**
- * The live camera. It is written straight to the world's style; React hears of it through
- * `onView`, at most every 120 ms while moving and once when movement ends.
- */
-function createMotion(parts: { onView: (view: { cam: Camera; w: number; h: number }) => void; onStill: (cam: Camera) => void }): Motion {
-  let root: HTMLElement | null = null
-  let world: HTMLElement | null = null
-  let sheet: Box = FIRST_SHEET
-  let cam: Camera = { x: 0, y: 0, z: 1 }
-  let size: View = { w: window.innerWidth, h: window.innerHeight }
-  let viewTimer = 0
-  let stillTimer = 0
-  let flyFrame = 0
-  let flyToken = 0
-  let held = false
-  let flying = false
-
-  const refresh = () => {
-    clearTimeout(viewTimer)
-    viewTimer = 0
-    parts.onView({ cam, ...size })
-  }
-  const settle = () => {
-    stillTimer = 0
-    // A glide counts as moving from start to end, however far apart its frames fall.
-    if (held || flying) return
-    root?.classList.remove('moving')
-    refresh()
-    parts.onStill(cam)
-  }
-  const stir = () => {
-    root?.classList.add('moving')
-    clearTimeout(stillTimer)
-    stillTimer = window.setTimeout(settle, STILL_AFTER_MS)
-    if (!viewTimer) viewTimer = window.setTimeout(refresh, VIEW_EVERY_MS)
-  }
-  const place = (next: Camera, quiet = false) => {
-    const kept = clampToSheet(next, sheet, size)
-    const moved = kept.x !== cam.x || kept.y !== cam.y || kept.z !== cam.z
-    if (moved) {
-      cam = kept
-      if (world) world.style.transform = worldTransform(kept)
-    }
-    if (quiet) refresh()
-    else if (moved) stir()
-  }
-  const stopFlying = () => {
-    flyToken++
-    cancelAnimationFrame(flyFrame)
-    if (!flying) return
-    flying = false
-    clearTimeout(stillTimer)
-    stillTimer = window.setTimeout(settle, STILL_AFTER_MS)
-  }
-  const fly = (to: Camera, ms = FLY_MS) =>
-    new Promise<void>((resolve) => {
-      stopFlying()
-      const token = flyToken
-      const from = cam
-      if (ms <= 0 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        place(to)
-        resolve()
-        return
-      }
-      const t0 = performance.now()
-      flying = true
-      const step = (now: number) => {
-        if (token !== flyToken) return resolve()
-        const t = Math.min(1, (now - t0) / ms)
-        place(between(from, to, easeInOut(t)))
-        if (t < 1) {
-          flyFrame = requestAnimationFrame(step)
-          return
-        }
-        stopFlying()
-        resolve()
-      }
-      flyFrame = requestAnimationFrame(step)
-    })
-
-  return {
-    get: () => cam,
-    size: () => size,
-    place,
-    fly,
-    set(next) {
-      stopFlying()
-      place(next)
-    },
-    hold(on) {
-      held = on
-      clearTimeout(stillTimer)
-      if (on) root?.classList.add('moving')
-      else stillTimer = window.setTimeout(settle, STILL_AFTER_MS)
-    },
-    resize(next) {
-      const was = size
-      size = next
-      // Keep the middle of the screen where it was.
-      place({ x: cam.x + (was.w - next.w) / (2 * cam.z), y: cam.y + (was.h - next.h) / (2 * cam.z), z: cam.z }, true)
-    },
-    mount(rootEl, worldEl) {
-      root = rootEl
-      world = worldEl
-      world.style.transform = worldTransform(cam)
-    },
-    setSheet(next) {
-      sheet = next
-    },
-    stop() {
-      stopFlying()
-      clearTimeout(viewTimer)
-      // Leaving mid-movement still keeps where you were.
-      if (stillTimer) parts.onStill(cam)
-      clearTimeout(stillTimer)
-    },
-  }
-}
-
 /** Your notes, or the middle of the sheet at full size when there are none yet. */
 function homeFor(things: Thing[], sizes: SizeBook, view: View): Camera {
   const notes = contentOf(things, sizes)
@@ -271,7 +131,19 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
   const [line, setLine] = useState<string | null>(null)
   const noticeTimer = useRef(0)
 
-  const motion = useMemo(() => createMotion({ onView: setView, onStill: (cam) => writeSummary(boardId, { camera: cam }) }), [boardId])
+  const motion = useMemo(
+    () =>
+      createMotion({
+        onView: setView,
+        onStill: (cam) => writeSummary(boardId, { camera: cam }),
+        size: { w: window.innerWidth, h: window.innerHeight },
+        frame: (step) => requestAnimationFrame(step),
+        cancelFrame: (id) => cancelAnimationFrame(id),
+        now: () => performance.now(),
+        reducedMotion: () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      }),
+    [boardId],
+  )
   // The latest snapshot, for camera moves made outside of rendering.
   const latest = useRef(snap)
   useLayoutEffect(() => {
@@ -286,7 +158,12 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
     const root = rootRef.current
     const world = worldRef.current
     if (!root || !world) return
-    motion.mount(root, world)
+    motion.mount({
+      paint: (cam) => {
+        world.style.transform = worldTransform(cam)
+      },
+      setMoving: (on) => root.classList.toggle('moving', on),
+    })
     motion.resize({ w: root.clientWidth, h: root.clientHeight })
     const left = readSummary(boardId)?.camera
     const usable = !!left && [left.x, left.y, left.z].every(Number.isFinite) && left.z > 0
