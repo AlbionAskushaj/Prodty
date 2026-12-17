@@ -67,7 +67,7 @@ export function terrainCell(seed: number, cx: number, cy: number): TerrainCell {
   const feature = featureOf(seed, cx, cy)
   const a = anchorOf(seed, cx, cy)
   const x0 = cx * CELL, y0 = cy * CELL
-  // Every drawn point is held inside the cell, so neighbours never overlap and the land is the same however the sheet grows.
+  // The spreads below are sized so each glyph fits inside the 170 margin around the anchor. These clamps are only a backstop.
   const fx = (v: number) => Math.min(x0 + CELL, Math.max(x0, v))
   const fy = (v: number) => Math.min(y0 + CELL, Math.max(y0, v))
   const r = (n: number) => hash(seed, cx, cy, DETAIL + n)
@@ -88,9 +88,9 @@ export function terrainCell(seed: number, cx: number, cy: number): TerrainCell {
     const count = 3 + Math.floor(r(0) * 3)
     const parts: string[] = []
     for (let i = 0; i < count; i++) {
-      const x = fx(a.x + (i - (count - 1) / 2) * 56 + r(1 + i * 3) * 16)
+      const x = fx(a.x + (i - (count - 1) / 2) * 48 + r(1 + i * 3) * 10)
       const y = fy(a.y + r(2 + i * 3) * 36)
-      parts.push(peak(x, y, 80 + r(3 + i * 3) * 50, 60 + r(4 + i * 3) * 60))
+      parts.push(peak(x, y, 80 + r(3 + i * 3) * 40, 60 + r(4 + i * 3) * 60))
     }
     peaks = parts.join(' ')
   } else if (feature === 'water') {
@@ -120,7 +120,7 @@ export function terrainCell(seed: number, cx: number, cy: number): TerrainCell {
     const count = 3 + Math.floor(r(0) * 4)
     const parts: string[] = []
     for (let i = 0; i < count; i++) {
-      const x = fx(a.x + (r(1 + i * 3) - 0.5) * 340)
+      const x = fx(a.x + (r(1 + i * 3) - 0.5) * 300)
       const y = fy(a.y + (r(2 + i * 3) - 0.5) * 240)
       parts.push(tree(x, y, 0.9 + r(3 + i * 3) * 0.5))
     }

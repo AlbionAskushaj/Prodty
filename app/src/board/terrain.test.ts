@@ -74,10 +74,12 @@ describe('terrainCell', () => {
   })
 
   it('a cell\'s own feature stays inside the cell', () => {
-    for (const c of sample(SEED, -5, 5)) {
-      const x0 = c.cx * CELL, y0 = c.cy * CELL
-      for (const k of ['trees', 'peaks', 'shore', 'waves'] as const) {
-        expect(allWithin(c[k], x0, y0, x0 + CELL, y0 + CELL), `${k} in ${c.cx},${c.cy}`).toBe(true)
+    for (const seed of [SEED, 1, 2, 3, 99]) {
+      for (const c of sample(seed, -20, 19)) {
+        const x0 = c.cx * CELL, y0 = c.cy * CELL
+        for (const k of ['trees', 'peaks', 'shore', 'waves'] as const) {
+          if (!allWithin(c[k], x0, y0, x0 + CELL, y0 + CELL)) throw new Error(`${k} leaves cell ${c.cx},${c.cy} of seed ${seed}`)
+        }
       }
     }
   })
