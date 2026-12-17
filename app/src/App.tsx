@@ -8,10 +8,11 @@ import { InputBar } from './components/InputBar'
 import { Beacon, Constellations, Fireflies, Stars } from './components/Night'
 import { SCENE } from './components/TreeSprite'
 import { TreeView } from './components/TreeView'
+import { Board } from './board/Board'
 import art from './data/art.json'
 import { flyEmber } from './lib/ember'
 import { chime, setSoundEnabled, startMusic, swell } from './lib/sound'
-import { applyActions, daysLit, daysQuiet, loadState, logEvent, resetAll, saveState, visibleTasks } from './state/store'
+import { applyActions, daysLit, daysQuiet, ensureBoard, loadState, logEvent, resetAll, saveState, visibleTasks } from './state/store'
 import type { AppState } from './state/types'
 
 interface Speech {
@@ -74,6 +75,13 @@ export default function App() {
   const [shownEmbers, setShownEmbers] = useState(state.embers)
   const [speech, setSpeech] = useState<Speech>(() => ({ text: greeting(loadState()), turn: 0 }))
   const [openTree, setOpenTree] = useState<string | null>(null)
+  // The task whose board is showing. It sits over the tree, which stays open beneath it.
+  const [openBoard, setOpenBoardState] = useState<string | null>(null)
+  const openBoardRef = useRef(openBoard)
+  const setOpenBoard = (taskId: string | null) => {
+    openBoardRef.current = taskId
+    setOpenBoardState(taskId)
+  }
   const [thinking, setThinking] = useState(false)
   const [typing, setTyping] = useState(false)
   const [fed, setFed] = useState(0)
@@ -174,8 +182,8 @@ export default function App() {
       else if (reply.fault) setFault(reply.fault)
       const applied = applyActions(stateRef.current, reply.actions)
       setState({ ...applied.state, pending: reply.pending === undefined ? applied.state.pending : reply.pending })
-      // New things land in the camp, so step back out of a tree to show them arriving.
-      if (reply.actions.some((a) => a.type === 'plant_tree' || a.type === 'add_task')) setOpenTree(null)
+      // New things land in the camp, so step back out of a tree to show them arriving. Not from a board, though.
+      if (!openBoardRef.current && reply.actions.some((a) => a.type === 'plant_tree' || a.type === 'add_task')) setOpenTree(null)
       const finished = reply.actions.flatMap((a) => (a.type === 'complete_task' ? [a.taskId] : []))
       if (applied.embersGained > 0 && finished.length > 0) {
         setThinking(false)
@@ -199,6 +207,35 @@ export default function App() {
     } else {
       say(pick(['Let go. The branch is lighter for it.', 'Gone, and nothing lost by it.']))
     }
+  }
+
+  /** Gives the leaf its board if it has none yet, keeps that, and shows the board. */
+  function openLeaf(taskId: string) {
+    const given = ensureBoard(stateRef.current, taskId)
+    if (!given.boardId) return
+    setState(given.state)
+    setOpenBoard(taskId)
+  }
+
+  const boardTask = state.tasks.find((t) => t.id === openBoard)
+  const boardTree = boardTask && state.trees.find((t) => t.id === boardTask.treeId)
+  if (boardTask && boardTree) {
+    return (
+      <main ref={appRef} className="app in-board" onPointerDown={startMusic}>
+        <Board
+          task={boardTask}
+          tree={boardTree}
+          wizardName={state.wizardName}
+          speech={speech}
+          thinking={thinking}
+          fault={fault}
+          onSend={send}
+          onDone={(id) => finishTask(id, true)}
+          onDrop={(id) => finishTask(id, false)}
+          onBack={() => setOpenBoard(null)}
+        />
+      </main>
+    )
   }
 
   const lightVars = {
@@ -255,6 +292,7 @@ export default function App() {
             onBack={() => setOpenTree(null)}
             onDone={(id) => finishTask(id, true)}
             onDrop={(id) => finishTask(id, false)}
+            onOpenLeaf={openLeaf}
           />
         ) : (
           <div className="scene-fit">

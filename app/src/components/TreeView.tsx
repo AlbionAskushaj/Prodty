@@ -12,13 +12,14 @@ interface TreeViewProps {
   onBack: () => void
   onDone: (taskId: string) => void
   onDrop: (taskId: string) => void
+  onOpenLeaf: (taskId: string) => void
 }
 
 function isFresh(iso: string | undefined): boolean {
   return !!iso && Date.now() - Date.parse(iso) < 2500
 }
 
-export function TreeView({ tree, tasks, onBack, onDone, onDrop }: TreeViewProps) {
+export function TreeView({ tree, tasks, onBack, onDone, onDrop, onOpenLeaf }: TreeViewProps) {
   const [selected, setSelected] = useState<string | null>(null)
   const onTree = tasks.slice(0, TASK_SLOTS)
   const overflow = tasks.slice(TASK_SLOTS).filter((t) => t.status === 'open')
@@ -131,6 +132,9 @@ export function TreeView({ tree, tasks, onBack, onDone, onDrop }: TreeViewProps)
             </button>
             <button type="button" className="pill ghost" onClick={() => setSelected(null)}>
               Not yet
+            </button>
+            <button type="button" className="pill" onClick={() => onOpenLeaf(chosen.id)}>
+              Open the board
             </button>
           </div>
         </div>

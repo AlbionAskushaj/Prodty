@@ -9,8 +9,10 @@ export interface TerrainCell {
 }
 
 // Salts for the hash, so each choice in a cell is its own stream.
-const FEATURE = 1, ANCHOR_X = 2, ANCHOR_Y = 3, EAST = 4, SOUTH = 5, LINE_BEND = 6, DETAIL = 100
+const FEATURE = 1, ANCHOR_X = 2, ANCHOR_Y = 3, EAST = 4, SOUTH = 5, LINE_BEND = 6, DETAIL = 100, SPOT = 300
 const EDGE = 170
+/** Smaller groves and peaks scattered round the main feature, so the paper never looks bare between clusters. */
+const SPOTS = 6, SPOT_STRIDE = 40, SPOT_EDGE = 110
 
 /** A number from 0 up to (not including) 1 that depends only on its four arguments. */
 function hash(seed: number, cx: number, cy: number, n: number): number {
@@ -75,7 +77,7 @@ export function terrainCell(seed: number, cx: number, cy: number): TerrainCell {
   let trees = '', peaks = '', shore = '', waves = ''
 
   if (feature === 'forest') {
-    const count = 24 + Math.floor(r(0) * 11)
+    const count = 12 + Math.floor(r(0) * 8)
     const marks: [number, string][] = []
     for (let i = 0; i < count; i++) {
       const x = fx(a.x + (r(1 + i * 3) + r(2 + i * 3) - 1) * 150)
@@ -126,6 +128,32 @@ export function terrainCell(seed: number, cx: number, cy: number): TerrainCell {
     }
     trees = parts.join(' ')
   }
+
+  // A few smaller groves and peak pairs elsewhere in the cell. Each spread is sized to fit the 110 margin.
+  const extraTrees: string[] = []
+  const extraPeaks: string[] = []
+  for (let k = 0; k < SPOTS; k++) {
+    const q = (n: number) => hash(seed, cx, cy, SPOT + k * SPOT_STRIDE + n)
+    const sx = x0 + SPOT_EDGE + q(0) * (CELL - 2 * SPOT_EDGE)
+    const sy = y0 + SPOT_EDGE + q(1) * (CELL - 2 * SPOT_EDGE)
+    const kind = q(2)
+    // Nothing grows or rises in the pond.
+    const inPond = feature === 'water' && ((sx - a.x) / 260) ** 2 + ((sy - a.y) / 200) ** 2 < 1
+    if (inPond) continue
+    if (kind < 0.6) {
+      const n = 3 + Math.floor(q(3) * 2)
+      for (let i = 0; i < n; i++) {
+        extraTrees.push(tree(fx(sx + (q(4 + i * 3) - 0.5) * 120), fy(sy + (q(5 + i * 3) - 0.5) * 80), 0.9 + q(6 + i * 3) * 0.6))
+      }
+    } else if (kind < 0.9) {
+      const n = 2 + Math.floor(q(3) * 2)
+      for (let i = 0; i < n; i++) {
+        extraPeaks.push(peak(fx(sx + (i - (n - 1) / 2) * 44), fy(sy + q(4 + i * 3) * 20), 60 + q(5 + i * 3) * 30, 45 + q(6 + i * 3) * 40))
+      }
+    }
+  }
+  if (extraTrees.length) trees = [trees, ...extraTrees].filter(Boolean).join(' ')
+  if (extraPeaks.length) peaks = [peaks, ...extraPeaks].filter(Boolean).join(' ')
 
   // Lines run east and south only; the west and north cells draw the ones that arrive here.
   let trails = '', rivers = ''

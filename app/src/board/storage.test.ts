@@ -48,6 +48,22 @@ describe('openBoard', () => {
     expect(thingsOf(board.doc).has(id)).toBe(true)
     await board.close()
   })
+
+  it('gives up on a device that never answers', async () => {
+    vi.useFakeTimers()
+    // A request whose success and error never come.
+    vi.stubGlobal('indexedDB', { open: () => ({}) })
+    try {
+      const opening = openBoard('b4', () => 9)
+      await vi.advanceTimersByTimeAsync(3000)
+      const board = await opening
+      expect(board.saved).toBe(false)
+      expect(readMeta(board.doc).seed).toBe(9)
+      await board.close()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
 
 describe('summary', () => {

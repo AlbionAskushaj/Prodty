@@ -43,13 +43,29 @@ const GIVE_UP_MS = 3000
 export async function openBoard(boardId: string, newSeed: () => number): Promise<OpenBoard> {
   const doc = new Y.Doc()
   let persistence: IndexeddbPersistence | null = null
-  try {
-    const name = boardDbName(boardId)
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let gaveUp = false
+  // The give-up covers the probe too: a device that never answers must not leave the board blank.
+  const slow = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      gaveUp = true
+      reject(new Error('too slow'))
+    }, GIVE_UP_MS)
+  })
+  const load = async () => {
     await deviceAllows()
-    persistence = new IndexeddbPersistence(name, doc)
-    const slow = new Promise<never>((_, reject) => setTimeout(() => reject(new Error('too slow')), GIVE_UP_MS))
-    const kept = persistence
-    await Promise.race([kept.whenSynced, slow])
+    // A probe that answers after the give-up must not start saving a document already let go.
+    if (gaveUp) throw new Error('too slow')
+    persistence = new IndexeddbPersistence(boardDbName(boardId), doc)
+    await persistence.whenSynced
+    return persistence
+  }
+  const loading = load()
+  // Once the give-up has won, a late refusal has nobody to tell.
+  loading.catch(() => {})
+  try {
+    const kept = await Promise.race([loading, slow])
+    clearTimeout(timer)
     initBoard(doc, newSeed())
     return {
       doc,
@@ -65,8 +81,10 @@ export async function openBoard(boardId: string, newSeed: () => number): Promise
     }
   } catch {
     // Private windows and full disks refuse. Work on a plain document and say so through `saved`.
+    clearTimeout(timer)
     const plain = new Y.Doc()
-    persistence?.destroy().catch(() => {})
+    const late = persistence as IndexeddbPersistence | null
+    late?.destroy().catch(() => {})
     doc.destroy()
     initBoard(plain, newSeed())
     return { doc: plain, saved: false, close: async () => plain.destroy() }

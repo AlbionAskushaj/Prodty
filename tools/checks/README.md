@@ -24,5 +24,8 @@ node walkthrough.cjs /path/to/shots
 | `features.cjs` | The flying ember (count waits until it lands), his poses, travellers, constellations, sound files loading |
 | `capture.cjs` | That a task keeps its note, deadline and original words, and that the stand-in notice shows |
 | `motion.cjs` | That animations are running, by counting them and comparing consecutive frames |
+| `board.cjs` | A leaf's board at 1440×900 with a mouse and 390×844 with touch: it fills the screen, moves and zooms, shows the whole sheet, remembers where it was, finishes the task from the leaf's button, and still opens when the device will not save. Exits 1 if anything fails |
+
+`board.cjs` takes a section name after the folder (`node board.cjs /path/to/shots open`); with none it runs every section. It seeds its own camp, so it does not walk the opening.
 
 A simulated Claude is injected by defining `window.claude` before the page loads. Real Claude only runs inside the hosted preview, on the viewer's account.

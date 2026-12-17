@@ -67,6 +67,12 @@ describe('camera', () => {
     expect(clampToSheet({ x: 9999, y: 0, z: 0.5 }, sheet, view).x).toBe(600)
   })
 
+  it('clampToSheet hands back the same camera when nothing has to move', () => {
+    // 0.1 + 65 - 65 is not exactly 0.1 in floating point, so comparing corners would make a new camera
+    const cam: Camera = { x: 0.1, y: 0.2, z: 3 }
+    expect(clampToSheet(cam, { x: -1600, y: -1600, w: 4000, h: 3200 }, { w: 390, h: 844 })).toBe(cam)
+  })
+
   it('keepInView does nothing when the box is already visible', () => {
     const cam: Camera = { x: 0, y: 0, z: 1 }
     const out = keepInView(cam, { x: 100, y: 100, w: 50, h: 50 }, { x: 0, y: 0, w: 400, h: 300 })

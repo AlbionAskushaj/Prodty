@@ -4,7 +4,8 @@ import type { Box, Point } from './types'
 export interface Camera { x: number; y: number; z: number }
 export interface View { w: number; h: number }
 
-export const MIN_ZOOM = 0.1
+// Low enough that a phone can see the whole first sheet at once.
+export const MIN_ZOOM = 0.05
 export const MAX_ZOOM = 4
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n))
@@ -42,9 +43,12 @@ export function fit(box: Box, view: View, pad = 80, maxZoom = 1): Camera {
 export function clampToSheet(cam: Camera, sheet: Box, view: View): Camera {
   const halfW = view.w / (2 * cam.z)
   const halfH = view.h / (2 * cam.z)
-  const cx = clamp(cam.x + halfW, sheet.x, sheet.x + sheet.w)
-  const cy = clamp(cam.y + halfH, sheet.y, sheet.y + sheet.h)
-  if (cx - halfW === cam.x && cy - halfH === cam.y) return cam
+  const ux = cam.x + halfW
+  const uy = cam.y + halfH
+  const cx = clamp(ux, sheet.x, sheet.x + sheet.w)
+  const cy = clamp(uy, sheet.y, sheet.y + sheet.h)
+  // Compare centres, not corners: adding and taking away halfW can round, and a camera that did not move must stay the same object.
+  if (cx === ux && cy === uy) return cam
   return { x: cx - halfW, y: cy - halfH, z: cam.z }
 }
 
