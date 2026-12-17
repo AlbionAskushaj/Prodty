@@ -1,0 +1,81 @@
+import type { Box, Point } from './types'
+
+/** (x, y) is the world point at the view's top-left corner; z is the zoom. */
+export interface Camera { x: number; y: number; z: number }
+export interface View { w: number; h: number }
+
+export const MIN_ZOOM = 0.1
+export const MAX_ZOOM = 4
+
+const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n))
+
+export function toScreen(cam: Camera, p: Point): Point {
+  return { x: (p.x - cam.x) * cam.z, y: (p.y - cam.y) * cam.z }
+}
+
+export function toWorld(cam: Camera, s: Point): Point {
+  return { x: s.x / cam.z + cam.x, y: s.y / cam.z + cam.y }
+}
+
+export function panBy(cam: Camera, dxScreen: number, dyScreen: number): Camera {
+  return { x: cam.x - dxScreen / cam.z, y: cam.y - dyScreen / cam.z, z: cam.z }
+}
+
+/** `at` is in screen pixels; the world point under it stays under it. */
+export function zoomAt(cam: Camera, at: Point, factor: number): Camera {
+  const z = clamp(cam.z * factor, MIN_ZOOM, MAX_ZOOM)
+  const world = toWorld(cam, at)
+  return { x: world.x - at.x / z, y: world.y - at.y / z, z }
+}
+
+export function fit(box: Box, view: View, pad = 80, maxZoom = 1): Camera {
+  const room = Math.min((view.w - pad * 2) / box.w, (view.h - pad * 2) / box.h)
+  const z = clamp(Math.min(room, maxZoom), MIN_ZOOM, MAX_ZOOM)
+  return {
+    x: box.x + box.w / 2 - view.w / (2 * z),
+    y: box.y + box.h / 2 - view.h / (2 * z),
+    z,
+  }
+}
+
+/** The centre of the view may reach the sheet's edge, never go past it. */
+export function clampToSheet(cam: Camera, sheet: Box, view: View): Camera {
+  const halfW = view.w / (2 * cam.z)
+  const halfH = view.h / (2 * cam.z)
+  const cx = clamp(cam.x + halfW, sheet.x, sheet.x + sheet.w)
+  const cy = clamp(cam.y + halfH, sheet.y, sheet.y + sheet.h)
+  if (cx - halfW === cam.x && cy - halfH === cam.y) return cam
+  return { x: cx - halfW, y: cy - halfH, z: cam.z }
+}
+
+// How far to slide along one axis, in screen pixels, so [lo, hi] sits inside [from, to]
+function slide(lo: number, hi: number, from: number, to: number): number {
+  if (hi - lo > to - from) return lo - from
+  if (lo < from) return lo - from
+  if (hi > to) return hi - to
+  return 0
+}
+
+/** `visible` is in screen pixels (the part of the view not under the keyboard). Pans only, by the least amount. */
+export function keepInView(cam: Camera, box: Box, visible: Box, margin = 24): Camera {
+  const tl = toScreen(cam, { x: box.x, y: box.y })
+  const dx = slide(tl.x, tl.x + box.w * cam.z, visible.x + margin, visible.x + visible.w - margin)
+  const dy = slide(tl.y, tl.y + box.h * cam.z, visible.y + margin, visible.y + visible.h - margin)
+  if (dx === 0 && dy === 0) return cam
+  return { x: cam.x + dx / cam.z, y: cam.y + dy / cam.z, z: cam.z }
+}
+
+/** Zoom moves on a log scale so a glide feels even. */
+export function between(a: Camera, b: Camera, t: number): Camera {
+  if (t <= 0) return { ...a }
+  if (t >= 1) return { ...b }
+  return {
+    x: a.x + (b.x - a.x) * t,
+    y: a.y + (b.y - a.y) * t,
+    z: a.z * Math.pow(b.z / a.z, t),
+  }
+}
+
+export function worldTransform(cam: Camera): string {
+  return `translate(${-cam.x * cam.z}px, ${-cam.y * cam.z}px) scale(${cam.z})`
+}
