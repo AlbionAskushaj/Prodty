@@ -42,7 +42,7 @@ python3 tools/prepare_art.py
 - Every screen is designed and built for wide screens and phones together. Show the owner both sizes in every mockup and check both before saying anything works.
 - After any change to how the app looks, run the checks in `tools/checks/` and look at the screenshots before saying it works.
 - After a change the owner should see, republish the hosted preview. The steps are in `docs/handoff.md`.
-- `ANTHROPIC_API_KEY` is set in the cloud environment. Never print it, log it or commit it.
+- The Claude API key is set in the cloud environment as `PRODTY_CLAUDE_KEY`. Never print it, log it or commit it.
 - Load the `claude-api` skill before writing any code that calls Claude.
 - Tell the owner the estimated cost before any run that spends their API credit or Higgsfield credits beyond a few images.
 - Write to the owner in plain language. They decide from pictures and results, not code.
