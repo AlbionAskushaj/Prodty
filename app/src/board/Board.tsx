@@ -6,7 +6,10 @@ import type { Camera, View } from './camera'
 import { BoardContext, BoardRefContext } from './context'
 import type { BoardApi, ToolId } from './context'
 import { Controls } from './Controls'
-import { createUndo, growSheet, progress } from './doc'
+import { createUndo, fallThings, growSheet, patchThings, pickUp, progress, raise } from './doc'
+import type { Patch } from './doc'
+import { inMarquee } from './drag'
+import { FallenTray } from './FallenTray'
 import { bounds, boxOf, intersects, sheetFor, viewBox } from './geometry'
 import type { GestureHandlers } from './gestures'
 import { useGestures } from './gestures'
@@ -15,14 +18,15 @@ import { useBoardKeys } from './keys'
 import { createSizeBook } from './measure'
 import type { SizeBook } from './measure'
 import { createMotion } from './motion'
-import { caretAt, usePlacing } from './placing'
+import { caretAt, isBlank, stepHistory, usePlacing } from './placing'
+import { Selection } from './Selection'
 import { seedBoard } from './seed'
 import { Sheet } from './Sheet'
 import { openBoard, readSummary, writeSummary } from './storage'
 import type { OpenBoard } from './storage'
 import { ThingView } from './things/ThingView'
 import { Tools } from './Tools'
-import type { Box, Thing } from './types'
+import type { BoardColor, Box, Point, Thing } from './types'
 import { createBoardView } from './view'
 import './board.css'
 
@@ -43,6 +47,8 @@ const CANNOT_KEEP = 'This map cannot be kept on this device just now. It will la
 const NOTICE_MS = 4000
 const SUMMARY_AFTER_MS = 400
 const ZOOM_MS = 200
+/** Nudges closer together than this are one step to undo, as the undo's own grouping is. */
+const NUDGE_RUN_MS = 500
 const WIDE = '(min-width: 760px)'
 
 const newSeed = () => Math.floor(Math.random() * 2 ** 31)
@@ -139,6 +145,15 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
   const [far, setFar] = useState(false)
   const [tool, setTool] = useState<ToolId | null>(null)
   const [selection, setSelection] = useState<string[]>([])
+  // Things being carried, by how far in world units; and a handle's change before it is let go.
+  const [carry, setCarry] = useState<{ ids: Set<string>; offset: Point } | null>(null)
+  const carrying = useRef(carry)
+  const [shaping, setShaping] = useState<Record<string, Patch> | null>(null)
+  const [marquee, setMarquee] = useState<{ from: Point; to: Point } | null>(null)
+  const [selectMore, setSelectMore] = useState(false)
+  const [trayOpen, setTrayOpen] = useState(false)
+  const [stacks, setStacks] = useState({ undo: false, redo: false })
+  const lastNudge = useRef(0)
   const [line, setLine] = useState<string | null>(null)
   const noticeTimer = useRef(0)
 
@@ -215,6 +230,63 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
     [undo],
   )
   const { editing, edit, draft, draftThing, startDraft, place, applyTool } = usePlacing({ doc, act, camera: motion, latest, snap, setSelection, sizes })
+  const editingNow = useRef(editing)
+  useLayoutEffect(() => {
+    editingNow.current = editing
+  })
+
+  // Only standing things count as picked out: an undo or a fall can take one away.
+  const picked = useMemo(() => selection.filter((id) => snap.byId.has(id) && !snap.byId.get(id)?.fallen), [selection, snap])
+  const pickedSet = useMemo(() => new Set(picked), [picked])
+  if (picked.length === 0 && selectMore) setSelectMore(false)
+  // Fallen things with nothing in them are not worth a place in the tray.
+  const fallen = useMemo(
+    () => snap.fallen.filter((t) => !isBlank(t)).sort((a, b) => (b.fallen?.at ?? '').localeCompare(a.fallen?.at ?? '')),
+    [snap],
+  )
+  if (fallen.length === 0 && trayOpen) setTrayOpen(false)
+
+  useEffect(() => {
+    const heard = () => setStacks({ undo: undo.canUndo(), redo: undo.canRedo() })
+    heard()
+    undo.on('stack-item-added', heard)
+    undo.on('stack-item-popped', heard)
+    undo.on('stack-cleared', heard)
+    return () => {
+      undo.off('stack-item-added', heard)
+      undo.off('stack-item-popped', heard)
+      undo.off('stack-cleared', heard)
+    }
+  }, [undo])
+
+  // Writing left blank is never left standing; a step that would show one goes on past it.
+  const history = useMemo(() => {
+    const unseen = () => store.getSnapshot().things.some((t) => t.kind === 'writing' && t.id !== editingNow.current && isBlank(t))
+    return { undo: () => stepHistory(undo, true, unseen), redo: () => stepHistory(undo, false, unseen) }
+  }, [undo, store])
+
+  const remove = useCallback(
+    (ids: string[]) => {
+      if (ids.length === 0) return
+      act(() => fallThings(doc, ids))
+      setSelection([])
+    },
+    [act, doc],
+  )
+  const nudge = useCallback(
+    (dx: number, dy: number) => {
+      const patches: Record<string, Patch> = {}
+      for (const id of selection) {
+        const t = latest.current.byId.get(id)
+        if (t && !t.fallen) patches[id] = { x: t.x + dx, y: t.y + dy }
+      }
+      const now = performance.now()
+      if (now - lastNudge.current > NUDGE_RUN_MS) act(() => patchThings(doc, patches))
+      else patchThings(doc, patches)
+      lastNudge.current = now
+    },
+    [act, doc, selection],
+  )
 
   const api = useMemo<BoardApi>(
     () => ({
@@ -232,10 +304,17 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
       act,
       tool,
       setTool,
-      selection,
+      selection: picked,
       select(ids, add = false) {
         setSelection((was) => (add ? [...new Set([...was, ...ids])] : ids))
       },
+      selectAll() {
+        edit(null)
+        setSelection(latest.current.things.map((t) => t.id))
+      },
+      remove,
+      nudge,
+      history,
       editing,
       edit,
       notice,
@@ -243,7 +322,7 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
       startDraft,
       place,
     }),
-    [boardId, doc, undo, sizes, wide, motion, view, act, tool, selection, editing, edit, notice, draft, startDraft, place],
+    [boardId, doc, undo, sizes, wide, motion, view, act, tool, picked, remove, nudge, history, editing, edit, notice, draft, startDraft, place],
   )
   const apiRef = useRef(api)
   useLayoutEffect(() => {
@@ -256,18 +335,92 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
     if (wide) setTool((was) => (was === chosen ? null : chosen))
     else applyTool(chosen)
   }
+  const endCarry = (next: typeof carry) => {
+    carrying.current = next
+    setCarry(next)
+  }
   const handlers: GestureHandlers = {
     onMoving: motion.hold,
-    onTapPaper(at) {
+    onTapPaper(at, e) {
       if (tool && wide) {
         setTool(null)
         applyTool(tool, at)
         return
       }
       edit(null)
-      setSelection([])
+      if (!e.shiftKey) setSelection([])
     },
     onDoubleTapPaper: (at) => startDraft('writing', caretAt(at)),
+    // A first tap picks a thing out; a tap on the one already picked, or a double tap, edits it.
+    // With Shift, or Select more on a phone, taps add and take away.
+    onTapThing(id, e, double) {
+      if (double) {
+        setSelection([id])
+        edit(id)
+      } else if (e.shiftKey || selectMore) {
+        edit(null)
+        setSelection(pickedSet.has(id) ? picked.filter((p) => p !== id) : [...picked, id])
+      } else if (picked.length === 1 && picked[0] === id) edit(id)
+      else {
+        edit(null)
+        setSelection([id])
+      }
+    },
+    canCarry: (id) => id !== editing && latest.current.byId.has(id),
+    isPicked: (id) => pickedSet.has(id),
+    onCarryStart(id, e) {
+      let ids = picked
+      if (!pickedSet.has(id)) {
+        ids = e.shiftKey || selectMore ? [...picked, id] : [id]
+        setSelection(ids)
+      }
+      edit(null)
+      endCarry({ ids: new Set(ids), offset: { x: 0, y: 0 } })
+    },
+    onCarry(dx, dy) {
+      const was = carrying.current
+      if (!was) return
+      const z = motion.get().z
+      endCarry({ ids: was.ids, offset: { x: dx / z, y: dy / z } })
+    },
+    onCarryEnd(commit) {
+      const was = carrying.current
+      endCarry(null)
+      if (!commit || !was || (was.offset.x === 0 && was.offset.y === 0)) return
+      const patches: Record<string, Patch> = {}
+      for (const id of was.ids) {
+        const t = latest.current.byId.get(id)
+        if (t) patches[id] = { x: Math.round((t.x + was.offset.x) * 100) / 100, y: Math.round((t.y + was.offset.y) * 100) / 100 }
+      }
+      act(() => patchThings(doc, patches))
+    },
+    onMarquee(from, to) {
+      const r = rootRef.current?.getBoundingClientRect()
+      const at = (p: Point) => ({ x: p.x - (r?.left ?? 0), y: p.y - (r?.top ?? 0) })
+      setMarquee({ from: at(from), to: at(to) })
+    },
+    onMarqueeEnd(commit) {
+      const was = marquee
+      setMarquee(null)
+      if (!commit || !was) return
+      const cam = motion.get()
+      const a = toWorld(cam, was.from)
+      const b = toWorld(cam, was.to)
+      const found = inMarquee({ x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y }, latest.current.things.map((t) => ({ id: t.id, box: boxOf(t, sizes) })))
+      edit(null)
+      setSelection([...new Set([...picked, ...found])])
+    },
+  }
+
+  const shaped = (patches: Record<string, Patch>) => {
+    act(() => patchThings(doc, patches))
+    setShaping(null)
+  }
+  const colour = (color: BoardColor) => act(() => patchThings(doc, Object.fromEntries(picked.map((id) => [id, { color }]))))
+  const layer = (to: 'front' | 'back') => act(() => raise(doc, picked, to))
+  const pickUpOne = (id: string) => {
+    act(() => pickUp(doc, [id]))
+    setSelection([id])
   }
 
   const toggle = () => {
@@ -279,30 +432,72 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
     void motion.fly(zoomAt(motion.get(), { x: w / 2, y: h / 2 }, factor), ZOOM_MS)
   }
   const quiet = line ?? (saved ? null : CANNOT_KEEP)
+  const closeTray = useCallback(() => setTrayOpen(false), [])
 
   // Only what is near the view is drawn, plus whatever is picked out or being edited.
   const near = viewBox(view.cam, view, 0.5)
-  const shown = snap.things.filter((t) => t.id === editing || selection.includes(t.id) || intersects(boxOf(t, sizes), near))
+  const shown = snap.things.filter((t) => t.id === editing || pickedSet.has(t.id) || intersects(boxOf(t, sizes), near))
   // One list, so a caret on the paper keeps its key, and its field, when it becomes a thing.
   if (draftThing) shown.push(draftThing)
+  // A thing being reshaped is drawn as it would be; every other thing keeps its very object.
+  const drawn = (t: Thing): Thing => (shaping?.[t.id] ? ({ ...t, ...shaping[t.id] } as Thing) : t)
+  const tray = trayOpen && fallen.length > 0 ? <FallenTray things={fallen} onPickUp={pickUpOne} onClose={closeTray} /> : null
 
   return (
     <BoardContext.Provider value={api}>
       <BoardRefContext.Provider value={apiRef}>
-        <Surface root={rootRef} handlers={handlers} armed={wide ? tool : null}>
+        <Surface root={rootRef} handlers={handlers} armed={wide ? tool : null} shaping={!!shaping}>
           <div className="board-world" ref={worldRef}>
             <Sheet sheet={snap.meta.sheet} seed={snap.meta.seed} view={view} />
             {/* The world's things, over the paper, lowest layer first. */}
-            {shown.map((t) => (
-              <ThingView key={t.id} thing={t} selected={selection.includes(t.id)} editing={editing === t.id} />
-            ))}
+            {shown.map((t) => {
+              const carried = !!carry?.ids.has(t.id)
+              return (
+                <ThingView
+                  key={t.id}
+                  thing={drawn(t)}
+                  selected={pickedSet.has(t.id)}
+                  editing={editing === t.id}
+                  lifted={carried}
+                  offset={carried ? carry?.offset : undefined}
+                />
+              )
+            })}
           </div>
+          <Selection
+            things={picked.map((id) => snap.byId.get(id)).filter((t): t is Thing => !!t).map(drawn)}
+            view={view}
+            sizes={sizes}
+            wide={wide}
+            hidden={!!carry || (!!editing && pickedSet.has(editing))}
+            selectMore={selectMore}
+            marquee={marquee}
+            onSelectMore={() => setSelectMore(!selectMore)}
+            onShape={setShaping}
+            onShaped={shaped}
+            onColor={colour}
+            onLayer={layer}
+            onRemove={() => remove(picked)}
+          />
           {quiet && (
             <p className="board-notice" role="status">
               {quiet}
             </p>
           )}
-          <Tools wide={wide} armed={tool} onChoose={choose} />
+          <Tools
+            wide={wide}
+            armed={tool}
+            onChoose={choose}
+            canUndo={stacks.undo}
+            canRedo={stacks.redo}
+            onUndo={history.undo}
+            onRedo={history.redo}
+            fallen={fallen.length}
+            trayOpen={trayOpen}
+            onTray={() => setTrayOpen(!trayOpen)}
+            tray={wide ? tray : null}
+          />
+          {!wide && tray}
           <Controls
             task={props.task}
             tree={props.tree}
@@ -321,8 +516,12 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
 }
 
 /** The board's root. It sits inside the board's context, so the gestures can move the camera. */
-function Surface({ root, handlers, armed, children }: { root: RefObject<HTMLDivElement | null>; handlers: GestureHandlers; armed: ToolId | null; children: ReactNode }) {
+function Surface({ root, handlers, armed, shaping, children }: { root: RefObject<HTMLDivElement | null>; handlers: GestureHandlers; armed: ToolId | null; shaping: boolean; children: ReactNode }) {
   useGestures(root, handlers)
+  // Set by hand, like the classes the gestures set, so a render never wipes theirs.
+  useLayoutEffect(() => {
+    root.current?.classList.toggle('shaping', shaping)
+  }, [root, shaping])
   return (
     <div className="board" ref={root} data-ready="true" data-tool={armed ?? undefined}>
       {children}

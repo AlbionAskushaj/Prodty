@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import * as Y from 'yjs'
+import { addThing, createUndo, fallThings, initBoard, readThing, setText, thingsOf } from './doc'
 import { createSizeBook } from './measure'
-import { stepOff } from './placing'
+import { isBlank, stepHistory, stepOff } from './placing'
 import type { Box, Thing } from './types'
 
 const card = (id: string, x: number, y: number, extra: Partial<Thing> = {}): Thing =>
@@ -62,5 +64,60 @@ describe('stepOff', () => {
     const spot = stepOff(start, things, sizes)
     const placed = { ...start, ...spot }
     for (const t of things) expect(cornerClear(placed, { x: t.x, y: t.y, w: 240, h: 110 })).toBe(true)
+  })
+})
+
+describe('stepping through the history', () => {
+  // Writing that was rubbed out to nothing and then left, as the board does it: three steps.
+  function rubbedOut() {
+    const doc = new Y.Doc()
+    initBoard(doc, 1)
+    const undo = createUndo(doc)
+    const id = addThing(doc, { kind: 'writing', x: 0, y: 0, w: 420, text: 'chapter three' })
+    undo.stopCapturing()
+    setText(doc, id, 'text', '')
+    undo.stopCapturing()
+    fallThings(doc, [id])
+    const read = () => readThing(thingsOf(doc).get(id)!) as Extract<Thing, { kind: 'writing' }>
+    const unseen = () => {
+      const t = thingsOf(doc).get(id)
+      return !!t && !t.has('fallen') && isBlank(readThing(t))
+    }
+    return { undo, read, unseen }
+  }
+
+  it('one undo after leaving rubbed-out writing brings back its words, never an empty writing', () => {
+    const { undo, read, unseen } = rubbedOut()
+    stepHistory(undo, true, unseen)
+    expect(read().fallen).toBeUndefined()
+    expect(read().text).toBe('chapter three')
+  })
+
+  it('one redo goes back to it fallen, past the empty moment', () => {
+    const { undo, read, unseen } = rubbedOut()
+    stepHistory(undo, true, unseen)
+    stepHistory(undo, false, unseen)
+    expect(read().fallen).toBeDefined()
+    expect(undo.canRedo()).toBe(false)
+  })
+
+  it('an ordinary step is one step', () => {
+    const doc = new Y.Doc()
+    initBoard(doc, 1)
+    const undo = createUndo(doc)
+    const a = addThing(doc, { kind: 'card', x: 0, y: 0, w: 240, text: 'a' })
+    undo.stopCapturing()
+    addThing(doc, { kind: 'card', x: 0, y: 0, w: 240, text: 'b' })
+    stepHistory(undo, true, () => false)
+    expect(thingsOf(doc).size).toBe(1)
+    expect(thingsOf(doc).has(a)).toBe(true)
+  })
+
+  it('a thing with nothing in it is blank, whatever its kind', () => {
+    const t = { id: 'a', x: 0, y: 0, w: 240, scale: 1, turn: 0, layer: 1, color: 'plain', by: 'me', at: '' } as const
+    expect(isBlank({ ...t, kind: 'writing', text: '  ' })).toBe(true)
+    expect(isBlank({ ...t, kind: 'card', text: 'x' })).toBe(false)
+    expect(isBlank({ ...t, kind: 'checklist', title: '', items: [{ id: 'i', text: '', done: true }] })).toBe(true)
+    expect(isBlank({ ...t, kind: 'checklist', title: '', items: [{ id: 'i', text: 'one', done: false }] })).toBe(false)
   })
 })

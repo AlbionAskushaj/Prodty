@@ -95,3 +95,73 @@ export function PlusIcon() {
     </svg>
   )
 }
+
+/** A hooked arrow back. */
+export function UndoIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" {...stroke} strokeWidth={1.9} aria-hidden="true">
+      <path d="M9 7L4.5 11 9 15" />
+      <path d="M4.5 11h9.5a5 5 0 0 1 0 10h-3" />
+    </svg>
+  )
+}
+
+/** A hooked arrow forward. */
+export function RedoIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" {...stroke} strokeWidth={1.9} aria-hidden="true">
+      <path d="M15 7l4.5 4L15 15" />
+      <path d="M19.5 11H10a5 5 0 0 0 0 10h3" />
+    </svg>
+  )
+}
+
+/** Two cards, the front one whole. */
+export function ToFrontIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" {...stroke} strokeWidth={1.7} aria-hidden="true">
+      <path d="M8.5 4.5h11v11" strokeDasharray="2 2.4" />
+      <rect x="4.5" y="8.5" width="11" height="11" rx="1" fill="currentColor" fillOpacity="0.25" />
+    </svg>
+  )
+}
+
+/** Two cards, the back one showing only its edges. */
+export function ToBackIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" {...stroke} strokeWidth={1.7} aria-hidden="true">
+      <rect x="4.5" y="8.5" width="11" height="11" rx="1" />
+      <path d="M8.5 8.5v-4h11v11h-4" fill="currentColor" fillOpacity="0.25" />
+    </svg>
+  )
+}
+
+/** A leaf coming down. */
+export function FallIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" {...stroke} strokeWidth={1.7} aria-hidden="true">
+      <path d="M6 15c0-5.5 4-9.5 12-11-1 7.5-5 11.5-10.5 11.5z" fill="currentColor" fillOpacity="0.2" />
+      <path d="M6 15l6.5-6.5" />
+      <path d="M4 19.5c1.2.6 2.4.6 3.6 0s2.4-.6 3.6 0" />
+    </svg>
+  )
+}
+
+/** A small cross, to put something away. */
+export function CloseIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" {...stroke} strokeWidth={2} aria-hidden="true">
+      <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />
+    </svg>
+  )
+}
+
+/** The turn handle's mark: an arc with its arrow. */
+export function TurnIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="14" height="14" {...stroke} strokeWidth={2.4} aria-hidden="true">
+      <path d="M18 12a6 6 0 1 1-2-4.5" />
+      <path d="M16.5 3.5v4.5H12" />
+    </svg>
+  )
+}

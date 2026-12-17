@@ -485,8 +485,8 @@ async function sectionWrite(browser, size) {
     await touch(cdp, 'touchEnd', [])
     await still(page)
     const low = (await thingsOnScreen(page)).find((t) => t.id === target.id)
-    // A point that is really on the card, not on anything lying over it.
-    const on = await page.evaluate(({ id, r }) => {
+    // A point that is really on the card, not on anything lying over it, such as a handle once it is picked out.
+    const onCard = () => page.evaluate(({ id, r }) => {
       for (let y = r.y + 12; y < Math.min(r.y + r.h, innerHeight) - 6; y += 8) {
         for (let x = r.x + 12; x < r.x + r.w - 12; x += 12) {
           const el = document.elementFromPoint(x, y)
@@ -495,10 +495,13 @@ async function sectionWrite(browser, size) {
       }
       return null
     }, { id: target.id, r: low })
+    const on = await onCard()
     if (!on) throw new Error('nowhere to tap the note card')
     await tapAt(page, size, on)
     await page.waitForTimeout(400)
-    await tapAt(page, size, on)
+    const again = await onCard()
+    if (!again) throw new Error('nowhere to tap the picked note card')
+    await tapAt(page, size, again)
     const editingNow = await focusedThing(page)
     await page.setViewportSize({ width: 390, height: 480 })
     await page.waitForTimeout(500)
@@ -560,7 +563,459 @@ async function sectionWrite(browser, size) {
   await context.close()
 }
 
-const SECTIONS = { open: sectionOpen, write: sectionWrite }
+/** Every thing in the world as the document has it: place, size, turn and colour, lowest layer first. */
+const worldThings = (page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('.board-world > [data-thing]')].map((el) => {
+      const n = el.style.transform.match(/-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/g).map(Number)
+      const turn = parseFloat(el.querySelector('.thing-body').style.rotate) || 0
+      return {
+        id: el.dataset.thing,
+        x: n[0], y: n[1], scale: n[2],
+        w: parseFloat(el.style.width || el.style.maxWidth),
+        turn,
+        color: ['gold', 'rust', 'moss'].find((c) => el.classList.contains(c)) || 'plain',
+        selected: el.classList.contains('selected'),
+      }
+    }))
+const thingNamed = async (page, id) => (await worldThings(page)).find((t) => t.id === id)
+/** What undo should bring back: everything but which things are picked out, rounded. */
+const shape = (things) => JSON.stringify(things.map((t) => ({ id: t.id.slice(0, 8), x: +t.x.toFixed(1), y: +t.y.toFixed(1), scale: +t.scale.toFixed(3), w: +t.w.toFixed(1), turn: +t.turn.toFixed(1), color: t.color })))
+
+/** A point that is really on the thing, not on anything over it or on a control, as near its middle as can be. */
+async function pointOn(page, id, avoid = null) {
+  return page.evaluate(({ id, avoid }) => {
+    const el = document.querySelector(`[data-thing="${id}"]`)
+    if (!el) return null
+    const r = el.getBoundingClientRect()
+    const cx = r.x + r.width / 2, cy = r.y + r.height / 2
+    const points = []
+    for (let dy = 0; dy < r.height / 2; dy += 6) for (let dx = 0; dx < r.width / 2; dx += 6) for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) points.push([cx + dx * sx, cy + dy * sy])
+    points.sort((a, b) => Math.hypot(a[0] - cx, a[1] - cy) - Math.hypot(b[0] - cx, b[1] - cy))
+    for (const [x, y] of points) {
+      if (x < 8 || y < 8 || x > innerWidth - 8 || y > innerHeight - 8) continue
+      if (avoid && x > avoid.x - 30 && x < avoid.x + avoid.w + 30 && y > avoid.y - 30 && y < avoid.y + avoid.h + 30) continue
+      // Clear for 12 px around, so a finger lands on it too.
+      const ok = [[0, 0], [-12, 0], [12, 0], [0, -12], [0, 12]].every(([ox, oy]) => {
+        const hit = document.elementFromPoint(x + ox, y + oy)
+        return hit && !hit.closest('.board-control, .board-picked, button, textarea') && hit.closest('[data-thing]')?.dataset.thing === id
+      })
+      if (ok) return { x, y }
+    }
+    return null
+  }, { id, avoid })
+}
+
+/** The thing drawn on top at a point on the screen, looking through the handles and bar over it. */
+const topAt = (page, p) => page.evaluate(({ x, y }) => {
+  for (const el of document.elementsFromPoint(x, y)) {
+    if (el.closest('.board-picked, .board-control')) continue
+    return el.closest('[data-thing]')?.dataset.thing ?? null
+  }
+  return null
+}, p)
+const rectOf = (page, selector) => page.evaluate((s) => {
+  const el = document.querySelector(s)
+  if (!el) return null
+  const r = el.getBoundingClientRect()
+  return { x: r.x, y: r.y, w: r.width, h: r.height }
+}, selector)
+const overlapOf = (a, b) => {
+  const x = Math.max(a.x, b.x), y = Math.max(a.y, b.y)
+  const w = Math.min(a.x + a.w, b.x + b.w) - x, h = Math.min(a.y + a.h, b.y + b.h) - y
+  return w > 0 && h > 0 ? { x, y, w, h } : null
+}
+
+/** Drags from one screen point by (dx, dy): the mouse, or one finger, optionally after resting first. */
+async function dragBy(page, size, cdp, from, dx, dy, { rest = 0, steps = 10 } = {}) {
+  if (size.hasTouch) {
+    await touch(cdp, 'touchStart', [[from.x, from.y]])
+    if (rest) await page.waitForTimeout(rest)
+    for (let i = 1; i <= steps; i++) {
+      await touch(cdp, 'touchMove', [[from.x + (dx * i) / steps, from.y + (dy * i) / steps]])
+      await page.waitForTimeout(16)
+    }
+    // Rest before lifting, so the paper does not coast.
+    await page.waitForTimeout(140)
+    await touch(cdp, 'touchEnd', [])
+  } else {
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    if (rest) await page.waitForTimeout(rest)
+    await page.mouse.move(from.x + dx, from.y + dy, { steps })
+    await page.mouse.up()
+  }
+  await page.waitForTimeout(300)
+}
+
+async function handleAt(page, name) {
+  const r = await rectOf(page, `.board-handle[data-handle="${name}"]`)
+  return r && { x: r.x + r.w / 2, y: r.y + r.h / 2 }
+}
+
+async function press(page, size, name) {
+  const button = page.getByRole('button', { name, exact: true })
+  if (size.hasTouch) await button.tap()
+  else await button.click()
+  await page.waitForTimeout(250)
+}
+
+/** On a phone, Undo, Redo and the fallen tray sit at the top of the + fan. */
+async function openFan(page, size) {
+  if (!size.hasTouch) return
+  const open = await page.getByRole('button', { name: 'Add something' }).getAttribute('aria-expanded')
+  if (open !== 'true') await press(page, size, 'Add something')
+}
+async function closeFan(page, size) {
+  if (!size.hasTouch) return
+  const open = await page.getByRole('button', { name: 'Add something' }).getAttribute('aria-expanded')
+  if (open === 'true') await press(page, size, 'Add something')
+}
+
+async function sectionArrange(browser, size) {
+  const { tag } = size
+  const { context, page, errors, foreign } = await newPage(browser, size)
+  const { width: w, height: h } = size.viewport
+  const cdp = size.hasTouch ? await context.newCDPSession(page) : null
+  const NOTE = 'Chapters one to three. The professor said to focus on chapter three.'
+
+  await openTree(page)
+  await openLeaf(page, 'Study for the quiz')
+  await page.waitForTimeout(400)
+
+  const cards = (await thingsOnScreen(page)).filter((t) => /\bcard\b/.test(t.kind))
+  const note = cards.find((t) => t.text.trim() === NOTE)
+  const said = cards.find((t) => t !== note)
+  if (!note || !said) throw new Error(`expected the note card and the said card, found ${cards.length} cards`)
+
+  const grid = []
+  for (let y = 0.15; y < 0.9; y += 0.05) for (let x = 0.08; x < 0.94; x += 0.05) grid.push([Math.round(w * x), Math.round(h * y)])
+  const away = async () => {
+    const spot = await emptySpot(page, grid)
+    if (!spot) throw new Error('no empty paper on screen')
+    await tapAt(page, size, spot)
+  }
+
+  // Touch: a quick drag that starts on a card that is not picked out moves the paper, not the card.
+  if (size.hasTouch) {
+    const cam0 = await camera(page)
+    const was = await thingNamed(page, note.id)
+    const on = await pointOn(page, note.id)
+    await dragBy(page, size, cdp, on, -40, -30, { steps: 5 })
+    await still(page)
+    const cam1 = await camera(page)
+    const now = await thingNamed(page, note.id)
+    expect(tag, 'a quick drag starting on an unselected card moves the paper', cam1.raw !== cam0.raw, { before: cam0.raw, after: cam1.raw })
+    expect(tag, 'and leaves the card where it was in the world', now.x === was.x && now.y === was.y && !now.selected, { was, now })
+  }
+
+  const history = [shape(await worldThings(page))]
+  const step = async (name) => {
+    history.push(shape(await worldThings(page)))
+    return name
+  }
+
+  // Moving: a drag (a finger rests 350 ms first) moves it by the drag over the zoom.
+  {
+    const cam = await camera(page)
+    const was = await thingNamed(page, note.id)
+    const on = await pointOn(page, note.id)
+    if (size.hasTouch) {
+      await touch(cdp, 'touchStart', [[on.x, on.y]])
+      await page.waitForTimeout(450)
+      const lifted = await page.evaluate((id) => document.querySelector(`[data-thing="${id}"]`).classList.contains('lifted'), note.id)
+      expect(tag, 'resting a finger 350 ms on a card picks it up', lifted)
+      for (let i = 1; i <= 10; i++) {
+        await touch(cdp, 'touchMove', [[on.x + 12 * i, on.y + 8 * i]])
+        await page.waitForTimeout(16)
+      }
+      await page.waitForTimeout(140)
+      await touch(cdp, 'touchEnd', [])
+      await page.waitForTimeout(300)
+    } else await dragBy(page, size, cdp, on, 120, 80)
+    const now = await thingNamed(page, note.id)
+    const cam1 = await camera(page)
+    const dx = now.x - was.x, dy = now.y - was.y
+    expect(tag, 'dragging a card by (120, 80) moves it by that over the zoom', Math.abs(dx - 120 / cam.z) < 0.6 && Math.abs(dy - 80 / cam.z) < 0.6, { dx, dy, want: [120 / cam.z, 80 / cam.z] })
+    expect(tag, 'the paper did not move while the card was carried', cam1.raw === cam.raw, { before: cam.raw, after: cam1.raw })
+    expect(tag, 'the dragged card is picked out', now.selected)
+    const editingNow = await focusedThing(page)
+    expect(tag, 'picking a card up does not start editing it', !editingNow, editingNow)
+    await step('move')
+  }
+
+  // Handles: a fixed size on screen.
+  const sizes = await page.evaluate(() => [...document.querySelectorAll('.board-handle')].map((el) => {
+    const r = el.getBoundingClientRect()
+    const d = el.firstElementChild.getBoundingClientRect()
+    return { name: el.dataset.handle, w: r.width, h: r.height, dw: Math.round(d.width), dh: Math.round(d.height) }
+  }))
+  const names = sizes.map((s) => s.name).sort().join(' ')
+  expect(tag, 'a card has four corners, two sides and a turn handle', names === 'e ne nw se sw turn w', names)
+  expect(tag, 'handles are 44 px to touch and 24 px drawn', sizes.length > 0 && sizes.every((s) => s.w === 44 && s.h === 44 && s.dw === 24 && s.dh === 24), sizes)
+
+  const corner = async () => {
+    const was = await thingNamed(page, note.id)
+    const se = await handleAt(page, 'se')
+    await dragBy(page, size, cdp, se, 40, 30)
+    const now = await thingNamed(page, note.id)
+    expect(tag, 'the corner handle changes the scale', now.scale > was.scale + 0.05, { was: was.scale, now: now.scale })
+    await step('scale')
+  }
+  await corner()
+
+  {
+    const was = await thingNamed(page, note.id)
+    const e = await handleAt(page, 'e')
+    await dragBy(page, size, cdp, e, 50, 0)
+    const now = await thingNamed(page, note.id)
+    expect(tag, 'the side handle changes the width', now.w > was.w + 10 && now.scale === was.scale, { was: was.w, now: now.w })
+    await step('width')
+  }
+
+  {
+    const was = await thingNamed(page, note.id)
+    const turn = await handleAt(page, 'turn')
+    await dragBy(page, size, cdp, turn, 24, 0)
+    const now = await thingNamed(page, note.id)
+    expect(tag, 'the turn handle turns it', Math.abs(now.turn - was.turn) > 5, { was: was.turn, now: now.turn })
+    await step('turn')
+  }
+
+  // The bar: inside the screen, not over the thing it belongs to.
+  {
+    const bar = await rectOf(page, '.board-bar')
+    const thing = await rectOf(page, `[data-thing="${note.id}"]`)
+    expect(tag, 'the bar is inside the screen', !!bar && bar.x >= 0 && bar.y >= 0 && bar.x + bar.w <= w && bar.y + bar.h <= h, bar)
+    expect(tag, 'the bar does not cover the selected card', !!bar && !!thing && !overlapOf(bar, thing), { bar, thing })
+    const handles = await page.evaluate(() => [...document.querySelectorAll('.board-handle')].map((el) => el.getBoundingClientRect()).map((r) => ({ x: r.x, y: r.y, w: r.width, h: r.height })))
+    const under = handles.filter((hr) => overlapOf(bar, { x: hr.x + 10, y: hr.y + 10, w: 24, h: 24 }))
+    expect(tag, 'the bar covers no handle', under.length === 0, under)
+  }
+
+  await press(page, size, 'Gold')
+  {
+    const now = await thingNamed(page, note.id)
+    expect(tag, 'the gold dot makes it gold', now.color === 'gold', now)
+    await step('gold')
+  }
+  await page.waitForTimeout(200)
+  await page.screenshot({ path: `${out}/${tag}-selected.png` })
+
+  // To back: the said card lies over the note card; sent to the back it goes under.
+  {
+    const a = await rectOf(page, `[data-thing="${note.id}"]`)
+    const b = await rectOf(page, `[data-thing="${said.id}"]`)
+    const both = a && b && overlapOf(a, b)
+    if (!both) throw new Error(`the two cards do not overlap: ${JSON.stringify({ a, b })}`)
+    // A point in the overlap where the two cards really are, not the gap of a turned corner.
+    const mid = await page.evaluate(({ r, ids }) => {
+      for (let y = r.y + 4; y < r.y + r.h - 4; y += 4) {
+        for (let x = r.x + 4; x < r.x + r.w - 4; x += 4) {
+          const hit = document.elementFromPoint(x, y)
+          if (hit?.closest('.board-picked, .board-control')) continue
+          const id = hit?.closest('[data-thing]')?.dataset.thing
+          if (!ids.includes(id)) continue
+          // Both are under this point: the other one must be found underneath.
+          const all = document.elementsFromPoint(x, y).map((el) => el.closest('[data-thing]')?.dataset.thing)
+          if (ids.every((i) => all.includes(i))) return { x, y }
+        }
+      }
+      return null
+    }, { r: both, ids: [note.id, said.id] })
+    if (!mid) throw new Error('no point where both cards lie')
+    const top0 = await topAt(page, mid)
+    const above = top0 === said.id ? said : note
+    const below = above === said ? note : said
+    const on = await pointOn(page, above.id, both)
+    if (!on) throw new Error('nowhere to tap the upper card')
+    await tapAt(page, size, on)
+    const picked = await thingNamed(page, above.id)
+    expect(tag, 'tapping the upper card picks it out', picked.selected)
+    await press(page, size, 'To back')
+    const top1 = await topAt(page, mid)
+    expect(tag, 'to back puts it under the overlapping card', top0 === above.id && top1 === below.id, { before: top0, after: top1, above: above.id, below: below.id })
+    await step('to back')
+
+    // Remove, then the fallen tray, then Pick up.
+    const where = await thingNamed(page, above.id)
+    const trayBefore = await page.getByRole('button', { name: /^Fallen/ }).count()
+    await press(page, size, 'Remove')
+    const gone = await page.evaluate((id) => !document.querySelector(`[data-thing="${id}"]`), above.id)
+    expect(tag, 'Remove takes it off the paper', gone)
+    expect(tag, 'Remove leaves nothing picked out', (await worldThings(page)).every((t) => !t.selected))
+    await step('remove')
+    await openFan(page, size)
+    const trayAfter = await page.getByRole('button', { name: /^Fallen/ }).count()
+    expect(tag, 'the fallen tray button appears only once something has fallen', trayBefore === 0 && trayAfter === 1, { trayBefore, trayAfter })
+    const fallen = page.getByRole('button', { name: /^Fallen/ })
+    if (size.hasTouch) await fallen.tap()
+    else await fallen.click()
+    await page.waitForTimeout(300)
+    const listed = await page.evaluate(() => [...document.querySelectorAll('.board-tray li')].map((li) => li.innerText))
+    expect(tag, 'the tray lists the fallen card with its first words, who and when', listed.length === 1 && /Card/.test(listed[0]) && /you/i.test(listed[0]) && !/!/.test(listed[0]), listed)
+    await page.screenshot({ path: `${out}/${tag}-tray.png` })
+    await press(page, size, 'Pick up')
+    const back = await thingNamed(page, above.id)
+    expect(tag, 'Pick up brings it back to the same place', !!back && back.x === where.x && back.y === where.y && back.scale === where.scale && back.turn === where.turn, { where, back })
+    const trayGone = await page.getByRole('button', { name: /^Fallen/ }).count()
+    expect(tag, 'with nothing fallen the tray button goes again', trayGone === 0, { trayGone })
+    await step('pick up')
+    await closeFan(page, size)
+  }
+
+  // Undo steps back through each of those, one at a time; redo steps forward again.
+  {
+    const undone = []
+    await openFan(page, size)
+    if (size.hasTouch) await page.screenshot({ path: `${out}/${tag}-fan-history.png` })
+    for (let i = history.length - 2; i >= 0; i--) {
+      if (size.hasTouch) await press(page, size, 'Undo')
+      else {
+        await page.keyboard.press('Control+z')
+        await page.waitForTimeout(250)
+      }
+      undone.push(shape(await worldThings(page)) === history[i])
+    }
+    expect(tag, `Undo steps back through all ${history.length - 1} changes one at a time`, undone.every(Boolean), undone)
+    const redone = []
+    for (let i = 1; i < history.length; i++) {
+      if (size.hasTouch || i % 2 === 0) await press(page, size, 'Redo')
+      else {
+        await page.keyboard.press(i % 4 === 1 ? 'Control+Shift+z' : 'Control+y')
+        await page.waitForTimeout(250)
+      }
+      redone.push(shape(await worldThings(page)) === history[i])
+    }
+    expect(tag, 'Redo steps forward through them again', redone.every(Boolean), redone)
+    await closeFan(page, size)
+  }
+
+  await away()
+  if (!size.hasTouch) {
+    // A marquee over the two cards picks out both.
+    await page.keyboard.press('Escape')
+    const a = await rectOf(page, `[data-thing="${note.id}"]`)
+    const b = await rectOf(page, `[data-thing="${said.id}"]`)
+    const x0 = Math.min(a.x, b.x) - 40, y0 = Math.min(a.y, b.y) - 50
+    const x1 = Math.max(a.x + a.w, b.x + b.w) + 40, y1 = Math.max(a.y + a.h, b.y + b.h) + 40
+    const clear = await emptySpot(page, [[x0, y0], [x0 - 30, y0 - 30], [x0 - 60, y0 - 20]])
+    if (!clear) throw new Error('no empty paper to start the marquee')
+    await page.keyboard.down('Shift')
+    await page.mouse.move(clear.x, clear.y)
+    await page.mouse.down()
+    await page.mouse.move(x1, y1, { steps: 8 })
+    await page.waitForTimeout(150)
+    await page.screenshot({ path: `${out}/${tag}-marquee.png` })
+    await page.mouse.up()
+    await page.keyboard.up('Shift')
+    await page.waitForTimeout(250)
+    const picked = (await worldThings(page)).filter((t) => t.selected).map((t) => t.id).sort()
+    expect(tag, 'a marquee over two cards picks out both', JSON.stringify(picked) === JSON.stringify([note.id, said.id].sort()), picked)
+
+    const cam = await camera(page)
+    const before = await worldThings(page)
+    const on = await pointOn(page, said.id)
+    await dragBy(page, size, cdp, on, 100, 50)
+    const after = await worldThings(page)
+    const moved = [note.id, said.id].map((id) => {
+      const p = before.find((t) => t.id === id), q = after.find((t) => t.id === id)
+      return { dx: q.x - p.x, dy: q.y - p.y }
+    })
+    expect(tag, 'dragging one moves both', moved.every((m) => Math.abs(m.dx - 100 / cam.z) < 0.6 && Math.abs(m.dy - 50 / cam.z) < 0.6), moved)
+    await page.keyboard.press('Control+z')
+    await page.waitForTimeout(250)
+    expect(tag, 'one Ctrl+Z returns both', shape(await worldThings(page)) === shape(before))
+
+    // Arrows nudge by 1, and by 10 with Shift.
+    const n0 = await thingNamed(page, note.id)
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('Shift+ArrowDown')
+    await page.waitForTimeout(200)
+    const n1 = await thingNamed(page, note.id)
+    expect(tag, 'arrows nudge by 1, and by 10 with Shift', Math.abs(n1.x - n0.x - 1) < 0.01 && Math.abs(n1.y - n0.y - 10) < 0.01, { n0, n1 })
+
+    await page.keyboard.press('Delete')
+    await page.waitForTimeout(250)
+    const left = (await worldThings(page)).filter((t) => t.id === note.id || t.id === said.id)
+    expect(tag, 'Delete removes the picked things', left.length === 0, left)
+    await page.keyboard.press('Control+z')
+    await page.waitForTimeout(250)
+    const returned = (await worldThings(page)).filter((t) => t.id === note.id || t.id === said.id)
+    expect(tag, 'and undo brings them back', returned.length === 2, returned.length)
+
+    // With the caret in a card, Backspace and Ctrl+A belong to the words.
+    await page.keyboard.press('Escape')
+    const spot = await pointOn(page, said.id)
+    await page.mouse.dblclick(spot.x, spot.y)
+    await page.waitForTimeout(300)
+    const caret = await focusedThing(page)
+    expect(tag, 'double-clicking a card edits it', !!caret && caret.id === said.id, caret)
+    const text0 = await page.evaluate(() => document.activeElement.value)
+    await page.keyboard.press('Backspace')
+    await page.keyboard.press('Control+a')
+    await page.waitForTimeout(200)
+    const inField = await page.evaluate(() => {
+      const el = document.activeElement
+      return { value: el.value, start: el.selectionStart, end: el.selectionEnd, tag: el.tagName }
+    })
+    const things = await worldThings(page)
+    expect(tag, 'with the caret in a card Backspace takes one letter and nothing else', inField.value === text0.slice(0, -1) && things.length === 2, { inField, count: things.length })
+    expect(tag, 'with the caret in a card Ctrl+A selects its words, not the things', inField.tag === 'TEXTAREA' && inField.start === 0 && inField.end === inField.value.length && things.filter((t) => t.selected).length <= 1, { inField, picked: things.filter((t) => t.selected).length })
+    await page.keyboard.press('Escape')
+    await page.waitForTimeout(200)
+    await page.keyboard.press('Escape')
+    await page.waitForTimeout(200)
+
+    // Space still moves the paper after a control has been clicked.
+    await page.getByRole('button', { name: 'Zoom in' }).click()
+    await still(page)
+    const s0 = await camera(page)
+    const from = await emptySpot(page, grid)
+    await page.keyboard.down('Space')
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(from.x - 60, from.y - 40, { steps: 6 })
+    await page.mouse.up()
+    await page.keyboard.up('Space')
+    await page.waitForTimeout(300)
+    const s1 = await camera(page)
+    expect(tag, 'after clicking a control, holding Space and dragging pans the paper', Math.abs(s1.tx - s0.tx + 60) < 1.5 && Math.abs(s1.ty - s0.ty + 40) < 1.5 && s1.z === s0.z, { before: s0.raw, after: s1.raw })
+
+    // Lift and settle are instant for someone who asks for less motion.
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const motion = await page.evaluate(() => getComputedStyle(document.querySelector('.thing-body')).transitionDuration)
+    // The app's own rule makes every transition 0.01 ms, which is no transition to the eye.
+    expect(tag, 'with reduced motion the lift has no transition', motion.split(',').every((d) => parseFloat(d) < 0.001), motion)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+  } else {
+    // Select more: tap one card, then Select more, then the other; dragging one moves both.
+    const one = await pointOn(page, note.id)
+    await tapAt(page, size, one)
+    await press(page, size, 'Select more')
+    const two = await pointOn(page, said.id)
+    await tapAt(page, size, two)
+    const picked = (await worldThings(page)).filter((t) => t.selected).map((t) => t.id).sort()
+    expect(tag, 'Select more lets a second tap add a card', JSON.stringify(picked) === JSON.stringify([note.id, said.id].sort()), picked)
+    await page.screenshot({ path: `${out}/${tag}-select-more.png` })
+    const cam = await camera(page)
+    const before = await worldThings(page)
+    const on = await pointOn(page, note.id)
+    await dragBy(page, size, cdp, on, 60, 40)
+    const after = await worldThings(page)
+    const moved = [note.id, said.id].map((id) => {
+      const p = before.find((t) => t.id === id), q = after.find((t) => t.id === id)
+      return { dx: q.x - p.x, dy: q.y - p.y }
+    })
+    expect(tag, 'a picked card moves at once, and both move', moved.every((m) => Math.abs(m.dx - 60 / cam.z) < 0.6 && Math.abs(m.dy - 40 / cam.z) < 0.6), moved)
+  }
+
+  expect(tag, 'no page errors', errors.length === 0, errors)
+  expect(tag, 'no request leaves the device', foreign.length === 0, foreign)
+  await context.close()
+}
+
+const SECTIONS = { open: sectionOpen, write: sectionWrite, arrange: sectionArrange }
 
 ;(async () => {
   const browser = await chromium.launch()

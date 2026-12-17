@@ -23,8 +23,16 @@ export interface BoardApi {
   act(change: () => void): void
   tool: ToolId | null
   setTool(tool: ToolId | null): void
+  /** What is picked out, standing things only. */
   selection: string[]
   select(ids: string[], add?: boolean): void
+  /** Everything standing. */
+  selectAll(): void
+  /** They fall: nothing is deleted, and the fallen tray can pick them up again. */
+  remove(ids: string[]): void
+  /** Moves what is picked out by world units. A quick run of nudges is one step to undo. */
+  nudge(dx: number, dy: number): void
+  history: { undo(): void; redo(): void }
   editing: string | null
   edit(id: string | null): void
   /** A short line to the person, in the quiet line at the top centre. */

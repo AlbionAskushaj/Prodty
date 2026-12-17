@@ -9,6 +9,9 @@ import { Card } from './Card'
 import { Checklist } from './Checklist'
 import { Writing } from './Writing'
 
+/** How far a carried thing leans, in degrees. */
+const LEAN = 1.5
+
 interface ThingViewProps {
   thing: Thing
   selected: boolean
@@ -69,28 +72,12 @@ function ThingViewImpl({ thing, selected, editing, lifted, offset }: ThingViewPr
 
   useKeptInView(editing, thing, el, board)
 
-  // A first tap picks it out; a tap on one already picked, or a double-click, starts editing.
-  const click = (e: MouseEvent) => {
-    if (editing) return
-    e.stopPropagation()
-    const b = board.current
-    if (selected) b.edit(id)
-    else {
-      b.edit(null)
-      b.select([id])
-    }
-  }
-  // Pressing the paper around a field, or a finger's late mouse events landing on the caret it just
-  // made, must not take the caret away.
+  // Taps, double taps and carrying it about are the board's gestures (gestures.ts), so a press that
+  // picks it up is never also a tap. Here only: pressing the paper around a field, or a finger's late
+  // mouse events landing on the caret it just made, must not take the caret away.
   const mouseDown = (e: MouseEvent) => {
     if (editing && !(e.target instanceof Element && e.target.closest('textarea, button'))) e.preventDefault()
   }
-  const doubleClick = () => {
-    if (editing) return
-    board.current.select([id])
-    board.current.edit(id)
-  }
-
   const x = thing.x + (offset?.x ?? 0)
   const y = thing.y + (offset?.y ?? 0)
   const kind = thing.kind
@@ -108,12 +95,10 @@ function ThingViewImpl({ thing, selected, editing, lifted, offset }: ThingViewPr
       className={classes}
       data-thing={id}
       style={{ transform: `translate(${x}px, ${y}px) scale(${thing.scale})`, ...size }}
-      onClick={click}
       onMouseDown={mouseDown}
-      onDoubleClick={doubleClick}
     >
-      {/* It leans about its own middle, and stands straight while it is being edited. */}
-      <div className="thing-body" style={{ rotate: `${editing ? 0 : thing.turn}deg` }}>
+      {/* It leans about its own middle, a little more while it is carried, and stands straight while it is being edited. */}
+      <div className="thing-body" style={{ rotate: `${editing ? 0 : thing.turn + (lifted ? LEAN : 0)}deg` }}>
         {body}
       </div>
     </div>

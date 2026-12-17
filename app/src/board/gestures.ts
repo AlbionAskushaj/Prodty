@@ -8,10 +8,29 @@ export interface GestureHandlers {
   onTapPaper?(world: Point, e: PointerEvent): void
   onDoubleTapPaper?(world: Point, e: PointerEvent): void
   onMoving?(moving: boolean): void
+  /** A tap on a thing; `double` when it is the second of two quick taps on the same one. */
+  onTapThing?(id: string, e: PointerEvent, double: boolean): void
+  /** Whether a press on this thing is the thing's. Not while its words are being edited. */
+  canCarry?(id: string): boolean
+  /** Already picked out, so a finger moves it at once instead of moving the paper. */
+  isPicked?(id: string): boolean
+  /** A thing is picked up to be carried. */
+  onCarryStart?(id: string, e: PointerEvent): void
+  /** How far it has been carried since the press, in screen pixels. */
+  onCarry?(dx: number, dy: number): void
+  /** Let go: `commit` is false when the carry was cut short and it goes back. */
+  onCarryEnd?(commit: boolean): void
+  /** Shift and a drag on empty paper: the two corners, in client pixels. */
+  onMarquee?(from: Point, to: Point): void
+  onMarqueeEnd?(commit: boolean): void
 }
 
 /** A press that moves less than this, in screen pixels, is a tap. */
 const TAP_SLOP = 4
+/** A finger wobbles more than a mouse while it rests on a thing deciding whether to pick it up. */
+const REST_SLOP = 8
+/** Resting a finger this long on a thing picks it up. */
+const HOLD_MS = 350
 const DOUBLE_TAP_MS = 320
 const DOUBLE_TAP_SLOP = 24
 /** Released faster than this, in px per ms, a finger lets the paper coast. */
@@ -23,24 +42,50 @@ const SAMPLE_MS = 90
 /** A finger that rested this long before lifting had stopped, so it does not coast. */
 const STOPPED_MS = 100
 
+const CONTROLS = '.board-control, .board-picked, button, input, textarea, select, [contenteditable]'
+
 /** Empty paper is anything that is not a thing on the board or a control. */
 function isPaper(target: EventTarget | null): boolean {
-  return target instanceof Element && !target.closest('[data-thing], .board-control, button, input, textarea, [contenteditable]')
+  return target instanceof Element && !target.closest(`[data-thing], ${CONTROLS}`)
 }
 
-/** Space still types in a field and presses a focused button. */
+/** The thing pressed, unless the press is on a control inside it, such as a tick box. */
+function thingUnder(target: EventTarget | null): string | null {
+  if (!(target instanceof Element) || target.closest(CONTROLS)) return null
+  return target.closest<HTMLElement>('[data-thing]')?.dataset.thing ?? null
+}
+
+/**
+ * What a press is on. A browser may move a finger's press onto something near it, which helps a
+ * finger find a small button; but among things on the paper, the one drawn under the finger is the
+ * one meant, even when a turned card's corner reaches close by.
+ */
+function pressedAt(e: PointerEvent): EventTarget | null {
+  if (e.pointerType === 'mouse' || (e.target instanceof Element && e.target.closest(CONTROLS))) return e.target
+  return document.elementFromPoint(e.clientX, e.clientY) ?? e.target
+}
+
+/**
+ * Space types in a field, and presses a button the keyboard moved to. A button that was clicked keeps
+ * the focus without showing it; Space is then for the paper.
+ */
 function wantsSpace(target: EventTarget | null): boolean {
-  return target instanceof Element && !!target.closest('input, textarea, [contenteditable], button')
+  if (!(target instanceof Element)) return false
+  if (target.closest('input, textarea, select, [contenteditable]')) return true
+  return !!target.closest('button') && target.matches(':focus-visible')
 }
 
 /** Safari's own pinch events. */
 interface GestureEvent extends UIEvent { scale: number; clientX: number; clientY: number }
 
-type Mode = 'none' | 'press' | 'pan' | 'pinch'
+type Mode = 'none' | 'press' | 'pan' | 'pinch' | 'carry' | 'marquee'
 
 /**
  * Moving the paper: the wheel, dragging empty paper, holding space, one finger to pan, two to zoom.
- * Gestures switch on what is pressing, never on the screen's width.
+ * And moving things: the mouse drags one at once; a finger rests 350 ms to pick one up, or moves one
+ * already picked out at once, while a quick finger drag that starts on a thing moves the paper.
+ * Two fingers always move the paper, wherever they land. Gestures switch on what is pressing, never
+ * on the screen's width.
  */
 export function useGestures(surface: RefObject<HTMLElement | null>, handlers: GestureHandlers): void {
   const board = useBoard()
@@ -66,7 +111,12 @@ export function useGestures(surface: RefObject<HTMLElement | null>, handlers: Ge
     let start: Point = { x: 0, y: 0 }
     let pinch = { mid: { x: 0, y: 0 }, dist: 0 }
     let samples: { x: number; y: number; t: number }[] = []
-    let lastTap: { x: number; y: number; t: number } | null = null
+    let lastTap: { x: number; y: number; t: number; id: string | null } | null = null
+    // The thing under the first press, whether a drag carries it at once, and whether a drag sweeps a marquee.
+    let pressed: string | null = null
+    let carryAtOnce = false
+    let sweep = false
+    let hold = 0
     let coast = 0
     let space = false
     let moving = false
@@ -119,13 +169,22 @@ export function useGestures(surface: RefObject<HTMLElement | null>, handlers: Ge
       return true
     }
 
+    const stopHold = () => {
+      clearTimeout(hold)
+      hold = 0
+    }
+
     function down(e: PointerEvent) {
       stopCoast()
       const mouse = e.pointerType === 'mouse'
       if (mouse && e.button !== 0 && e.button !== 1) return
       const grab = mouse && (space || e.button === 1)
-      // A press on a thing belongs to the thing, unless a finger is already moving the paper.
-      if (!grab && !isPaper(e.target) && pointers.size === 0) return
+      const target = pressedAt(e)
+      const under = grab ? null : thingUnder(target)
+      const thing = under && handlersRef.current.canCarry?.(under) ? under : null
+      // Controls, and a thing whose words are being edited, keep their own presses, unless a finger is
+      // already on the paper: then this is the second finger of a pinch.
+      if (!grab && !thing && !isPaper(target) && pointers.size === 0) return
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
       try {
         el.setPointerCapture(e.pointerId)
@@ -137,11 +196,26 @@ export function useGestures(surface: RefObject<HTMLElement | null>, handlers: Ge
         start = { x: e.clientX, y: e.clientY }
         samples = []
         sample(start, e.timeStamp)
+        pressed = thing
+        carryAtOnce = !!thing && (mouse || !!handlersRef.current.isPicked?.(thing))
+        sweep = mouse && !thing && !grab && e.shiftKey && !!handlersRef.current.onMarquee
+        if (thing && !carryAtOnce) {
+          hold = window.setTimeout(() => {
+            hold = 0
+            if (mode !== 'press' || pressed !== thing) return
+            mode = 'carry'
+            handlersRef.current.onCarryStart?.(thing, e)
+          }, HOLD_MS)
+        }
         if (grab) {
           e.preventDefault()
           setMoving(true)
         }
       } else if (pointers.size === 2) {
+        // A second finger always means the paper: whatever the first was carrying goes back.
+        stopHold()
+        if (mode === 'carry') handlersRef.current.onCarryEnd?.(false)
+        if (mode === 'marquee') handlersRef.current.onMarqueeEnd?.(false)
         mode = 'pinch'
         pinch = pair()
         setMoving(true)
@@ -154,11 +228,28 @@ export function useGestures(surface: RefObject<HTMLElement | null>, handlers: Ge
       const now = { x: e.clientX, y: e.clientY }
       pointers.set(e.pointerId, now)
       if (mode === 'press') {
-        if (Math.hypot(now.x - start.x, now.y - start.y) < TAP_SLOP) return
+        const slop = pressed && e.pointerType !== 'mouse' ? REST_SLOP : TAP_SLOP
+        if (Math.hypot(now.x - start.x, now.y - start.y) < slop) return
+        stopHold()
+        if (pressed && carryAtOnce) {
+          mode = 'carry'
+          handlersRef.current.onCarryStart?.(pressed, e)
+          handlersRef.current.onCarry?.(now.x - start.x, now.y - start.y)
+          return
+        }
+        if (sweep) {
+          mode = 'marquee'
+          handlersRef.current.onMarquee?.(start, now)
+          return
+        }
         mode = 'pan'
         setMoving(true)
         camera().set(panBy(camera().get(), now.x - start.x, now.y - start.y))
         sample(now, e.timeStamp)
+      } else if (mode === 'carry') {
+        handlersRef.current.onCarry?.(now.x - start.x, now.y - start.y)
+      } else if (mode === 'marquee') {
+        handlersRef.current.onMarquee?.(start, now)
       } else if (mode === 'pan') {
         camera().set(panBy(camera().get(), now.x - was.x, now.y - was.y))
         sample(now, e.timeStamp)
@@ -174,7 +265,15 @@ export function useGestures(surface: RefObject<HTMLElement | null>, handlers: Ge
     function up(e: PointerEvent) {
       if (!pointers.has(e.pointerId)) return
       pointers.delete(e.pointerId)
+      stopHold()
       if (mode === 'press' && e.type === 'pointerup') tap(e)
+      if (mode === 'carry' || mode === 'marquee') {
+        const was = mode
+        mode = 'none'
+        if (was === 'carry') handlersRef.current.onCarryEnd?.(e.type === 'pointerup')
+        else handlersRef.current.onMarqueeEnd?.(e.type === 'pointerup')
+        return
+      }
       if (mode === 'pinch' && pointers.size === 1) {
         // One finger stays down: it carries on moving the paper.
         mode = 'pan'
@@ -192,13 +291,12 @@ export function useGestures(surface: RefObject<HTMLElement | null>, handlers: Ge
     function tap(e: PointerEvent) {
       const world = boardRef.current.toWorld(e.clientX, e.clientY)
       const before = lastTap
-      if (before && e.timeStamp - before.t < DOUBLE_TAP_MS && Math.hypot(e.clientX - before.x, e.clientY - before.y) < DOUBLE_TAP_SLOP) {
-        lastTap = null
-        handlersRef.current.onDoubleTapPaper?.(world, e)
-        return
-      }
-      lastTap = { x: e.clientX, y: e.clientY, t: e.timeStamp }
-      handlersRef.current.onTapPaper?.(world, e)
+      const id = pressed
+      const double = !!before && before.id === id && e.timeStamp - before.t < DOUBLE_TAP_MS && Math.hypot(e.clientX - before.x, e.clientY - before.y) < DOUBLE_TAP_SLOP
+      lastTap = double ? null : { x: e.clientX, y: e.clientY, t: e.timeStamp, id }
+      if (id) handlersRef.current.onTapThing?.(id, e, double)
+      else if (double) handlersRef.current.onDoubleTapPaper?.(world, e)
+      else handlersRef.current.onTapPaper?.(world, e)
     }
 
     function wheel(e: WheelEvent) {
@@ -229,6 +327,8 @@ export function useGestures(surface: RefObject<HTMLElement | null>, handlers: Ge
     function keyDown(e: KeyboardEvent) {
       if (e.code !== 'Space' || wantsSpace(e.target)) return
       e.preventDefault()
+      // Otherwise the clicked button would be pressed again when Space comes up.
+      if (e.target instanceof HTMLElement && e.target.closest('button')) e.target.blur()
       if (!space) el.classList.add('space-held')
       space = true
     }
@@ -254,6 +354,7 @@ export function useGestures(surface: RefObject<HTMLElement | null>, handlers: Ge
     window.addEventListener('blur', blur)
     return () => {
       cancelAnimationFrame(coast)
+      clearTimeout(hold)
       el.removeEventListener('pointerdown', down)
       el.removeEventListener('pointermove', move)
       el.removeEventListener('pointerup', up)

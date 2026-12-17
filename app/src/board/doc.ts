@@ -15,7 +15,7 @@ type DistOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
 export type NewThing = DistOmit<Thing, 'id' | 'layer' | 'by' | 'at' | 'fallen' | 'scale' | 'turn' | 'color'>
   & { scale?: number; turn?: number; color?: BoardColor }
 
-type Patch = Partial<{
+export type Patch = Partial<{
   x: number; y: number; w: number; h: number; scale: number; turn: number
   color: BoardColor; from: StringEnd; to: StringEnd
 }>

@@ -56,6 +56,29 @@ export function stepOff(start: Box, things: Thing[], sizes: SizeBook): Point {
   return spot
 }
 
+/** Nothing written in it. Writing like this cannot be seen at all, so it is never left standing. */
+export function isBlank(thing: Thing): boolean {
+  if (thing.kind === 'writing' || thing.kind === 'card') return thing.text.trim() === ''
+  if (thing.kind === 'checklist') return thing.title.trim() === '' && thing.items.every((i) => i.text.trim() === '')
+  return false
+}
+
+/** Far more than one rubbing-out can need; it only stops a loop that could not end. */
+const MOST_HOPS = 20
+
+/**
+ * One step back or forward through the person's own changes. Writing rubbed out to nothing falls
+ * as it is left, so the moment between shows nothing at all; a step that lands on it carries on.
+ * `unseen` says whether the board stands in such a moment.
+ */
+export function stepHistory(undo: Y.UndoManager, back: boolean, unseen: () => boolean): void {
+  const step = () => (back ? undo.undo() : undo.redo())
+  const more = () => (back ? undo.canUndo() : undo.canRedo())
+  if (!more()) return
+  step()
+  for (let i = 0; i < MOST_HOPS && unseen() && more(); i++) step()
+}
+
 /** Where a caret goes for a point the person pressed: just left of it, on the line's middle. */
 export const caretAt = (p: Point): Point => ({ x: p.x - 4, y: p.y - 20 })
 
@@ -84,7 +107,7 @@ export function usePlacing({ doc, act, camera, latest, snap, setSelection, sizes
       if (was === id) return
       editingNow.current = id
       const left = was ? latest.current.byId.get(was) : undefined
-      if (left?.kind === 'writing' && !left.fallen && left.text.trim() === '') act(() => fallThings(doc, [left.id]))
+      if (left?.kind === 'writing' && !left.fallen && isBlank(left)) act(() => fallThings(doc, [left.id]))
       setDraft((d) => (d && d.id !== id ? null : d))
       setEditing(id)
     },

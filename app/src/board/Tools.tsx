@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 import type { ToolId } from './context'
-import { CardIcon, ChecklistIcon, PlusIcon, WriteIcon } from './icons'
+import { CardIcon, ChecklistIcon, FallIcon, PlusIcon, RedoIcon, UndoIcon, WriteIcon } from './icons'
 
 // In the spec's order. Later parts add theirs here: Picture, Link, Pen, String, Timer.
 const TOOLS: { id: ToolId; label: string; icon: () => JSX.Element }[] = [
@@ -15,10 +15,23 @@ interface ToolsProps {
   /** The tool waiting for a click on the paper, on a wide screen. */
   armed: ToolId | null
   onChoose(tool: ToolId): void
+  canUndo: boolean
+  canRedo: boolean
+  onUndo(): void
+  onRedo(): void
+  /** How many fallen things the tray holds. Its button shows only when there are some. */
+  fallen: number
+  trayOpen: boolean
+  onTray(): void
+  /** The tray itself, beside the column on a wide screen. */
+  tray?: ReactNode
 }
 
-/** A column on the left edge of a wide screen. On a phone, a round + that fans them out. */
-export function Tools({ wide, armed, onChoose }: ToolsProps): JSX.Element {
+/**
+ * A column on the left edge of a wide screen, with Undo, Redo and the fallen tray at its foot. On a
+ * phone, a round + that fans them out, with those three at the top of the fan.
+ */
+export function Tools({ wide, armed, onChoose, canUndo, canRedo, onUndo, onRedo, fallen, trayOpen, onTray, tray }: ToolsProps): JSX.Element {
   const [open, setOpen] = useState(false)
   const fan = useRef<HTMLDivElement>(null)
 
@@ -55,16 +68,56 @@ export function Tools({ wide, armed, onChoose }: ToolsProps): JSX.Element {
     </button>
   ))
 
+  // Undo and Redo leave the fan open, so several steps back take several taps and no more.
+  const history = (
+    <div className="board-history">
+      <button type="button" className="pill board-step" aria-label="Undo" title="Undo" disabled={!canUndo} onClick={onUndo}>
+        <UndoIcon />
+        {!wide && 'Undo'}
+      </button>
+      <button type="button" className="pill board-step" aria-label="Redo" title="Redo" disabled={!canRedo} onClick={onRedo}>
+        <RedoIcon />
+        {!wide && 'Redo'}
+      </button>
+    </div>
+  )
+  const trayButton = fallen > 0 && (
+    <button
+      type="button"
+      className="pill board-tool"
+      data-tray-toggle=""
+      aria-label={`Fallen things: ${fallen}`}
+      aria-expanded={trayOpen}
+      onClick={() => {
+        setOpen(false)
+        onTray()
+      }}
+    >
+      <FallIcon />
+      Fallen <span className="board-count">{fallen}</span>
+    </button>
+  )
+
   if (wide) {
     return (
       <div className="board-control board-tools" role="toolbar" aria-label="Tools" aria-orientation="vertical">
         {buttons}
+        <span className="board-tools-rule" aria-hidden="true" />
+        {history}
+        {trayButton}
+        {tray}
       </div>
     )
   }
   return (
     <div className="board-control board-fan" ref={fan}>
-      {open && <div className="board-fan-list">{buttons}</div>}
+      {open && (
+        <div className="board-fan-list">
+          {history}
+          {trayButton}
+          {buttons}
+        </div>
+      )}
       <button
         type="button"
         className={`icon-button board-round solid${open ? ' open' : ''}`}

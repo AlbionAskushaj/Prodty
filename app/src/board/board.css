@@ -15,6 +15,8 @@
   overscroll-behavior: none;
   user-select: none;
   -webkit-user-select: none;
+  /* A finger resting on a thing picks it up; it must not open the phone's own menu instead. */
+  -webkit-touch-callout: none;
   cursor: grab;
   color: var(--sepia);
   font-family: var(--serif);
@@ -140,7 +142,23 @@
 
 .thing-body {
   position: relative;
-  transition: rotate 0.15s ease;
+  /* Lifting and settling, and standing straight to be edited. */
+  transition: rotate 0.18s ease, scale 0.18s ease, box-shadow 0.18s ease, text-shadow 0.18s ease;
+}
+
+/* A handle follows the pointer exactly; easing would trail behind it. */
+.board.shaping .thing-body {
+  transition: none;
+}
+
+/* Carried: over its neighbours, a little bigger, leaning, its shadow further off the paper. */
+.board-world > .thing.lifted {
+  z-index: 2;
+  cursor: grabbing;
+}
+
+.thing.lifted .thing-body {
+  scale: 1.03;
 }
 
 .thing-text {
@@ -188,10 +206,44 @@
   border: 1.5px solid var(--sepia);
 }
 
-.thing.gold .thing-body {
+.card.lifted .thing-body,
+.checklist.lifted .thing-body {
+  box-shadow: 4px 4px 0 var(--sepia), 10px 16px 18px rgba(58, 42, 28, 0.35);
+}
+
+.writing.lifted .thing-body {
+  text-shadow: 0 0 2px var(--parch), 0 0 5px var(--parch), 4px 7px 6px rgba(58, 42, 28, 0.35);
+}
+
+/* Colours: a card takes a wash of it; writing takes it as its ink. */
+.card.gold .thing-body,
+.checklist.gold .thing-body {
   background: color-mix(in srgb, var(--gold) 40%, var(--card));
 }
 
+.card.rust .thing-body,
+.checklist.rust .thing-body {
+  background: color-mix(in srgb, var(--rust) 26%, var(--card));
+}
+
+.card.moss .thing-body,
+.checklist.moss .thing-body {
+  background: color-mix(in srgb, var(--moss) 30%, var(--card));
+}
+
+.writing.gold .thing-body {
+  color: color-mix(in srgb, var(--gold) 55%, #6b4a0c);
+}
+
+.writing.rust .thing-body {
+  color: var(--rust);
+}
+
+.writing.moss .thing-body {
+  color: color-mix(in srgb, var(--moss) 85%, var(--sepia));
+}
+
+/* Picked out: a dashed rust line round it, turned with it. The handles sit on its corners. */
 .thing.selected .thing-body {
   outline: 2px dashed var(--rust);
   outline-offset: 6px;
@@ -496,6 +548,344 @@
   animation: lift 0.15s ease-out both;
 }
 
+/* Undo, Redo and the fallen tray, at the foot of the tool column. */
+.board-tools-rule {
+  height: 1.5px;
+  margin: 3px 6px;
+  background: color-mix(in srgb, var(--card) 55%, transparent);
+  border-radius: 1px;
+}
+
+.board-history {
+  display: flex;
+  gap: 7px;
+}
+
+.board .board-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.board-tools .board-step {
+  flex: 1;
+  padding: 0;
+}
+
+.board .pill:disabled {
+  opacity: 0.45;
+  cursor: default;
+  box-shadow: none;
+  transform: none;
+}
+
+.board-count {
+  min-width: 22px;
+  margin-left: auto;
+  padding: 0 6px;
+  font-size: 14px;
+  line-height: 20px;
+  text-align: center;
+  color: var(--card);
+  background: var(--sepia);
+  border-radius: 10px;
+}
+
+/* ---- what is picked out: handles and the bar, in screen pixels over the paper ---- */
+
+.board-picked {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+/* While the paper moves they would trail behind it, so they step aside until it stops. */
+.board.moving .board-picked {
+  opacity: 0;
+}
+
+.board.moving .board-picked > * {
+  pointer-events: none !important;
+}
+
+.board-handle {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+/* What is drawn: a round of card paper ringed in ink. */
+.board-handle > i {
+  width: 24px;
+  height: 24px;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  background: var(--card);
+  border: 2px solid var(--sepia);
+  border-radius: 50%;
+  box-shadow: 1.5px 1.5px 0 var(--sepia);
+  color: var(--sepia);
+}
+
+/* The sides wrap the words: the same round, marked with an upright stroke. */
+.board-handle.w > i::after,
+.board-handle.e > i::after {
+  content: '';
+  width: 2px;
+  height: 10px;
+  border-radius: 1px;
+  background: var(--sepia);
+  rotate: var(--turn, 0deg);
+}
+
+.board-handle.turn > i {
+  background: var(--sepia);
+  color: var(--card);
+}
+
+@media (hover: hover) {
+  .board-handle:hover > i {
+    background: var(--gold);
+  }
+
+  .board-handle.turn:hover > i {
+    color: var(--sepia);
+  }
+}
+
+.board-stalk {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  stroke: var(--sepia);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+}
+
+/* Shift and a drag: a dashed ink box. */
+.board-marquee {
+  position: absolute;
+  border: 1.5px dashed var(--sepia);
+  background: color-mix(in srgb, var(--gold) 14%, transparent);
+  border-radius: 2px;
+}
+
+/* The bar: a strip of card above what is picked out. */
+.board-bar {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 5px;
+  pointer-events: auto;
+  background: var(--card);
+  border: 1.5px solid var(--sepia);
+  border-radius: 9px;
+  box-shadow: 2px 2px 0 var(--sepia);
+  cursor: default;
+}
+
+.board-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.board-bar-rule {
+  align-self: stretch;
+  width: 1.5px;
+  margin: 6px 4px;
+  background: color-mix(in srgb, var(--sepia) 30%, transparent);
+}
+
+.board-dot {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+/* The colour itself, 22 px, with a ring when it is the one in use. */
+.board-dot::before {
+  content: '';
+  width: 22px;
+  height: 22px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--sepia);
+  border-radius: 50%;
+  background: var(--card);
+}
+
+.board-dot.gold::before {
+  background: var(--gold);
+}
+
+.board-dot.rust::before {
+  background: var(--rust);
+}
+
+.board-dot.moss::before {
+  background: var(--moss);
+}
+
+.board-dot[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border: 2px solid var(--sepia);
+  border-radius: 50%;
+}
+
+.board-bar-button {
+  min-width: 40px;
+  min-height: 36px;
+  padding: 4px 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: var(--sepia);
+  background: none;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.board-bar-button[aria-pressed='true'] {
+  color: var(--card);
+  background: var(--sepia);
+}
+
+@media (hover: hover) {
+  .board-dot:hover::before {
+    outline: 2px solid color-mix(in srgb, var(--sepia) 35%, transparent);
+    outline-offset: 2px;
+  }
+
+  .board-bar-button:not([aria-pressed='true']):hover {
+    background: color-mix(in srgb, var(--gold) 55%, transparent);
+  }
+}
+
+.board-dot:focus-visible,
+.board-bar-button:focus-visible {
+  outline: 2px solid var(--rust);
+  outline-offset: 1px;
+}
+
+/* ---- the fallen tray: things taken off the map, kept ---- */
+
+.board-tray {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: 320px;
+  max-height: min(440px, 70vh);
+  padding: 12px 14px 14px;
+  background: var(--card);
+  border: 1.5px solid var(--sepia);
+  border-radius: 6px;
+  box-shadow: 3px 3px 0 var(--sepia);
+  animation: lift 0.15s ease-out both;
+}
+
+/* On a wide screen it opens beside the tool column's foot. */
+.board-tools > .board-tray {
+  left: calc(100% + 12px);
+  top: auto;
+  bottom: 0;
+}
+
+.board-tray-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.board-tray h2 {
+  margin: 0;
+  font: 400 22px/1.2 var(--map);
+  letter-spacing: 0.04em;
+}
+
+.board-tray-close {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--sepia);
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.board-tray-note {
+  margin: 0;
+  font-size: 15px;
+  font-style: italic;
+  line-height: 1.3;
+  color: #6b5d55;
+}
+
+.board-tray ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.board-tray li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: 10px;
+  padding: 9px 0;
+  border-top: 1px dashed color-mix(in srgb, var(--sepia) 40%, transparent);
+}
+
+.board-tray-words {
+  font-size: 17px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.board-tray-when {
+  grid-row: 2;
+  font-size: 14px;
+  font-style: italic;
+  color: #6b5d55;
+}
+
+.board-tray li > .pill {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  min-height: 36px;
+}
+
 /* The one quiet line at the top: what the board needs to say, said plainly. */
 .board-notice {
   position: absolute;
@@ -529,6 +919,19 @@
     max-width: calc(100% - 32px);
   }
 
+  /* On a phone the tray rises from the bottom row, the width of the screen. */
+  .board-tray {
+    left: max(12px, env(safe-area-inset-left, 0px));
+    right: max(12px, env(safe-area-inset-right, 0px));
+    bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + 56px);
+    width: auto;
+    max-height: 55vh;
+  }
+
+  .board-fan-list .board-history .pill {
+    padding: 5px 12px 7px 10px;
+  }
+
   /* On a phone the controls step aside while the paper moves. */
   .board.moving .board-control {
     opacity: 0.12;
@@ -539,6 +942,8 @@
   .board-control,
   .board-menu,
   .board-fan-list,
+  .board-picked,
+  .board-tray,
   .thing-body {
     transition: none;
     animation: none;

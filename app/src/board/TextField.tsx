@@ -28,7 +28,8 @@ export function TextField({ value, onChange, placeholder, autoFocus, onEnter, on
   }, [autoFocus])
 
   const keyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.nativeEvent.isComposing) return
+    // Safari ends a composition with an Enter that reports keyCode 229 and isComposing false.
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return
     if (e.key === 'Enter' && !e.shiftKey && onEnter) {
       e.preventDefault()
       onEnter()
