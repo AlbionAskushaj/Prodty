@@ -2,12 +2,12 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 import { flushSync } from 'react-dom'
 import type * as Y from 'yjs'
-import { toWorld } from './camera'
+import { keepInView, toWorld } from './camera'
 import type { Camera, View } from './camera'
 import type { BoardApi, ToolId } from './context'
 import { addThing, fallThings, ME } from './doc'
 import type { NewThing } from './doc'
-import { boxOf, intersects } from './geometry'
+import { boxOf, intersects, viewBox } from './geometry'
 import { estimateSize } from './measure'
 import { frameHeight, PICTURE_LINES, PICTURE_W, PictureError, preparePicture, savePicture } from './pictures'
 import type { PictureProblem } from './pictures'
@@ -43,8 +43,13 @@ const MOST_STEPS = 400
  * Where a new thing goes so it buries nothing: from `start`, stepped 24 px at a time down and right
  * while it would cover the top-left corner of anything standing. Comparing corners, not just centres,
  * keeps a small card in sight under a taller checklist placed over it.
+ *
+ * With `view` (the world the person can see) it never leaves it: a spot counts only when the thing
+ * lies wholly inside (a thing bigger than the view in a direction needs only its top-left inside).
+ * When the diagonal runs out of view, the rest of the view is tried nearest first, and when every
+ * spot covers some corner, the one covering the fewest wins, the earliest on a tie.
  */
-export function stepOff(start: Box, things: Thing[], sizes: SizeBook): Point {
+export function stepOff(start: Box, things: Thing[], sizes: SizeBook, view?: Box): Point {
   const corners = things
     .filter((t) => !t.fallen)
     .map((t) => {
@@ -52,11 +57,33 @@ export function stepOff(start: Box, things: Thing[], sizes: SizeBook): Point {
       return { x: box.x, y: box.y, w: Math.min(CORNER, box.w), h: Math.min(CORNER, box.h) }
     })
     .filter((c) => c.w > 0 && c.h > 0)
-  let spot = { x: start.x, y: start.y }
-  for (let i = 0; i < MOST_STEPS && corners.some((c) => intersects({ ...spot, w: start.w, h: start.h }, c)); i++) {
-    spot = { x: spot.x + STEP, y: spot.y + STEP }
+  const covers = (p: Point) => corners.reduce((n, c) => n + (intersects({ ...p, w: start.w, h: start.h }, c) ? 1 : 0), 0)
+  if (!view) {
+    let spot = { x: start.x, y: start.y }
+    for (let i = 0; i < MOST_STEPS && covers(spot) > 0; i++) spot = { x: spot.x + STEP, y: spot.y + STEP }
+    return spot
   }
-  return spot
+  const fits = (p: Point) =>
+    p.x >= view.x && p.y >= view.y && (start.w > view.w || p.x + start.w <= view.x + view.w) && (start.h > view.h || p.y + start.h <= view.y + view.h)
+  const tries: Point[] = []
+  for (let p = { x: start.x, y: start.y }; tries.length < MOST_STEPS && fits(p); p = { x: p.x + STEP, y: p.y + STEP }) tries.push(p)
+  // The rest of the view, on a grid coarse enough to stay small when the view is zoomed far out.
+  const grid = Math.max(STEP, Math.ceil(Math.max(view.w, view.h) / 40))
+  const rest: Point[] = []
+  for (let y = view.y; y <= view.y + view.h; y += grid) for (let x = view.x; x <= view.x + view.w; x += grid) if (fits({ x, y })) rest.push({ x, y })
+  rest.sort((a, b) => Math.hypot(a.x - start.x, a.y - start.y) - Math.hypot(b.x - start.x, b.y - start.y))
+  tries.push(...rest)
+  let best: Point | null = null
+  let fewest = Infinity
+  for (const p of tries) {
+    const n = covers(p)
+    if (n === 0) return p
+    if (n < fewest) {
+      fewest = n
+      best = p
+    }
+  }
+  return best ?? { x: start.x, y: start.y }
 }
 
 /** Nothing written in it. Writing like this cannot be seen at all, so it is never left standing. */
@@ -92,7 +119,7 @@ export const caretAt = (p: Point): Point => ({ x: p.x - 4, y: p.y - 20 })
 interface PlacingParts {
   doc: Y.Doc
   act(change: () => void): void
-  camera: { get(): Camera; size(): View }
+  camera: { get(): Camera; size(): View; fly(to: Camera, ms?: number): Promise<void> }
   /** Read in handlers. */
   latest: RefObject<BoardSnapshot>
   /** The snapshot being drawn. */
@@ -156,6 +183,8 @@ export function usePlacing({ doc, act, camera, latest, snap, setSelection, sizes
   }, [camera])
 
   // Drawn at once, so a caret placed with it is focused while the tap is still being handled.
+  // A thing that does not start editing has no keyboard to keep it in sight, so if any of it is off
+  // the screen the camera glides just far enough to show it; one already wholly visible moves nothing.
   const put = useCallback(
     (thing: NewThing, spot: Point, startEditing: boolean) => {
       const id = newId()
@@ -164,10 +193,25 @@ export function usePlacing({ doc, act, camera, latest, snap, setSelection, sizes
         setSelection([id])
         if (startEditing) edit(id)
       })
+      const placed = latest.current.byId.get(id)
+      if (!startEditing && placed) {
+        const { w, h } = camera.size()
+        const cam = camera.get()
+        const next = keepInView(cam, boxOf(placed, sizes), { x: 0, y: 0, w, h })
+        if (next !== cam) void camera.fly(next)
+      }
       return id
     },
-    [act, doc, edit, setSelection],
+    [act, doc, edit, setSelection, latest, camera, sizes],
   )
+
+  /** The world the person can see, a little in from the edges. */
+  const visible = useCallback(() => {
+    const cam = camera.get()
+    const inset = 24 / cam.z
+    const box = viewBox(cam, camera.size())
+    return { x: box.x + inset, y: box.y + inset, w: Math.max(1, box.w - 2 * inset), h: Math.max(1, box.h - 2 * inset) }
+  }, [camera])
 
   // `at` is where it hangs from: the middle of its top edge, a little above, where a card's pin goes.
   const place = useCallback(
@@ -178,14 +222,18 @@ export function usePlacing({ doc, act, camera, latest, snap, setSelection, sizes
         const size = estimateSize({ ...thing, id: '', layer: 0, scale: 1, turn: 0, color: 'plain', by: ME, at: '' } as Thing)
         const mid = middle()
         const start = { x: Math.round(mid.x - size.w / 2), y: Math.round(mid.y - size.h / 2), ...size }
-        spot = stepOff(start, latest.current.things, sizes)
+        spot = stepOff(start, latest.current.things, sizes, visible())
       }
       return put(thing, spot, true)
     },
-    [middle, latest, sizes, put],
+    [middle, latest, sizes, put, visible],
   )
 
-  const clearSpot = useCallback((start: Box) => stepOff(start, latest.current.things, sizes), [latest, sizes])
+  /** Stands it in `start`, stepped clear of what is there and kept in view, picked out, not edited. */
+  const pin = useCallback(
+    (thing: NewThing, start: Box) => put(thing, stepOff(start, latest.current.things, sizes, visible()), false),
+    [put, latest, sizes, visible],
+  )
 
   // A picture finishing after the board has closed has nowhere to go; it stays kept on the device.
   const alive = useRef(true)
@@ -217,13 +265,13 @@ export function usePlacing({ doc, act, camera, latest, snap, setSelection, sizes
         if (at && opts?.exact) put(thing, { x: Math.round(at.x - thing.w / 2 + placed * STEP), y: Math.round(at.y - h / 2 + placed * STEP) }, false)
         else {
           const mid = at ?? middle()
-          put(thing, clearSpot({ x: Math.round(mid.x - thing.w / 2), y: Math.round(mid.y - h / 2), w: thing.w, h }), false)
+          pin(thing, { x: Math.round(mid.x - thing.w / 2), y: Math.round(mid.y - h / 2), w: thing.w, h })
         }
         placed++
       }
       if (problem && alive.current) notice(PICTURE_LINES[problem])
     },
-    [put, clearSpot, middle, notice],
+    [put, pin, middle, notice],
   )
 
   /** A tool used at a point on the paper, or in the middle of the screen. */
@@ -238,11 +286,11 @@ export function usePlacing({ doc, act, camera, latest, snap, setSelection, sizes
           'link',
           at
             ? { x: Math.round(at.x - LINK_W / 2), y: Math.round(at.y - STEP) }
-            : stepOff({ x: Math.round(mid.x - LINK_W / 2), y: Math.round(mid.y - 40), w: LINK_W, h: 90 }, latest.current.things, sizes),
+            : stepOff({ x: Math.round(mid.x - LINK_W / 2), y: Math.round(mid.y - 40), w: LINK_W, h: 90 }, latest.current.things, sizes, visible()),
         )
       } else if (tool === 'card' || tool === 'checklist') place(thingFor(tool), at)
     },
-    [middle, startDraft, place, latest, sizes],
+    [middle, startDraft, place, latest, sizes, visible],
   )
 
   // The caret on the paper, drawn as writing (or a link's field) that is not in the document yet.
@@ -257,5 +305,5 @@ export function usePlacing({ doc, act, camera, latest, snap, setSelection, sizes
     [pending],
   )
 
-  return { editing, edit, draft: pending, draftThing, startDraft, place, clearSpot, addPictures, applyTool }
+  return { editing, edit, draft: pending, draftThing, startDraft, place, pin, addPictures, applyTool }
 }

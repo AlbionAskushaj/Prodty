@@ -1101,7 +1101,8 @@ function pasteTools() {
     }
     const type = spec.type || 'image/png'
     const blob = await new Promise((r) => c.toBlob(r, type, spec.quality ?? 0.92))
-    return new File([blob], spec.name || 'picture.png', { type })
+    // An untyped file is a real picture whose type the clipboard did not say.
+    return new File([blob], spec.name || 'picture.png', { type: spec.untyped ? '' : type })
   }
   window.__file = file
   async function transfer(spec) {
@@ -1281,9 +1282,18 @@ async function sectionPaste(browser, size) {
   await page.evaluate(() => window.__paste({ files: [{ content: 'plain words', name: 'notes.txt', type: 'text/plain' }] }))
   await page.waitForTimeout(400)
   expect(tag, 'a file that is not a picture says the not-a-picture line and adds nothing', (await noticeText(page)) === REFUSED.notPicture && (await total()) === thingsBefore, { said: await noticeText(page) })
-  await page.evaluate(() => window.__paste({ files: [{ content: '', name: 'empty', type: '' }] }))
-  await page.waitForTimeout(400)
-  expect(tag, 'a file with no type is tried, not refused on its type', (await noticeText(page)) === REFUSED.notPicture || (await noticeText(page)) === REFUSED.unreadable, await noticeText(page))
+  // A file with no type is decided by trying to decode it: a real picture appears, garbage gets the one line
+  const untypedBefore = (await pictures()).length
+  await page.evaluate(() => window.__paste({ files: [{ w: 700, h: 500, name: 'clipboard', type: 'image/png', untyped: true, hue: 60 }] }))
+  await settle()
+  expect(tag, 'a real picture with no type is tried, and pinned', (await pictures()).length === untypedBefore + 1 && (await pictures()).every((p) => p.natural > 0), { before: untypedBefore, now: (await pictures()).length })
+  const garbageBefore = await total()
+  await page.evaluate(() => window.__paste({ files: [{ content: 'not picture bytes at all', name: 'blob', type: '' }] }))
+  await page.waitForTimeout(700)
+  expect(tag, 'garbage with no type says exactly the could-not-make-it-out line and adds nothing', (await noticeText(page)) === REFUSED.unreadable && (await total()) === garbageBefore, { said: await noticeText(page) })
+  await page.evaluate(() => window.__paste({ files: [{ content: 'bytes', name: 'blob', type: 'application/octet-stream' }], text: 'words beside it' }))
+  await page.waitForTimeout(300)
+  expect(tag, 'a file of unknown type beside text gives way to the text', (await total()) === garbageBefore + 1 && (await kindCount(page, 'writing')) >= 1)
   expect(tag, 'neither raised a page error', errors.length === 0, errors)
 
   // Links
@@ -1298,6 +1308,18 @@ async function sectionPaste(browser, size) {
   expect(tag, 'its Open anchor has that exact href, a new tab and rel noopener noreferrer', !!link && link.href === 'https://example.com/page' && link.rel === 'noopener noreferrer' && link.target === '_blank' && link.text === 'Open', link)
   expect(tag, 'the card names the site and shows the whole address', !!link && link.site === 'example.com' && link.address === 'https://example.com/page', link)
 
+  // Whatever is placed mid-screen is placed where it can be seen, and nothing earlier is buried
+  const newestWhole = async () => {
+    await still(page)
+    return page.evaluate(() => {
+      const el = document.querySelector('.thing.selected')
+      if (!el) return null
+      const r = el.getBoundingClientRect()
+      return { x: r.x, y: r.y, w: r.width, h: r.height, ok: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }
+    })
+  }
+  const newest1 = await newestWhole()
+  expect(tag, 'the link card just pasted is wholly on the screen', !!newest1 && newest1.ok, newest1)
   // Let go of the new card and wait out the line that was said, so the picture shows what the board looks like.
   await away()
   await page.waitForFunction(() => !document.querySelector('.board-notice'), null, { timeout: 6000 })
@@ -1338,9 +1360,10 @@ async function sectionPaste(browser, size) {
   const linkInCard = await page.evaluate(() => window.__paste({ text: 'https://example.com/in-a-card' }))
   await page.waitForTimeout(250)
   expect(tag, 'a link pasted into a card stays text for the card', linkInCard.prevented === false && (await kindCount(page, 'link')) === linkBefore + 1, linkInCard)
+  const picsBeforeCard = (await pictures()).length
   const picInCard = await page.evaluate(() => window.__paste({ files: [{ w: 500, h: 500, name: 'c.png', type: 'image/png', hue: 90 }] }))
   await settle()
-  expect(tag, 'a picture pasted with the caret in a card still goes on the board', picInCard.prevented === true && (await pictures()).length === many.length + 1, { picInCard })
+  expect(tag, 'a picture pasted with the caret in a card still goes on the board', picInCard.prevented === true && (await pictures()).length === picsBeforeCard + 1, { picInCard })
   await page.keyboard.press('Escape')
   await page.waitForTimeout(250)
 
@@ -1514,6 +1537,43 @@ async function sectionPaste(browser, size) {
   expect(tag, 'it left the page while far away', farAway)
   expect(tag, 'it comes back showing at once, from the same address', !!returned && returned.src === srcBefore && returned.natural > 0, { returned, srcBefore })
   expect(tag, 'returning made no new address', (await page.evaluate(() => window.__blobUrls)) === urlsBefore)
+
+  // Placing again and again where the person is looking
+  const buriedNow = () => page.evaluate(() => {
+    const out = []
+    for (const el of document.querySelectorAll('[data-thing]')) {
+      const r = el.getBoundingClientRect()
+      if (r.right <= 0 || r.left >= innerWidth || r.bottom <= 0 || r.top >= innerHeight) continue
+      let seen = false
+      for (let y = Math.max(r.top, 0) + 3; !seen && y < Math.min(r.bottom, innerHeight) - 3; y += 6) {
+        for (let x = Math.max(r.left, 0) + 3; !seen && x < Math.min(r.right, innerWidth) - 3; x += 6) {
+          const hit = document.elementFromPoint(x, y)
+          if (hit && !hit.closest('.board-control, .board-picked') && hit.closest('[data-thing]') === el) seen = true
+        }
+      }
+      if (!seen) out.push({ kind: el.className, text: el.innerText.slice(0, 20) })
+    }
+    return out
+  })
+  const placements = []
+  const buriedAfter = []
+  for (let i = 0; i < 5; i++) {
+    await page.evaluate((i) => window.__paste({ files: [{ w: 640, h: 420 + 40 * i, name: `more${i}.png`, type: 'image/png', hue: 20 + 60 * i }] }), i)
+    await settle()
+    placements.push(await newestWhole())
+    buriedAfter.push((await buriedNow()).length)
+  }
+  expect(tag, 'each of five more pictures, the newest, is wholly on the screen', placements.every((p) => p && p.ok), placements)
+  await page.evaluate(() => window.__paste({ text: 'a pasted line that is quite long, to make the writing wide enough to run past a narrow screen' }))
+  await settle()
+  const writingNow = await newestWhole()
+  console.log(`info ${tag}: things on screen with no point to see or tap after each of the five pictures: ${JSON.stringify(buriedAfter)}; things standing: ${(await thingsOnScreen(page)).length}`)
+  expect(tag, 'pasted writing is wholly on the screen too', !!writingNow && writingNow.ok, writingNow)
+  const buried = await buriedNow()
+  // A 390 px screen holds about twenty 320 px pictures; past that something must lie under another, so
+  // the phone is held to the first extra picture, and the wide screen to all of them.
+  expect(tag, 'with about twenty things standing, each still has a point that can be seen and tapped after the next picture', buriedAfter[0] === 0, buriedAfter)
+  if (!size.hasTouch) expect(tag, 'on the wide screen every thing still has a point to see and tap after all of them', buried.length === 0 && buriedAfter.every((n) => n === 0), { buried, buriedAfter })
 
   expect(tag, 'no page errors', errors.length === 0, errors)
   expect(tag, 'no request leaves the device', foreign.length === 0, foreign)

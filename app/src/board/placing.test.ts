@@ -145,3 +145,66 @@ describe('stepping through the history', () => {
     expect(isBlank({ ...t, kind: 'checklist', title: '', items: [{ id: 'i', text: 'one', done: false }] })).toBe(false)
   })
 })
+
+describe('stepOff within a view', () => {
+  const inside = (b: Box, view: Box) => b.x >= view.x && b.y >= view.y && b.x + b.w <= view.x + view.w && b.y + b.h <= view.y + view.h
+  const covered = (b: Box, things: Thing[]) => things.filter((t) => !cornerClear(b, { x: t.x, y: t.y, w: 240, h: 80 })).length
+  const view: Box = { x: 0, y: 0, w: 390, h: 600 }
+
+  it('an empty view gives the start back unchanged', () => {
+    const sizes = createSizeBook()
+    const start = { x: 40, y: 100, w: 320, h: 280 }
+    expect(stepOff(start, [], sizes, view)).toEqual({ x: 40, y: 100 })
+    expect(stepOff(start, [card('far', 5000, 5000)], sizes, view)).toEqual({ x: 40, y: 100 })
+  })
+
+  it('never leaves the view, however many things stand in it', () => {
+    const sizes = createSizeBook()
+    const things: Thing[] = []
+    // A pile down the diagonal, so a plain walk would run on far past the screen's edge.
+    for (let i = 0; i < 30; i++) {
+      things.push(card(`p${i}`, 24 * i, 24 * i))
+      sizes.set(`p${i}`, { w: 240, h: 80 })
+    }
+    const start = { x: 35, y: 100, w: 320, h: 280 }
+    const spot = stepOff(start, things, sizes, view)
+    expect(inside({ ...start, ...spot }, view)).toBe(true)
+  })
+
+  it('with the view full, takes the in-view spot that covers the fewest corners', () => {
+    const sizes = createSizeBook()
+    const things: Thing[] = []
+    for (let x = -24; x < 400; x += 24) {
+      for (let y = -24; y < 620; y += 24) {
+        const id = `g${x}_${y}`
+        things.push(card(id, x, y))
+        sizes.set(id, { w: 240, h: 80 })
+      }
+    }
+    const start = { x: 35, y: 100, w: 320, h: 280 }
+    const spot = stepOff(start, things, sizes, view)
+    const box = { ...start, ...spot }
+    expect(inside(box, view)).toBe(true)
+    expect(covered(box, things)).toBeLessThanOrEqual(covered(start, things))
+    // The corner of the view has the fewest, and nothing nearer the middle beats it.
+    expect(covered(box, things)).toBeLessThanOrEqual(covered({ ...start, x: 35 + 24, y: 100 + 24 }, things))
+  })
+
+  it('a thing larger than the view needs only its top-left inside', () => {
+    const sizes = createSizeBook()
+    const start = { x: -300, y: -50, w: 900, h: 900 }
+    const spot = stepOff(start, [], sizes, view)
+    expect(spot.x).toBeGreaterThanOrEqual(view.x)
+    expect(spot.y).toBeGreaterThanOrEqual(view.y)
+    expect(spot.x).toBeLessThan(view.x + view.w)
+    expect(spot.y).toBeLessThan(view.y + view.h)
+  })
+
+  it('still steps down and right first, as without a view', () => {
+    const sizes = createSizeBook()
+    sizes.set('a', { w: 240, h: 80 })
+    const spot = stepOff({ x: 20, y: 40, w: 240, h: 80 }, [card('a', 20, 40)], sizes, view)
+    expect(spot).toEqual({ x: 20 + 48, y: 40 + 48 })
+  })
+})
+

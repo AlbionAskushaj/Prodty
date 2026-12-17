@@ -6,7 +6,7 @@ import type { Camera, View } from './camera'
 import { BoardContext, BoardRefContext } from './context'
 import type { BoardApi, ToolId } from './context'
 import { Controls } from './Controls'
-import { addThing, createUndo, fallThings, growSheet, patchThings, pickUp, progress, raise } from './doc'
+import { createUndo, fallThings, growSheet, patchThings, pickUp, progress, raise } from './doc'
 import type { Patch } from './doc'
 import { inMarquee } from './drag'
 import { FallenTray } from './FallenTray'
@@ -18,7 +18,7 @@ import { useBoardKeys } from './keys'
 import { createSizeBook } from './measure'
 import type { SizeBook } from './measure'
 import { createMotion } from './motion'
-import { caretAt, isBlank, LINK_W, newId, stepHistory, usePlacing, WRITING_W } from './placing'
+import { caretAt, isBlank, LINK_W, stepHistory, usePlacing, WRITING_W } from './placing'
 import { readPaste } from './paste'
 import { PICTURE_LINES, releasePictures } from './pictures'
 import { Selection } from './Selection'
@@ -234,7 +234,7 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
     },
     [undo],
   )
-  const { editing, edit, draft, draftThing, startDraft, place, clearSpot, addPictures, applyTool } = usePlacing({ doc, act, camera: motion, latest, snap, setSelection, sizes, notice })
+  const { editing, edit, draft, draftThing, startDraft, place, pin, addPictures, applyTool } = usePlacing({ doc, act, camera: motion, latest, snap, setSelection, sizes, notice })
   const editingNow = useRef(editing)
   useLayoutEffect(() => {
     editingNow.current = editing
@@ -326,10 +326,10 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
       draft,
       startDraft,
       place,
-      clearSpot,
+      pin,
       addPictures,
     }),
-    [boardId, doc, undo, sizes, wide, motion, view, act, tool, picked, remove, nudge, history, editing, edit, notice, draft, startDraft, place, clearSpot, addPictures],
+    [boardId, doc, undo, sizes, wide, motion, view, act, tool, picked, remove, nudge, history, editing, edit, notice, draft, startDraft, place, pin, addPictures],
   )
   const apiRef = useRef(api)
   useLayoutEffect(() => {
@@ -590,17 +590,13 @@ function usePasteAndDrop(root: RefObject<HTMLDivElement | null>, board: RefObjec
       // pointer, the middle of the view. Either steps off what stands there, so pastes never pile.
       const at = pointerAt()
       const mid = b.toWorld(b.view.w / 2, b.view.h / 2)
-      const id = newId()
       if (pasted.kind === 'link') {
         const start = at ? { x: at.x - LINK_W / 2, y: at.y - 24 } : { x: mid.x - LINK_W / 2, y: mid.y - 60 }
-        const spot = b.clearSpot({ ...start, w: LINK_W, h: 120 })
-        b.act(() => addThing(b.doc, { kind: 'link', ...spot, w: LINK_W, url: pasted.url.href, title: '' }, { id }))
+        b.pin({ kind: 'link', x: 0, y: 0, w: LINK_W, url: pasted.url.href, title: '' }, { ...start, w: LINK_W, h: 120 })
       } else {
         const start = at ? caretAt(at) : { x: mid.x - WRITING_W / 4, y: mid.y - 20 }
-        const spot = b.clearSpot({ ...start, w: WRITING_W, h: 60 })
-        b.act(() => addThing(b.doc, { kind: 'writing', ...spot, w: WRITING_W, text: pasted.text }, { id }))
+        b.pin({ kind: 'writing', x: 0, y: 0, w: WRITING_W, text: pasted.text }, { ...start, w: WRITING_W, h: 60 })
       }
-      b.select([id])
     }
 
     // Letting a file fall on the page would make the browser leave it for the file.

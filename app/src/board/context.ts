@@ -43,8 +43,8 @@ export interface BoardApi {
   startDraft(kind: 'writing' | 'link', at: Point): void
   /** Adds it, selects it, starts editing. With no `at`, the middle of the view, stepped 24 px off anything already there. */
   place(thing: NewThing, at?: Point): string
-  /** Where something that would stand in `start` can go so it covers no standing thing's corner: there, or stepped 24 px down and right. */
-  clearSpot(start: Box): Point
+  /** Adds it standing in `start`, stepped off what is there but never out of view, picked out and not edited; the camera follows if any of it is off screen. */
+  pin(thing: NewThing, start: Box): string
   /**
    * Prepares, stores and pins each picture, stepping 24 px between them. They are centred on `at`
    * (the pointer, or the middle of the view with none) and stepped off anything standing there, unless
