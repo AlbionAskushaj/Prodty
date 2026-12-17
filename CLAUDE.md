@@ -39,6 +39,7 @@ python3 tools/prepare_art.py
 - Never guilt the person. Nothing is overdue, nothing resets, and the light never shrinks.
 - Every screen must answer: what is this place in the story, and what does it show about the person?
 - Text and buttons are drawn by code. Art arrives as separate cut-out pieces.
+- Every screen is designed and built for wide screens and phones together. Show the owner both sizes in every mockup and check both before saying anything works.
 - After any change to how the app looks, run the checks in `tools/checks/` and look at the screenshots before saying it works.
 - After a change the owner should see, republish the hosted preview. The steps are in `docs/handoff.md`.
 - `ANTHROPIC_API_KEY` is set in the cloud environment. Never print it, log it or commit it.
