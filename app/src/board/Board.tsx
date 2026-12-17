@@ -214,7 +214,7 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
     },
     [undo],
   )
-  const { editing, edit, draft, draftThing, startDraft, place, applyTool } = usePlacing({ doc, act, camera: motion, latest, snap, setSelection })
+  const { editing, edit, draft, draftThing, startDraft, place, applyTool } = usePlacing({ doc, act, camera: motion, latest, snap, setSelection, sizes })
 
   const api = useMemo<BoardApi>(
     () => ({

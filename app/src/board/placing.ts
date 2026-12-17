@@ -7,9 +7,11 @@ import type { Camera, View } from './camera'
 import type { BoardApi, ToolId } from './context'
 import { addThing, fallThings, ME } from './doc'
 import type { NewThing } from './doc'
+import { boxOf, intersects } from './geometry'
 import { estimateSize } from './measure'
 import { CARD_W, cardTurn } from './seed'
-import type { Point, Thing } from './types'
+import type { Box, Point, Thing } from './types'
+import type { SizeBook } from './measure'
 import type { BoardSnapshot } from './view'
 
 export const WRITING_W = 420
@@ -29,6 +31,31 @@ function thingFor(tool: 'card' | 'checklist'): NewThing {
   return { kind: 'checklist', x: 0, y: 0, w: CHECKLIST_W, title: '', items: [{ id: newId(), text: '', done: false }], turn: cardTurn() }
 }
 
+/** The corner of a thing kept in sight, so there is always some of it to see and tap. */
+const CORNER = STEP * 2
+/** Far enough for any pile; it only stops a loop that could not end. */
+const MOST_STEPS = 400
+
+/**
+ * Where a new thing goes so it buries nothing: from `start`, stepped 24 px at a time down and right
+ * while it would cover the top-left corner of anything standing. Comparing corners, not just centres,
+ * keeps a small card in sight under a taller checklist placed over it.
+ */
+export function stepOff(start: Box, things: Thing[], sizes: SizeBook): Point {
+  const corners = things
+    .filter((t) => !t.fallen)
+    .map((t) => {
+      const box = boxOf(t, sizes)
+      return { x: box.x, y: box.y, w: Math.min(CORNER, box.w), h: Math.min(CORNER, box.h) }
+    })
+    .filter((c) => c.w > 0 && c.h > 0)
+  let spot = { x: start.x, y: start.y }
+  for (let i = 0; i < MOST_STEPS && corners.some((c) => intersects({ ...spot, w: start.w, h: start.h }, c)); i++) {
+    spot = { x: spot.x + STEP, y: spot.y + STEP }
+  }
+  return spot
+}
+
 /** Where a caret goes for a point the person pressed: just left of it, on the line's middle. */
 export const caretAt = (p: Point): Point => ({ x: p.x - 4, y: p.y - 20 })
 
@@ -41,10 +68,11 @@ interface PlacingParts {
   /** The snapshot being drawn. */
   snap: BoardSnapshot
   setSelection: Dispatch<SetStateAction<string[]>>
+  sizes: SizeBook
 }
 
 /** What is being edited, the caret not yet a thing, and putting new things on the paper. */
-export function usePlacing({ doc, act, camera, latest, snap, setSelection }: PlacingParts) {
+export function usePlacing({ doc, act, camera, latest, snap, setSelection, sizes }: PlacingParts) {
   const [editing, setEditing] = useState<string | null>(null)
   const [draft, setDraft] = useState<BoardApi['draft']>(null)
 
@@ -90,10 +118,8 @@ export function usePlacing({ doc, act, camera, latest, snap, setSelection }: Pla
       else {
         const size = estimateSize({ ...thing, id, layer: 0, scale: 1, turn: 0, color: 'plain', by: ME, at: '' } as Thing)
         const mid = middle()
-        spot = { x: Math.round(mid.x - size.w / 2), y: Math.round(mid.y - size.h / 2) }
-        while (latest.current.things.some((t) => Math.abs(t.x - spot.x) < 1 && Math.abs(t.y - spot.y) < 1)) {
-          spot = { x: spot.x + STEP, y: spot.y + STEP }
-        }
+        const start = { x: Math.round(mid.x - size.w / 2), y: Math.round(mid.y - size.h / 2), ...size }
+        spot = stepOff(start, latest.current.things, sizes)
       }
       flushSync(() => {
         act(() => addThing(doc, { ...thing, ...spot }, { id }))
@@ -102,7 +128,7 @@ export function usePlacing({ doc, act, camera, latest, snap, setSelection }: Pla
       })
       return id
     },
-    [act, doc, edit, middle, latest, setSelection],
+    [act, doc, edit, middle, latest, setSelection, sizes],
   )
 
   /** A tool used at a point on the paper, or in the middle of the screen. */

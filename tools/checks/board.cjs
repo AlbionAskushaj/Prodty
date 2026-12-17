@@ -450,6 +450,24 @@ async function sectionWrite(browser, size) {
   const ticked = await page.evaluate(() => [...document.querySelectorAll('.thing.checklist [role="checkbox"]')].map((b) => b.getAttribute('aria-checked')))
   const listsAfter = (await thingsOnScreen(page)).filter((t) => /\bchecklist\b/.test(t.kind)).length
   expect(tag, 'ticking two boxes ticks two', JSON.stringify(ticked) === '["true","true","false"]' && listsAfter === listsBefore + 1, { ticked, listsAfter })
+  // Nothing placed buries another: each thing still has a point on screen to see and tap.
+  const hidden = await page.evaluate(() => {
+    const out = []
+    for (const el of document.querySelectorAll('[data-thing]')) {
+      const id = el.dataset.thing
+      const r = el.getBoundingClientRect()
+      let seen = false
+      for (let y = Math.max(r.top, 0) + 3; !seen && y < Math.min(r.bottom, innerHeight) - 3; y += 6) {
+        for (let x = Math.max(r.left, 0) + 3; !seen && x < Math.min(r.right, innerWidth) - 3; x += 6) {
+          const hit = document.elementFromPoint(x, y)
+          if (hit && !hit.closest('.board-control') && hit.closest('[data-thing]')?.dataset.thing === id) seen = true
+        }
+      }
+      if (!seen) out.push({ kind: el.className, text: el.innerText.slice(0, 30) })
+    }
+    return out
+  })
+  expect(tag, 'after a card then a checklist, every thing can still be seen and tapped', hidden.length === 0, hidden)
   await page.screenshot({ path: `${out}/${tag}-write.png` })
 
   // The phone keyboard: the thing being edited stays in sight
