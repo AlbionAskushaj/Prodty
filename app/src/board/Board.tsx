@@ -150,6 +150,8 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
   const carrying = useRef(carry)
   const [shaping, setShaping] = useState<Record<string, Patch> | null>(null)
   const [marquee, setMarquee] = useState<{ from: Point; to: Point } | null>(null)
+  // Read on release, which can come before the last move has been drawn.
+  const sweeping = useRef(marquee)
   const [selectMore, setSelectMore] = useState(false)
   const [trayOpen, setTrayOpen] = useState(false)
   const [stacks, setStacks] = useState({ undo: false, redo: false })
@@ -261,8 +263,8 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
 
   // Writing left blank is never left standing; a step that would show one goes on past it.
   const history = useMemo(() => {
-    const unseen = () => store.getSnapshot().things.some((t) => t.kind === 'writing' && t.id !== editingNow.current && isBlank(t))
-    return { undo: () => stepHistory(undo, true, unseen), redo: () => stepHistory(undo, false, unseen) }
+    const blanks = () => store.getSnapshot().things.filter((t) => t.kind === 'writing' && t.id !== editingNow.current && isBlank(t)).map((t) => t.id)
+    return { undo: () => stepHistory(undo, true, blanks), redo: () => stepHistory(undo, false, blanks) }
   }, [undo, store])
 
   const remove = useCallback(
@@ -397,10 +399,12 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
     onMarquee(from, to) {
       const r = rootRef.current?.getBoundingClientRect()
       const at = (p: Point) => ({ x: p.x - (r?.left ?? 0), y: p.y - (r?.top ?? 0) })
-      setMarquee({ from: at(from), to: at(to) })
+      sweeping.current = { from: at(from), to: at(to) }
+      setMarquee(sweeping.current)
     },
     onMarqueeEnd(commit) {
-      const was = marquee
+      const was = sweeping.current
+      sweeping.current = null
       setMarquee(null)
       if (!commit || !was) return
       const cam = motion.get()

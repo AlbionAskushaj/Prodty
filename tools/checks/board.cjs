@@ -913,6 +913,36 @@ async function sectionArrange(browser, size) {
     const picked = (await worldThings(page)).filter((t) => t.selected).map((t) => t.id).sort()
     expect(tag, 'a marquee over two cards picks out both', JSON.stringify(picked) === JSON.stringify([note.id, said.id].sort()), picked)
 
+    // A quick flick does the same: one move, let go at once.
+    await page.keyboard.press('Escape')
+    await page.waitForTimeout(150)
+    await page.keyboard.down('Shift')
+    await page.mouse.move(clear.x, clear.y)
+    await page.mouse.down()
+    await page.mouse.move(x1, y1)
+    await page.mouse.up()
+    await page.keyboard.up('Shift')
+    await page.waitForTimeout(250)
+    const flicked = (await worldThings(page)).filter((t) => t.selected).map((t) => t.id).sort()
+    expect(tag, 'a fast marquee, one move and let go, picks out both', JSON.stringify(flicked) === JSON.stringify([note.id, said.id].sort()), flicked)
+
+    // Quicker still: the press, the move and the release all arrive before the page has drawn once.
+    await page.keyboard.press('Escape')
+    await page.waitForTimeout(150)
+    await page.evaluate(({ a, b }) => {
+      const at = document.elementFromPoint(a.x, a.y)
+      const fire = (type, p, buttons) => at.dispatchEvent(new PointerEvent(type, {
+        bubbles: true, cancelable: true, composed: true, pointerId: 1, pointerType: 'mouse', isPrimary: true,
+        button: 0, buttons, clientX: p.x, clientY: p.y, shiftKey: true,
+      }))
+      fire('pointerdown', a, 1)
+      fire('pointermove', b, 1)
+      fire('pointerup', b, 0)
+    }, { a: clear, b: { x: x1, y: y1 } })
+    await page.waitForTimeout(250)
+    const sameTask = (await worldThings(page)).filter((t) => t.selected).map((t) => t.id).sort()
+    expect(tag, 'a marquee whose events all come before a redraw picks out both', JSON.stringify(sameTask) === JSON.stringify([note.id, said.id].sort()), sameTask)
+
     const cam = await camera(page)
     const before = await worldThings(page)
     const on = await pointOn(page, said.id)
@@ -981,6 +1011,18 @@ async function sectionArrange(browser, size) {
     await page.waitForTimeout(300)
     const s1 = await camera(page)
     expect(tag, 'after clicking a control, holding Space and dragging pans the paper', Math.abs(s1.tx - s0.tx + 60) < 1.5 && Math.abs(s1.ty - s0.ty + 40) < 1.5 && s1.z === s0.z, { before: s0.raw, after: s1.raw })
+
+    // Writing rubbed out to nothing and the board left mid-edit: it falls, as it does when left on the board.
+    await page.keyboard.press('Escape')
+    await page.mouse.dblclick(from.x, from.y)
+    await page.keyboard.type('x')
+    await page.keyboard.press('Backspace')
+    await page.waitForTimeout(150)
+    await page.getByRole('button', { name: /^Back to/ }).click()
+    await page.waitForTimeout(400)
+    await openLeaf(page, 'Study for the quiz')
+    const blank = await page.evaluate(() => [...document.querySelectorAll('.thing.writing')].filter((el) => el.innerText.trim() === '').length)
+    expect(tag, 'leaving the board while editing blank writing leaves no blank writing standing', blank === 0, { blank })
 
     // Lift and settle are instant for someone who asks for less motion.
     await page.emulateMedia({ reducedMotion: 'reduce' })

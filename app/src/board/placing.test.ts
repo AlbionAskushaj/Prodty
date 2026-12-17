@@ -68,6 +68,16 @@ describe('stepOff', () => {
 })
 
 describe('stepping through the history', () => {
+  // Every standing blank writing, as the board reports them.
+  const blankWritings = (doc: Y.Doc) => {
+    const out: string[] = []
+    thingsOf(doc).forEach((m, id) => {
+      const t = readThing(m)
+      if (t.kind === 'writing' && !t.fallen && isBlank(t)) out.push(id)
+    })
+    return out
+  }
+
   // Writing that was rubbed out to nothing and then left, as the board does it: three steps.
   function rubbedOut() {
     const doc = new Y.Doc()
@@ -79,11 +89,7 @@ describe('stepping through the history', () => {
     undo.stopCapturing()
     fallThings(doc, [id])
     const read = () => readThing(thingsOf(doc).get(id)!) as Extract<Thing, { kind: 'writing' }>
-    const unseen = () => {
-      const t = thingsOf(doc).get(id)
-      return !!t && !t.has('fallen') && isBlank(readThing(t))
-    }
-    return { undo, read, unseen }
+    return { doc, undo, read, unseen: () => blankWritings(doc) }
   }
 
   it('one undo after leaving rubbed-out writing brings back its words, never an empty writing', () => {
@@ -108,9 +114,27 @@ describe('stepping through the history', () => {
     const a = addThing(doc, { kind: 'card', x: 0, y: 0, w: 240, text: 'a' })
     undo.stopCapturing()
     addThing(doc, { kind: 'card', x: 0, y: 0, w: 240, text: 'b' })
-    stepHistory(undo, true, () => false)
+    stepHistory(undo, true, () => [])
     expect(thingsOf(doc).size).toBe(1)
     expect(thingsOf(doc).has(a)).toBe(true)
+  })
+
+  it('a blank writing already standing before the step does not make one undo run on', () => {
+    const doc = new Y.Doc()
+    initBoard(doc, 1)
+    const undo = createUndo(doc)
+    // Left blank by a page closed mid-edit, or by another tab: not something this history made.
+    addThing(doc, { kind: 'writing', x: 0, y: 0, w: 420, text: '' }, { origin: 'seed' })
+    const cards = ['a', 'b', 'c'].map((text) => {
+      undo.stopCapturing()
+      return addThing(doc, { kind: 'card', x: 0, y: 0, w: 240, text })
+    })
+    stepHistory(undo, true, () => blankWritings(doc))
+    expect(thingsOf(doc).has(cards[2])).toBe(false)
+    expect(thingsOf(doc).has(cards[1])).toBe(true)
+    stepHistory(undo, false, () => blankWritings(doc))
+    expect(thingsOf(doc).has(cards[2])).toBe(true)
+    expect(undo.canRedo()).toBe(false)
   })
 
   it('a thing with nothing in it is blank, whatever its kind', () => {

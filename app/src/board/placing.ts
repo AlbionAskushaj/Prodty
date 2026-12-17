@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 import { flushSync } from 'react-dom'
 import type * as Y from 'yjs'
@@ -69,12 +69,16 @@ const MOST_HOPS = 20
 /**
  * One step back or forward through the person's own changes. Writing rubbed out to nothing falls
  * as it is left, so the moment between shows nothing at all; a step that lands on it carries on.
- * `unseen` says whether the board stands in such a moment.
+ * `blanks` lists the blank writing standing now. Only one that a step newly brought back counts:
+ * blank writing already standing before (left by a page closed mid-edit, say) never makes one
+ * Undo run on through other changes.
  */
-export function stepHistory(undo: Y.UndoManager, back: boolean, unseen: () => boolean): void {
+export function stepHistory(undo: Y.UndoManager, back: boolean, blanks: () => string[]): void {
   const step = () => (back ? undo.undo() : undo.redo())
   const more = () => (back ? undo.canUndo() : undo.canRedo())
   if (!more()) return
+  const before = new Set(blanks())
+  const unseen = () => blanks().some((id) => !before.has(id))
   step()
   for (let i = 0; i < MOST_HOPS && unseen() && more(); i++) step()
 }
@@ -101,17 +105,32 @@ export function usePlacing({ doc, act, camera, latest, snap, setSelection, sizes
 
   // Leaving a thing: a caret left on the paper goes, and writing rubbed out to nothing falls away.
   const editingNow = useRef<string | null>(null)
+  const blankLeft = useCallback(
+    (id: string | null) => {
+      const left = id ? latest.current.byId.get(id) : undefined
+      return left?.kind === 'writing' && !left.fallen && isBlank(left)
+    },
+    [latest],
+  )
+  // Leaving the board mid-edit leaves the thing too. A layout clean-up runs before the board closes
+  // its storage, so the fall is kept.
+  useLayoutEffect(
+    () => () => {
+      const id = editingNow.current
+      if (id && blankLeft(id)) fallThings(doc, [id])
+    },
+    [doc, blankLeft],
+  )
   const edit = useCallback(
     (id: string | null) => {
       const was = editingNow.current
       if (was === id) return
       editingNow.current = id
-      const left = was ? latest.current.byId.get(was) : undefined
-      if (left?.kind === 'writing' && !left.fallen && isBlank(left)) act(() => fallThings(doc, [left.id]))
+      if (was && blankLeft(was)) act(() => fallThings(doc, [was]))
       setDraft((d) => (d && d.id !== id ? null : d))
       setEditing(id)
     },
-    [act, doc, latest],
+    [act, doc, blankLeft],
   )
 
   // Drawn at once, so the field is focused while the tap is still being handled and a phone shows its keyboard.
