@@ -1,3 +1,4 @@
+import { resetBoards } from '../board/reset'
 import type { Action } from '../brain/types'
 import type { AppState, LogEvent, Task, Tree, TreeColor } from './types'
 
@@ -38,6 +39,8 @@ export function saveState(state: AppState): void {
 }
 
 export function resetAll(): void {
+  // Read the board ids before the state goes, since they are the only way to find the boards.
+  resetBoards(loadState().tasks.flatMap((t) => (t.boardId ? [t.boardId] : [])))
   try {
     localStorage.removeItem(STATE_KEY)
     localStorage.removeItem(LOG_KEY)
@@ -70,6 +73,22 @@ export function visibleTasks(state: AppState, treeId: string): Task[] {
 
 export function doneCount(state: AppState, treeId: string): number {
   return state.tasks.filter((t) => t.treeId === treeId && t.status === 'done').length
+}
+
+/** Gives a leaf its board the first time it is wanted. After that the same state comes back. */
+export function ensureBoard(state: AppState, taskId: string): { state: AppState; boardId: string | null } {
+  const task = state.tasks.find((t) => t.id === taskId)
+  if (!task) return { state, boardId: null }
+  if (task.boardId) return { state, boardId: task.boardId }
+  const boardId = newId()
+  return { state: { ...state, tasks: state.tasks.map((t) => (t.id === taskId ? { ...t, boardId } : t)) }, boardId }
+}
+
+/** Finished and let-go tasks of one tree, most recently closed first. */
+export function closedTasks(state: AppState, treeId: string): Task[] {
+  return state.tasks
+    .filter((t) => t.treeId === treeId && (t.status === 'done' || t.status === 'dropped'))
+    .sort((a, b) => (b.closedAt ?? '').localeCompare(a.closedAt ?? ''))
 }
 
 function findTree(trees: Tree[], name: string): Tree | undefined {

@@ -20,6 +20,8 @@ export interface Task {
   due?: string
   /** The message it came from, word for word, so nothing typed is ever lost. */
   said?: string
+  /** The leaf board kept for this task. Made the first time the leaf is opened, then kept for good. */
+  boardId?: string
 }
 
 /** A task as first described, before it has a tree to hang on. */
