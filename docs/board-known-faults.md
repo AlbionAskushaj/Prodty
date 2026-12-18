@@ -25,7 +25,12 @@ What is still not right on the leaf board after the final review of board step 1
 - **An area too small for its things is left alone by Tidy up,** and the line says so. Stretch the area and tidy again.
 - **Selection handles show only when one thing is picked.** With several picked, you can still move, colour and remove them together.
 - **On a very full board, "See it all" fills in as it flies.** With hundreds of things, some appear a moment late during the flight. Once it stops, everything is there.
-- **The board tells you when the device stops keeping your work.** If the device runs out of room, a line under Taper says the map cannot be kept, and it goes again once there is room. The check is a small write, so on a device that is very nearly full, a small change can be kept while a large one (a big picture, say) is not.
+- **The board tells you when the device stops keeping your work.** What you see depends on what the device does:
+  - **The device has no room.** Your saved board still opens as you left it, and the tree still shows your true ticks. A line under Taper says the device has no room just now, so new changes will not be kept, and that what you saved before is safe. You can keep working. When there is room again, the next pause in your changes saves the whole board, including what you did while it was full, and then the line goes.
+  - **The device refuses to keep anything** (a private window, say). You get a fresh sheet, and the line says the map cannot be kept and will last until you close the page.
+  - **The device is too slow to open the board.** You get a fresh sheet, and the line says it will not be kept, that what you saved before is safe, and to go back and open the leaf again.
+
+  The room check is a small write. On a device that is very nearly full, a small change can be kept while a large one (a big picture, say) is not.
 - **If the device is too slow to open a board,** you get a fresh sheet and a line saying it will not be kept. What you saved before is safe; go back and open the leaf again.
 - **Your browser may ask a question once.** After the first change you make on any board, the app asks the browser to keep its boards even when the device is short of room. Some browsers show you a question about this the first time. Either answer is fine: the boards work the same.
 - **Opening the same leaf in two tabs is safe.** Both tabs share one board, and what you write in one is there in the other after it reloads.

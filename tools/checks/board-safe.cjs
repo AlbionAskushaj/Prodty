@@ -3,17 +3,27 @@
 
 const CANNOT_KEEP = 'This map cannot be kept on this device just now. It will last until you close the page.'
 const TOO_SLOW = 'This is a fresh sheet and will not be kept. What you saved before is safe. Go back and open the leaf again.'
+const NO_ROOM = 'This device has no room just now, so new changes here will not be kept. What you saved before is safe.'
 
 /**
- * A device that fills up while the board is open: once `window.__full` is set, every write to the
- * probe's database is refused, as a full disk refuses one, and its transaction ends without keeping it.
+ * A device that fills up while the board is open. Once `window.__full` is set, reading works as ever,
+ * and no write is kept: the probe's write is refused and its transaction ends without keeping it, as a
+ * full disk refuses one; the board's own writes (y-indexeddb's and the whole-board write alike) are
+ * answered as done and not kept, which is all y-indexeddb hears of a full disk. Each put or add is
+ * swapped for a count of the same store, so the request still answers.
  */
 function fillableDevice() {
-  const put = IDBObjectStore.prototype.put
-  IDBObjectStore.prototype.put = function (...args) {
-    const request = put.apply(this, args)
-    if (window.__full && this.transaction.db.name === 'prodty-probe') this.transaction.abort()
-    return request
+  for (const name of ['put', 'add']) {
+    const real = IDBObjectStore.prototype[name]
+    IDBObjectStore.prototype[name] = function (...args) {
+      if (!window.__full) return real.apply(this, args)
+      if (this.transaction.db.name === 'prodty-probe') {
+        const request = real.apply(this, args)
+        this.transaction.abort()
+        return request
+      }
+      return this.count()
+    }
   }
 }
 
@@ -58,6 +68,25 @@ function safeSection(h) {
     await page.waitForTimeout(300)
   }
   const hasWords = async (page, text) => (await thingsOnScreen(page)).some((t) => t.text.includes(text))
+  const tapOn = (size, locator) => (size.hasTouch ? locator.tap() : locator.click())
+  const back = async (page) => {
+    await page.getByRole('button', { name: /^Back to/ }).click()
+    await page.waitForSelector('.tree-view')
+    await page.waitForTimeout(400)
+  }
+  const tagProgress = (page) => page.locator('.leaf-tag:has-text("Study for the quiz") .tag-progress').allTextContents()
+  /** A card with these words, placed where the tool puts it. */
+  const addCard = async (page, size, grid, text) => {
+    await chooseTool(page, size, 'Card')
+    if (!size.hasTouch) {
+      const at = await emptySpot(page, grid)
+      if (!at) throw new Error('no empty paper for a card')
+      await tapAt(page, size, at)
+    }
+    await page.keyboard.type(text, { delay: 5 })
+    await page.keyboard.press('Escape')
+    await page.waitForTimeout(300)
+  }
 
   return async function run(browser, size) {
     const { tag } = size
@@ -98,26 +127,26 @@ function safeSection(h) {
       const { context, page, errors } = await newPage(browser, size, [fillableDevice])
       await openTree(page)
       await openLeaf(page, 'Study for the quiz')
-      expect(tag, 'with room on the device the line says nothing about keeping', (await lineSays(page)) === null, await lineSays(page))
+      expect(tag, 'with room on the device the line says nothing about keeping', (await lineSays(page)) === null && (await lineSays(page, NO_ROOM)) === null, await lineSays(page))
       await page.evaluate(() => {
         window.__full = true
       })
       await write(page, size, grid, 'one more thought')
       const seen = []
       for (let i = 0; i < 25; i++) {
-        seen.push(await lineSays(page))
+        seen.push(await lineSays(page, NO_ROOM))
         await page.waitForTimeout(100)
       }
-      expect(tag, 'once the device is full the line says the map cannot be kept', seen[seen.length - 1] === CANNOT_KEEP, seen[seen.length - 1])
+      expect(tag, 'once the device is full the line says it has no room and what was saved is safe', seen[seen.length - 1] === NO_ROOM, seen[seen.length - 1])
       await page.screenshot({ path: `${out}/${tag}-device-full.png` })
       // Another change while it is full: the line stays, with no blink.
       await write(page, size, grid, 'and another')
       const held = []
       for (let i = 0; i < 25; i++) {
-        held.push(await lineSays(page))
+        held.push(await lineSays(page, NO_ROOM))
         await page.waitForTimeout(100)
       }
-      expect(tag, 'while it stays full the line stays, with no flicker', held.every((s) => s === CANNOT_KEEP), held)
+      expect(tag, 'while it stays full the line stays, with no flicker', held.every((s) => s === NO_ROOM), held)
       // Room again: the next change is kept, and the line goes, once.
       await page.evaluate(() => {
         window.__full = false
@@ -125,12 +154,83 @@ function safeSection(h) {
       await write(page, size, grid, 'room again')
       const after = []
       for (let i = 0; i < 25; i++) {
-        after.push(await lineSays(page))
+        after.push(await lineSays(page, NO_ROOM))
         await page.waitForTimeout(100)
       }
       const changes = after.filter((s, i) => i > 0 && s !== after[i - 1]).length
       expect(tag, 'with room again the line goes, and changes only once', after[after.length - 1] === null && changes <= 1, after)
       expect(tag, 'device full: no page errors', errors.length === 0, errors)
+      await context.close()
+    }
+
+    // A device that fills up between visits still shows the saved board: reading needs no room
+    {
+      const { context, page, errors } = await newPage(browser, size, [fillableDevice])
+      await openTree(page)
+      await openLeaf(page, 'Study for the quiz')
+      await addCard(page, size, grid, 'kept before it filled')
+      await chooseTool(page, size, 'Checklist')
+      if (!size.hasTouch) await tapAt(page, size, await emptySpot(page, grid))
+      await page.keyboard.type('Before', { delay: 5 })
+      for (const line of ['one', 'two']) {
+        await page.keyboard.press('Enter')
+        await page.keyboard.type(line, { delay: 5 })
+      }
+      await page.keyboard.press('Escape')
+      await page.waitForTimeout(300)
+      await tapOn(size, page.locator('.thing.checklist [role="checkbox"]').first())
+      await page.waitForTimeout(800)
+      await back(page)
+      const before = await tagProgress(page)
+      await page.evaluate(() => {
+        window.__full = true
+      })
+      await openLeaf(page, 'Study for the quiz')
+      await page.waitForTimeout(800)
+      const card = await hasWords(page, 'kept before it filled')
+      const ticks = await page.evaluate(() => [...document.querySelectorAll('.thing.checklist [role="checkbox"]')].map((b) => b.getAttribute('aria-checked')))
+      const says = await page.evaluate(() => [...document.querySelectorAll('.taper-dock .taper-quiet')].map((p) => p.textContent))
+      expect(tag, 'full when opened again: the saved card and the half-ticked checklist show', card && JSON.stringify(ticks) === '["true","false"]', { card, ticks })
+      expect(tag, 'full when opened again: the line says exactly that the device has no room and what was saved is safe', says.length === 1 && says[0] === NO_ROOM, says)
+      await page.screenshot({ path: `${out}/${tag}-no-room.png` })
+      await back(page)
+      const after = await tagProgress(page)
+      expect(tag, 'full when opened again: back on the tree, the tag still reads the true "1 of 2"', JSON.stringify(before) === '["1 of 2"]' && JSON.stringify(after) === '["1 of 2"]', { before, after })
+      expect(tag, 'full between visits: no page errors', errors.length === 0, errors)
+      await context.close()
+    }
+
+    // A card added while the device is full is kept once there is room again, and the line goes
+    {
+      const { context, page, errors } = await newPage(browser, size, [fillableDevice])
+      await openTree(page)
+      await openLeaf(page, 'Study for the quiz')
+      await page.evaluate(() => {
+        window.__full = true
+      })
+      await addCard(page, size, grid, 'added while full')
+      await page.waitForTimeout(2500)
+      const full = await lineSays(page, NO_ROOM)
+      await page.evaluate(() => {
+        window.__full = false
+      })
+      // A change after room returns, so the board asks again.
+      await write(page, size, grid, 'room came back')
+      const gone = []
+      for (let i = 0; i < 25; i++) {
+        gone.push(await lineSays(page, NO_ROOM))
+        await page.waitForTimeout(100)
+      }
+      expect(tag, 'a card added while full: with room again the line goes', full === NO_ROOM && gone[gone.length - 1] === null, { full, last: gone[gone.length - 1] })
+      await page.reload()
+      await page.waitForTimeout(800)
+      await page.click('.tree-tag >> nth=0')
+      await page.waitForSelector('.tree-view')
+      await page.waitForTimeout(300)
+      await openLeaf(page, 'Study for the quiz')
+      const found = await hasWords(page, 'added while full')
+      expect(tag, 'a card added while full is there after a reload', found, { found })
+      expect(tag, 'full then room: no page errors', errors.length === 0, errors)
       await context.close()
     }
 
@@ -193,7 +293,7 @@ function safeSection(h) {
       const { context, page, errors } = await newPage(browser, size, [fillableDevice, fullDevice])
       await openTree(page)
       await openLeaf(page, 'Study for the quiz')
-      expect(tag, 'a device refusing from the start: the line says the map cannot be kept', (await lineSays(page)) === CANNOT_KEEP && (await lineSays(page, TOO_SLOW)) === null, await lineSays(page))
+      expect(tag, 'a device refusing writes from the start: the saved board opens and the line says it has no room', (await lineSays(page, NO_ROOM)) === NO_ROOM && (await lineSays(page)) === null && (await lineSays(page, TOO_SLOW)) === null, await page.evaluate(() => [...document.querySelectorAll('.taper-dock .taper-quiet')].map((p) => p.textContent)))
       expect(tag, 'refused: no page errors', errors.length === 0, errors)
       await context.close()
     }

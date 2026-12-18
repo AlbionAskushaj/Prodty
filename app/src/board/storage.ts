@@ -5,12 +5,16 @@ import { boardDbName, PROBE_DB, SUMMARY_KEY } from './reset'
 
 export { SUMMARY_KEY }
 
-/** saved false means the device refused to keep it. The doc still works for this visit. */
+/** saved false means the device is not keeping changes just now. The doc still works for this visit. */
 export interface OpenBoard {
   doc: Y.Doc
   saved: boolean
-  /** Why it is not kept: the device said no, or it did not answer in time and what it holds is still there. */
+  /** The doc came from the device's store. False only for a fresh plain sheet put in its place. */
+  loaded: boolean
+  /** Why a fresh sheet stands in: the device said no, or it did not answer in time and what it holds is still there. */
   reason?: 'refused' | 'slow'
+  /** Writes the whole board to the device again. Resolves once it has landed, rejects if it does not. */
+  keepAll(): Promise<void>
   close(): Promise<void>
 }
 
@@ -18,6 +22,23 @@ export interface BoardSummary {
   done: number
   total: number
   camera?: { x: number; y: number; z: number }
+}
+
+/** y-indexeddb leaves a refused open unanswered, so ask the device ourselves first. Writes nothing. */
+function deviceAllows(): Promise<void> {
+  return new Promise((resolve, reject) => {
+    try {
+      const request = indexedDB.open(PROBE_DB)
+      request.onsuccess = () => {
+        request.result.close()
+        resolve()
+      }
+      request.onerror = () => reject(request.error)
+      request.onblocked = () => reject(new Error('blocked'))
+    } catch (error) {
+      reject(error)
+    }
+  })
 }
 
 // The probe is never the board's own database: opening that without y-indexeddb's setup would
@@ -88,13 +109,36 @@ export function askToKeep(): void {
   }
 }
 
-/** Loads what the device has kept, then makes sure the board has its basics. Never rejects. */
+/**
+ * The whole board as one write to its own store. y-indexeddb's storeState does not wait for its write
+ * to land, so this asks the device directly and hears whether it was kept.
+ */
+function writeWhole(persistence: IndexeddbPersistence, doc: Y.Doc): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const db = persistence.db
+    if (!db) return reject(new Error('not open'))
+    try {
+      const tx = db.transaction('updates', 'readwrite')
+      tx.oncomplete = () => resolve()
+      tx.onabort = () => reject(tx.error ?? new Error('not kept'))
+      tx.onerror = () => reject(tx.error ?? new Error('not kept'))
+      tx.objectStore('updates').add(Y.encodeStateAsUpdate(doc))
+    } catch (error) {
+      reject(error)
+    }
+  })
+}
+
+/**
+ * Loads what the device has kept, then makes sure the board has its basics. Never rejects. Once the
+ * saved board can be read it is always what opens: a device with no room only changes `saved`.
+ */
 export async function openBoard(boardId: string, newSeed: () => number): Promise<OpenBoard> {
   const doc = new Y.Doc()
   let persistence: IndexeddbPersistence | null = null
   let timer: ReturnType<typeof setTimeout> | undefined
   let gaveUp = false
-  // The give-up covers the probe too: a device that never answers must not leave the board blank.
+  // One give-up covers opening, loading and the write probe: a device that never answers must not leave the board blank.
   const slow = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
       gaveUp = true
@@ -102,8 +146,8 @@ export async function openBoard(boardId: string, newSeed: () => number): Promise
     }, GIVE_UP_MS)
   })
   const load = async () => {
-    await deviceKeeps()
-    // A probe that answers after the give-up must not start saving a document already let go.
+    await deviceAllows()
+    // An answer after the give-up must not start saving a document already let go.
     if (gaveUp) throw new Error('too slow')
     persistence = new IndexeddbPersistence(boardDbName(boardId), doc)
     await persistence.whenSynced
@@ -112,31 +156,43 @@ export async function openBoard(boardId: string, newSeed: () => number): Promise
   const loading = load()
   // Once the give-up has won, a late refusal has nobody to tell.
   loading.catch(() => {})
+  let kept: IndexeddbPersistence
   try {
-    const kept = await Promise.race([loading, slow])
-    clearTimeout(timer)
-    initBoard(doc, newSeed())
-    return {
-      doc,
-      saved: true,
-      async close() {
-        try {
-          await kept.destroy()
-        } catch {
-          // Nothing more can be saved; the doc is let go either way.
-        }
-        doc.destroy()
-      },
-    }
+    kept = await Promise.race([loading, slow])
   } catch {
-    // Private windows and full disks refuse. Work on a plain document and say so through `saved`.
+    // Private windows refuse, and a stuck device never answers. Work on a plain document and say so.
     clearTimeout(timer)
     const plain = new Y.Doc()
     const late = persistence as IndexeddbPersistence | null
     late?.destroy().catch(() => {})
     doc.destroy()
     initBoard(plain, newSeed())
-    return { doc: plain, saved: false, reason: gaveUp ? 'slow' : 'refused', close: async () => plain.destroy() }
+    return { doc: plain, saved: false, loaded: false, reason: gaveUp ? 'slow' : 'refused', keepAll: async () => {}, close: async () => plain.destroy() }
+  }
+  // Loaded. Whether the device takes writes just now only decides what the line says. Reading needs no room.
+  const probe = deviceKeeps()
+  probe.catch(() => {})
+  let saved = true
+  try {
+    await Promise.race([probe, slow])
+  } catch {
+    saved = false
+  }
+  clearTimeout(timer)
+  initBoard(doc, newSeed())
+  return {
+    doc,
+    saved,
+    loaded: true,
+    keepAll: () => writeWhole(kept, doc),
+    async close() {
+      try {
+        await kept.destroy()
+      } catch {
+        // Nothing more can be saved; the doc is let go either way.
+      }
+      doc.destroy()
+    },
   }
 }
 

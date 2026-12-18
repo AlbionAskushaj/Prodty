@@ -61,6 +61,8 @@ export interface BoardProps {
 const CANNOT_KEEP = 'This map cannot be kept on this device just now. It will last until you close the page.'
 /** When the device took too long to open the board: what it holds is still there for next time. */
 const TOO_SLOW = 'This is a fresh sheet and will not be kept. What you saved before is safe. Go back and open the leaf again.'
+/** The saved board is open, but the device will not take new writes. */
+const NO_ROOM = 'This device has no room just now, so new changes here will not be kept. What you saved before is safe.'
 const NOTICE_MS = 4000
 const TIDIED = 'Tidied up. Undo puts everything back.'
 const TIDY_NOTHING = 'Everything already has its room.'
@@ -120,8 +122,9 @@ export function Board(props: BoardProps): JSX.Element {
       live = false
       setOpened(null)
       if (held) {
-        // The last change may still be waiting on its debounce.
-        writeSummary(boardId, progress(held.doc))
+        // The last change may still be waiting on its debounce. A fresh sheet standing in for the
+        // saved board says nothing about it: the tree keeps its last true reading.
+        if (held.loaded) writeSummary(boardId, progress(held.doc))
         releasePictures()
         void held.close()
       }
@@ -166,7 +169,7 @@ const wideFor = (view: View) => view.w >= 760
 const frame = (box: Box, view: View, maxZoom: number) => fitClear(box, view, wideFor(view), wideFor(view) ? 24 : 12, maxZoom)
 
 function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: string; props: BoardProps }) {
-  const { doc } = board
+  const { doc, loaded } = board
   // Whether the device is keeping this board. It can fill up while the board is open, and have room again later.
   const [saved, setSaved] = useState(board.saved)
   const store = useMemo(() => createBoardView(doc), [doc])
@@ -200,14 +203,16 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
     () =>
       createMotion({
         onView: setView,
-        onStill: (cam) => writeSummary(boardId, { camera: cam }),
+        onStill: (cam) => {
+          if (loaded) writeSummary(boardId, { camera: cam })
+        },
         size: { w: window.innerWidth, h: window.innerHeight },
         frame: (step) => requestAnimationFrame(step),
         cancelFrame: (id) => cancelAnimationFrame(id),
         now: () => performance.now(),
         reducedMotion: () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
       }),
-    [boardId],
+    [boardId, loaded],
   )
   // The latest snapshot, for camera moves made outside of rendering.
   const latest = useRef(snap)
@@ -235,7 +240,9 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
     motion.place(usable ? left : home(), true)
     // Kept straight away, and after a resize: the view opened on is where it was left, even if nothing
     // moves, and the notes it framed can grow later.
-    const keep = () => writeSummary(boardId, { camera: motion.get() })
+    const keep = () => {
+      if (loaded) writeSummary(boardId, { camera: motion.get() })
+    }
     keep()
     const watch = new ResizeObserver(() => {
       const was = motion.size()
@@ -245,31 +252,44 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
     })
     watch.observe(root)
     return () => watch.disconnect()
-  }, [boardId, motion, home])
+  }, [boardId, motion, home, loaded])
   // After the first view is chosen, so he can step into it.
   const taper = useTaper({ motion, latest, snap, sizes, view, wide })
 
   // After every change: the sheet keeps its margin around the notes, and the tree view hears the progress.
   useEffect(() => {
     growSheet(doc, sheetFor(contentOf(snap, sizes), snap.meta.sheet))
+    if (!loaded) return
     const later = window.setTimeout(() => writeSummary(boardId, progress(doc)), SUMMARY_AFTER_MS)
     return () => clearTimeout(later)
-  }, [snap, doc, sizes, boardId])
-  // And once the changes pause, whether the device kept them. Only a settled answer changes what the
-  // line says, and only the answer to the latest question, so it never blinks. A board that was never
-  // kept is a plain sheet: there is nothing to ask about.
+  }, [snap, doc, sizes, boardId, loaded])
+  // And once the changes pause, whether the device takes writes. Only a settled answer changes what the
+  // line says, and only the answer to the latest question, so it never blinks. A fresh sheet standing in
+  // for the saved board is never kept: there is nothing to ask about.
   const asked = useRef(0)
+  const savedNow = useRef(saved)
+  useLayoutEffect(() => {
+    savedNow.current = saved
+  })
   useEffect(() => {
-    if (!board.saved) return
+    if (!loaded) return
     const question = ++asked.current
+    const latestOnly = (then: () => void) => () => {
+      if (question === asked.current) then()
+    }
     const later = window.setTimeout(() => {
       deviceKeeps().then(
-        () => question === asked.current && setSaved(true),
-        () => question === asked.current && setSaved(false),
+        () => {
+          if (savedNow.current) return
+          // Room again. Changes made while it was full were refused one by one, so write the whole
+          // board before the line goes. If that write fails too, the line stays.
+          board.keepAll().then(latestOnly(() => setSaved(true)), () => {})
+        },
+        latestOnly(() => setSaved(false)),
       )
     }, PROBE_AFTER_MS)
     return () => clearTimeout(later)
-  }, [snap, board.saved])
+  }, [snap, loaded, board])
 
   const notice = useCallback((text: string) => {
     setLine(text)
@@ -692,7 +712,7 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
           />
           <div className="taper-dock">
             <TaperScrap wizardName={props.wizardName} speech={props.speech} thinking={props.thinking} notice={line} place={taper.place} side={taper.side} onSize={taper.scrapSized} slot={taper.slot} onChoice={props.onSend} onGo={taper.goTo} />
-            <TaperLine wizardName={props.wizardName} thinking={props.thinking} fault={props.fault} standing={saved ? null : board.reason === 'slow' ? TOO_SLOW : CANNOT_KEEP} onSend={props.onSend} />
+            <TaperLine wizardName={props.wizardName} thinking={props.thinking} fault={props.fault} standing={saved ? null : loaded ? NO_ROOM : board.reason === 'slow' ? TOO_SLOW : CANNOT_KEEP} onSend={props.onSend} />
           </div>
           <Tools
             wide={wide}
