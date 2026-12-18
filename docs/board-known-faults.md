@@ -12,7 +12,7 @@ What is still not right on the leaf board after the final review of board step 1
 - **A kettle can land on a card.** A new kettle may be put close to a card or over it, and on a phone its handles are large beside a small kettle.
 - **An area's last row can stick out.** After Tidy up, the last row of an area can hang half outside its loop.
 - **On a phone Taper stands under the notes,** not beside them as he does on a wide screen.
-- **A card that grows can still end up under Taper on a short screen.** When a card you are writing grows onto him, he walks aside to a free spot in sight. On a phone with the keyboard up there is often no free spot big enough for him, and then he stays where he is and is drawn over the card's lower lines until he next moves.
+- **On a short phone screen with the keyboard up, Taper may stand behind the card you are writing in.** When a card you are writing grows onto him, he walks aside to a free spot in sight. With the keyboard up there is often no free spot big enough for him, and then he stays where he is. The card you are writing in is always drawn over him, so your words stay readable, but he can be hidden behind it until he next moves.
 - **When the paper glides on its own,** to show a new kettle say, Taper stays where he was and can be left half off the edge of the screen.
 - **With a long list of old leaves open,** the tree's picture shrinks noticeably on a wide screen.
 - **Far out, ink is easier to press than before.** When you have zoomed far out, a tap near a pen line picks the line, which makes it easy to catch. An area's name still wins: tapping it flies you there even when ink lies close by.

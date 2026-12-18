@@ -135,9 +135,9 @@
   cursor: default;
 }
 
-/* What is being edited is drawn over its neighbours, so its words are never hidden. Its place in the pile is kept. */
+/* What is being edited is drawn over its neighbours and over Taper, so its words are never hidden. Its place in the pile is kept. */
 .board-world > .thing.editing {
-  z-index: 1;
+  z-index: 4;
 }
 
 .thing-body {
@@ -1621,7 +1621,7 @@
   background: rgba(255, 246, 214, 0.3);
 }
 
-/* Over every thing, even one being carried; a press goes through him to the paper. */
+/* Over every thing, even one being carried, except the one being written in: the person's words win. A press goes through him to the paper. */
 .board-world > .taper {
   left: 0;
   top: 0;

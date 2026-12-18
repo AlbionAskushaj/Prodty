@@ -107,8 +107,44 @@ const taperStandsOn = (page) =>
     const controls = [...document.querySelectorAll('.board-top > *, .board-tools, .board-minimap, .board-bottom > *, .taper-line')]
       .filter((el) => meets(el.getBoundingClientRect()))
       .map((el) => el.className)
-    return { things, controls }
+    const editing = document.querySelector('.board-world > .thing.editing')?.dataset.thing.slice(0, 8) ?? null
+    return { things, controls, editing, others: things.filter((id) => id !== editing) }
   })
+
+/**
+ * Where Taper's box meets the thing being written, which of the two is drawn on top, read from pixels.
+ * Four pictures of that patch: as it is, without him, without the card, and without both.
+ * He shows in the patch if the last two differ; the card is over him if taking him away changes nothing.
+ */
+async function cardOverTaper(page) {
+  const patch = await page.evaluate(() => {
+    const me = document.querySelector('.board-world .taper-sprite')?.getBoundingClientRect()
+    const card = document.querySelector('.board-world > .thing.editing')
+    const r = (card?.querySelector(':scope > .thing-body') ?? card)?.getBoundingClientRect()
+    if (!me || !r) return null
+    // Two pixels in from the card's soft edge, where its border is part see-through.
+    const x = Math.ceil(Math.max(me.left, r.left + 2)), y = Math.ceil(Math.max(me.top, r.top + 2))
+    const w = Math.floor(Math.min(me.right, r.right - 2)) - x, h = Math.floor(Math.min(me.bottom, r.bottom - 2)) - y
+    return w > 2 && h > 2 ? { x, y, width: w, height: h } : null
+  })
+  if (!patch) return { meets: false }
+  // Nothing may move between the pictures: no blinking caret, no flicker.
+  const freeze = await page.addStyleTag({ content: '*, *::before, *::after { animation-play-state: paused !important; transition: none !important; caret-color: transparent !important }' })
+  const hide = (sel, on) => page.evaluate(([s, o]) => { document.querySelector(s).style.opacity = o ? '0' : '' }, [sel, on])
+  const shot = async () => (await page.screenshot({ clip: patch })).toString('base64')
+  const TAPER = '.board-world > .taper', CARD = '.board-world > .thing.editing'
+  await page.waitForTimeout(100)
+  const asIs = await shot()
+  await hide(TAPER, true)
+  const noTaper = await shot()
+  await hide(CARD, true)
+  const neither = await shot()
+  await hide(TAPER, false)
+  const noCard = await shot()
+  await hide(CARD, false)
+  await freeze.evaluate((el) => el.remove())
+  return { meets: true, patch, heShows: noCard !== neither, cardOver: asIs === noTaper }
+}
 
 /** Waits until the world has stopped moving: a glide or a coast has ended. */
 async function still(page) {
@@ -586,13 +622,14 @@ async function sectionWrite(browser, size) {
     // Time for him to see the card has grown onto him, and to walk aside.
     await page.waitForTimeout(1200)
     const taperNow = await taperStandsOn(page)
-    expect(tag, 'at 390x480, typing until the card grows keeps the line being written between the top buttons and the keyboard, and Taper is left on no thing and under no control', grew[grew.length - 1]?.h > grew[0]?.h && bad.length === 0 && taperNow.things.length === 0 && taperNow.controls.length === 0, { top: topButtons, foot, grew, taper: taperNow })
+    const over = await cardOverTaper(page)
+    expect(tag, 'at 390x480, typing until the card grows keeps the line being written between the top buttons and the keyboard; Taper meets no other thing and no control, and where he meets the card being written the card is drawn over him', grew[grew.length - 1]?.h > grew[0]?.h && bad.length === 0 && taperNow.others.length === 0 && taperNow.controls.length === 0 && (!over.meets || over.cardOver), { top: topButtons, foot, grew, taper: taperNow, over })
     await page.screenshot({ path: `${out}/${tag}-keyboard-grown.png` })
     await page.setViewportSize(size.viewport)
     await page.waitForTimeout(300)
     await away()
   } else {
-    // On a wide screen too: a new card he stands beside grows by twelve lines, and he is left on nothing.
+    // On a wide screen too: a new card he stands beside grows by twelve lines; he meets no other thing, and the card is over him.
     await chooseTool(page, size, 'Card')
     await tapAt(page, size, await spot())
     await page.waitForTimeout(900)
@@ -605,7 +642,8 @@ async function sectionWrite(browser, size) {
     }
     await page.waitForTimeout(1200)
     const taperNow = await taperStandsOn(page)
-    expect(tag, 'typing twelve lines into a card he stands beside leaves Taper on no thing and under no control', beside.things.length === 0 && taperNow.things.length === 0 && taperNow.controls.length === 0, { beside, taper: taperNow })
+    const over = await cardOverTaper(page)
+    expect(tag, 'typing twelve lines into a card he stands beside leaves Taper meeting no other thing and no control, and where he meets the card being written the card is drawn over him', beside.things.length === 0 && taperNow.others.length === 0 && taperNow.controls.length === 0 && (!over.meets || over.cardOver), { beside, taper: taperNow, over })
     await page.screenshot({ path: `${out}/${tag}-keyboard-grown.png` })
     await page.keyboard.press('Escape')
     await page.waitForTimeout(300)
