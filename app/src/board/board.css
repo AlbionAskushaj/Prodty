@@ -1419,6 +1419,8 @@
 }
 
 .kettle .kettle-stop {
+  scale: min(2.5, max(1, calc(1 / (var(--cam-z, 1) * var(--ks, 1)))));
+  transform-origin: 50% 0;
   min-height: 44px;
   margin-top: 8px;
   padding: 3px 20px 5px;
@@ -1432,6 +1434,9 @@
   left: 50%;
   width: 232px;
   margin-left: -116px;
+  /* Never drawn smaller on the screen than its own size: the zoom (set on the world) and the kettle's scale are taken out. */
+  scale: min(2.5, max(1, calc(1 / (var(--cam-z, 1) * var(--ks, 1)))));
+  transform-origin: 50% 0;
   display: grid;
   gap: 8px;
   padding: 14px 12px 12px;

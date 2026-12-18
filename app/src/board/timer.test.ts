@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { boiled, clampMinutes, justBoiled, label, MAX_MINUTES, MIN_MINUTES, PRESETS, remaining } from './timer'
+import { boiled, clampMinutes, label, MAX_MINUTES, MIN_MINUTES, PRESETS, remaining, setterScale, shouldSound, toWatch } from './timer'
+import type { Thing } from './types'
 
 describe('the kettle clock', () => {
   const t = 1_800_000_000_000
@@ -37,11 +38,50 @@ describe('the kettle clock', () => {
     expect(clampMinutes(24.6)).toBe(25)
     expect(clampMinutes(Number.NaN)).toBe(25)
   })
+})
 
-  it('justBoiled is true only in the moments after it boils, so a return never chimes', () => {
-    expect(justBoiled(t - 500, t)).toBe(true)
-    expect(justBoiled(t - 10_000, t)).toBe(false)
-    expect(justBoiled(t + 500, t)).toBe(false)
-    expect(justBoiled(null, t)).toBe(false)
+describe('which kettles sound', () => {
+  const t = 1_800_000_000_000
+  const kettle = (id: string, endsAt: number | null, fallen = false): Thing =>
+    ({ id, kind: 'timer', x: 0, y: 0, w: 140, scale: 1, turn: 0, layer: 0, color: 'plain', by: 'me', at: '', minutes: 1, endsAt, ...(fallen ? { fallen: { by: 'me', at: '' } } : {}) }) as Thing
+
+  it('a kettle found already boiled is never watched', () => {
+    expect(toWatch([kettle('a', t - 1), kettle('b', t)], t)).toEqual([])
+  })
+
+  it('a kettle going is watched once, to sound when its time comes', () => {
+    const [w, ...rest] = toWatch([kettle('a', t + 60_000)], t)
+    expect(rest).toEqual([])
+    expect(w.key).toBe(`a@${t + 60_000}`)
+    expect(w.delay).toBeGreaterThanOrEqual(60_000)
+    expect(shouldSound(t + 60_000, t + 60_000 + 20, w.key, new Set())).toBe(true)
+  })
+
+  it('one that boils 61 seconds late (a laptop that slept) stays silent, 59 does not', () => {
+    expect(shouldSound(t, t + 61_000, 'a@1', new Set())).toBe(false)
+    expect(shouldSound(t, t + 59_000, 'a@1', new Set())).toBe(true)
+  })
+
+  it('the same key sounds once', () => {
+    const sounded = new Set(['a@1'])
+    expect(shouldSound(t, t + 100, 'a@1', sounded)).toBe(false)
+  })
+
+  it('one stopped, fallen or with no end is not watched, so it never sounds', () => {
+    expect(toWatch([kettle('a', null), kettle('b', t + 5000, true)], t)).toEqual([])
+  })
+
+  it('two kettles boiling together are each watched', () => {
+    expect(toWatch([kettle('a', t + 5000), kettle('b', t + 5000)], t).map((w) => w.key)).toEqual([`a@${t + 5000}`, `b@${t + 5000}`])
   })
 })
+
+describe('setterScale', () => {
+  it('never draws smaller than normal size, and grows to hold it, up to a cap', () => {
+    expect(setterScale(1, 1)).toBe(1)
+    expect(setterScale(2, 1)).toBe(1)
+    expect(setterScale(0.66, 1)).toBeCloseTo(1 / 0.66)
+    expect(setterScale(0.1, 1)).toBe(2.5)
+  })
+})
+

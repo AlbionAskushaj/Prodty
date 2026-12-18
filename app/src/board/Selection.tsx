@@ -7,6 +7,7 @@ import type { Patch } from './doc'
 import { keepTurned, resizeFromCorner, scaleFromCorner, turnAbout, turnTo, widthFromSide } from './drag'
 import type { Corner, Side } from './drag'
 import { centre } from './geometry'
+import { setterScale } from './timer'
 import { AreaIcon, FallIcon, ToBackIcon, ToFrontIcon, TurnIcon } from './icons'
 import type { BoardColor, Box, Point, Thing } from './types'
 
@@ -25,8 +26,11 @@ const STALK = 34
 /** The bar keeps clear of the board's own buttons along the top and bottom. */
 const EDGE = 64
 const GAP = 10
-/** How far below a kettle its setter reaches: the gap, then the paper. */
-const SETTER_HANG = 30 + 182
+/** A kettle's setter: its gap below the kettle and its own height, in the kettle's own units. */
+const SETTER_GAP = 30
+const SETTER_H = 176
+/** The bar keeps this far in from the tool column, and from the edge. */
+const SIDE = 8
 
 const COLORS: { color: BoardColor; name: string }[] = [
   { color: 'plain', name: 'Plain' },
@@ -122,8 +126,8 @@ function reshape(handle: Handle, thing: Thing, box: Box, pointer: Point, snap: b
 }
 
 /** Where the bar goes: above what is picked out, or below when there is no room, always on the screen. */
-function barSpot(around: Box, bar: { w: number; h: number }, view: { w: number; h: number }): Point {
-  const x = Math.min(Math.max(around.x + around.w / 2 - bar.w / 2, 8), Math.max(8, view.w - 8 - bar.w))
+function barSpot(around: Box, bar: { w: number; h: number }, view: { w: number; h: number }, left = SIDE): Point {
+  const x = Math.min(Math.max(around.x + around.w / 2 - bar.w / 2, left), Math.max(left, view.w - SIDE - bar.w))
   const above = around.y - GAP - bar.h
   const below = around.y + around.h + GAP
   const lowest = view.h - EDGE - bar.h
@@ -237,10 +241,13 @@ export function Selection(props: SelectionProps): JSX.Element {
   }
   // A resting kettle's setter hangs below it (30 px of gap, about 180 of paper), so the bar keeps clear of that too.
   if (around && one?.kind === 'timer' && one.endsAt === null) {
-    const hang = (SETTER_HANG + 8) * view.cam.z * one.scale
+    const unit = view.cam.z * one.scale
+    const hang = SETTER_GAP * unit + SETTER_H * unit * setterScale(view.cam.z, one.scale) + SIDE
     around = { ...around, h: around.h + hang }
   }
-  const spot = around ? barSpot(around, bar, view) : null
+  // On a wide screen the tool column stands down the left edge, and the bar keeps clear of it.
+  const column = wide ? document.querySelector('.board-tools')?.getBoundingClientRect() : null
+  const spot = around ? barSpot(around, bar, view, column ? column.right + SIDE : SIDE) : null
   const shared = things.length > 0 && things.every((t) => t.color === things[0].color) ? things[0].color : null
   // The turn handle hangs on a thin line from the middle of the top edge.
   let stalk: { from: Point; to: Point } | null = null

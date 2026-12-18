@@ -28,6 +28,7 @@ import { Sheet } from './Sheet'
 import { openBoard, readSummary, writeSummary } from './storage'
 import type { OpenBoard } from './storage'
 import { ThingView } from './things/ThingView'
+import { useKettleChimes } from './kettleChimes'
 import { HELD, Tools } from './Tools'
 import type { BoardColor, Box, Point, StringEnd, Thing } from './types'
 import { createBoardView } from './view'
@@ -400,6 +401,12 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
     apiRef.current = api
   })
   useBoardKeys(api)
+  useKettleChimes(snap.things)
+  // What a kettle's slip needs to know of the zoom, kept where the world can pass it down. It follows the
+  // view as it trails the camera, so during a pinch it steps a few times a second and is exact when it settles.
+  useLayoutEffect(() => {
+    worldRef.current?.style.setProperty('--cam-z', String(view.cam.z))
+  }, [view.cam.z])
   usePasteAndDrop(rootRef, apiRef)
   const picker = useRef<HTMLInputElement>(null)
 

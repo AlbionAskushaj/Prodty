@@ -1,9 +1,9 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
-import type { JSX } from 'react'
-import { chime } from '../../lib/sound'
+import type { CSSProperties, JSX } from 'react'
+import { keepInView } from '../camera'
 import { useBoardRef } from '../context'
 import { setTimer } from '../doc'
-import { boiled, clampMinutes, justBoiled, label, MAX_MINUTES, MIN_MINUTES, minutesWords, PRESETS, remaining, timeNow } from '../timer'
+import { boiled, clampMinutes, label, MAX_MINUTES, MIN_MINUTES, minutesWords, PRESETS, remaining, timeNow } from '../timer'
 import type { Thing } from '../types'
 
 type TimerThing = Extract<Thing, { kind: 'timer' }>
@@ -43,9 +43,6 @@ function subscribe(listener: () => void): () => void {
 }
 const idle = () => () => {}
 const readTicks = () => ticks
-
-/** A boil that has sounded, so no remount or second look ever sounds it again. */
-const sounded = new Set<string>()
 
 /** The kettle, drawn in ink. Steam rises only once it has boiled. */
 function KettleArt({ steaming }: { steaming: boolean }): JSX.Element {
@@ -118,19 +115,25 @@ export function Timer({ thing, selected }: { thing: TimerThing; selected: boolea
   const state = endsAt === null ? 'resting' : boiled(endsAt, now) ? 'boiled' : 'going'
   useSyncExternalStore(state === 'going' ? subscribe : idle, readTicks)
 
-  // It sounds once, and only if it was seen going and boiled a moment ago, never for one found boiled.
-  const seenGoing = useRef(false)
+  // Opening the setter brings the whole slip into view, clear of the buttons at the foot of a phone.
+  const root = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (state === 'going') seenGoing.current = true
-    else if (state === 'boiled' && seenGoing.current) {
-      seenGoing.current = false
-      const key = `${id}@${endsAt}`
-      if (!sounded.has(key) && justBoiled(endsAt, timeNow())) {
-        sounded.add(key)
-        chime()
-      }
-    } else seenGoing.current = false
-  }, [state, id, endsAt])
+    if (state !== 'resting' || !selected) return
+    const slip = root.current?.querySelector('.kettle-setter')
+    const area = root.current?.closest('.board')?.getBoundingClientRect()
+    if (!root.current || !slip || !area) return
+    const b = board.current
+    const a = root.current.getBoundingClientRect()
+    const r = slip.getBoundingClientRect()
+    const from = b.toWorld(Math.min(a.left, r.left), Math.min(a.top, r.top))
+    const to = b.toWorld(Math.max(a.right, r.right), Math.max(a.bottom, r.bottom))
+    const margin = 12
+    const feet = b.wide ? margin : 72
+    const visible = { x: area.left + margin, y: area.top + margin, w: area.width - 2 * margin, h: area.height - margin - feet }
+    const cam = b.camera.get()
+    const next = keepInView(cam, { x: from.x, y: from.y, w: to.x - from.x, h: to.y - from.y }, visible)
+    if (next !== cam) void b.camera.fly(next)
+  }, [state, selected, board])
 
   const again = (e: { stopPropagation(): void }) => {
     e.stopPropagation()
@@ -139,7 +142,7 @@ export function Timer({ thing, selected }: { thing: TimerThing; selected: boolea
   }
   const left = remaining(endsAt, now)
   return (
-    <div className={`kettle ${state}`}>
+    <div ref={root} className={`kettle ${state}`} style={{ '--ks': thing.scale } as CSSProperties}>
       <KettleArt steaming={state === 'boiled'} />
       {state === 'resting' && !selected && <p className="kettle-note">{minutesWords(minutes)}</p>}
       {state === 'going' && (

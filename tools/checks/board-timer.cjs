@@ -143,8 +143,15 @@ function timerSection(h) {
     expect(tag, 'the setter shows 25 minutes', (await setter.locator('.kettle-length').textContent()).trim() === '25 minutes', await setter.locator('.kettle-length').textContent())
     const setterBox = await rectOf(page, `.thing.timer[data-thing="${id}"] .kettle-setter`)
     expect(tag, 'the setter sits wholly on the screen', setterBox.x >= 0 && setterBox.y >= 0 && setterBox.x + setterBox.w <= w && setterBox.y + setterBox.h <= hgt, setterBox)
-    const smalls = await kettle.locator('.kettle-setter button').evaluateAll((bs) => bs.map((b) => { return { name: b.getAttribute('aria-label') || b.textContent, w: b.offsetWidth, h: b.offsetHeight } }).filter((b) => b.w < 44 || b.h < 44))
-    expect(tag, 'every setter button is at least 44 px each way at normal zoom', smalls.length === 0, smalls)
+    const smalls = await kettle.locator('.kettle-setter button').evaluateAll((bs) => bs.map((b) => { const r = b.getBoundingClientRect(); return { name: b.getAttribute('aria-label') || b.textContent, w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10 } }).filter((b) => b.w < 43.5 || b.h < 43.5))
+    expect(tag, 'every setter button measures at least 44 px each way on the screen, at the default zoom', smalls.length === 0, smalls)
+    const bar = await rectOf(page, '.board-bar')
+    const overlapping = (a, b) => !!a && !!b && a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
+    expect(tag, 'the selection bar does not cover the setter', !overlapping(bar, setterBox), { bar, setterBox })
+    if (!size.hasTouch) {
+      const column = await rectOf(page, '.board-tools')
+      expect(tag, 'the selection bar keeps clear of the tool column', !overlapping(bar, column), { bar, column })
+    }
     const named = await kettle.locator('.kettle-setter button').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label') || b.textContent.trim()))
     expect(tag, 'the setter holds the four presets, less, more and Start', ['5 minutes', '15 minutes', '25 minutes', '45 minutes', 'One minute less', 'One minute more', 'Start'].every((n) => named.includes(n)), named)
     await page.screenshot({ path: `${out}/${tag}-kettle-setter.png` })
@@ -194,6 +201,8 @@ function timerSection(h) {
     expect(tag, 'Start shows the time left, 1:00', (await time.textContent())?.trim() === '1:00', await time.textContent())
     expect(tag, 'the setter is put away while it goes', (await setter.count()) === 0 && (await kettle.locator('.kettle.going').count()) === 1)
     expect(tag, 'a Stop button shows, at least 44 px at normal zoom', (await kettle.locator('.kettle-stop').evaluate((b) => b.offsetHeight)) >= 44)
+    const stopBox = await rectOf(page, `.thing.timer[data-thing="${id}"] .kettle-stop`)
+    expect(tag, 'Stop measures at least 44 px each way on the screen', stopBox.w >= 43.5 && stopBox.h >= 43.5, stopBox)
     await page.screenshot({ path: `${out}/${tag}-kettle-going.png` })
     await tapAt(page, size, await spot())
     await page.clock.fastForward(30000)
@@ -240,6 +249,8 @@ function timerSection(h) {
     const words = (await kettle.innerText()).replace(/\s+/g, ' ').trim()
     expect(tag, 'the label reads Boiled', (await time.textContent())?.trim() === 'Boiled', words)
     expect(tag, 'nothing scolds: no lateness, no exclamation, no time since', !SCOLDING.test(words), words)
+    const againBox = await rectOf(page, `.thing.timer[data-thing="${id}"] .kettle-stop`)
+    expect(tag, 'Set again measures at least 44 px each way on the screen', againBox.w >= 43.5 && againBox.h >= 43.5, againBox)
     expect(tag, 'steam is drawn', (await kettle.locator('.kettle-steam path').count()) >= 3)
     expect(tag, 'it chimed once, three notes', (await tones(page)) - tonesBefore === 3, { before: tonesBefore, after: await tones(page) })
     await page.screenshot({ path: `${out}/${tag}-kettle-boiled.png` })
@@ -274,6 +285,9 @@ function timerSection(h) {
     const kettleB = kettleOf(page, other)
     await click(kettleB.locator('.kettle-setter').getByRole('button', { name: '5 minutes', exact: true }))
     for (let i = 0; i < 4; i++) await click(kettleB.locator('.kettle-setter').getByRole('button', { name: 'One minute less' }))
+    // Stood apart, so each can be pressed
+    const standing = await rectOf(page, `.thing.timer[data-thing="${other}"]`)
+    await dragBy(page, size, cdp, await pointOn(page, other), standing.x + standing.w + 120 < w ? 130 : -130, 0, { rest: size.hasTouch ? 450 : 0 })
     await tapAt(page, size, await pointOn(page, id))
     await click(kettle.locator('.kettle-setter').getByRole('button', { name: 'Start', exact: true }))
     await tapAt(page, size, await pointOn(page, other))
@@ -286,6 +300,45 @@ function timerSection(h) {
     expect(tag, 'both are boiled', (await page.locator('.thing.timer .kettle.boiled').count()) === 2)
     expect(tag, 'each chimed once and no more', (await tones(page)) - two === 6, { before: two, after: await tones(page) })
     expect(tag, 'embers are still unchanged', (await embers(page)) === emberStart)
+
+    // A kettle that boils while it is far off the screen still sounds, once, and not again when it comes back into view
+    await tapAt(page, size, await pointOn(page, id))
+    await click(kettle.getByRole('button', { name: 'Set again', exact: true }))
+    await click(kettle.locator('.kettle-setter').getByRole('button', { name: 'Start', exact: true }))
+    await page.waitForTimeout(300)
+    const farStart = await page.evaluate(() => Date.now())
+    await tapAt(page, size, await spot())
+    const kettleOnScreen = async () => {
+      const r = await rectOf(page, `.thing.timer[data-thing="${id}"]`)
+      return !!r && r.x + r.w > 0 && r.y + r.h > 0 && r.x < w && r.y < hgt
+    }
+    // Zoomed right in, then carried far by the wheel, the kettle is further than the board draws.
+    const here = await rectOf(page, `.thing.timer[data-thing="${id}"]`)
+    await page.mouse.move(here.x + here.w / 2, here.y + here.h / 2)
+    await page.keyboard.down('Control')
+    await page.mouse.wheel(0, -139)
+    await page.keyboard.up('Control')
+    await page.waitForTimeout(200)
+    await page.mouse.wheel(0, 2400)
+    await page.clock.runFor(400)
+    await page.waitForTimeout(400)
+    expect(tag, 'the going kettle has been panned so far that it is no longer drawn', (await kettleOf(page, id).count()) === 0)
+    const farBefore = await tones(page)
+    await page.clock.fastForward(farStart + 60000 - (await page.evaluate(() => Date.now())) + 300)
+    await page.waitForTimeout(400)
+    await page.clock.runFor(500)
+    expect(tag, 'it sounded once while out of sight', (await tones(page)) - farBefore === 3, { before: farBefore, after: await tones(page) })
+    await page.mouse.wheel(0, -2400)
+    await page.clock.runFor(400)
+    await page.waitForTimeout(400)
+    await page.keyboard.down('Control')
+    await page.mouse.wheel(0, 139)
+    await page.keyboard.up('Control')
+    await page.waitForTimeout(300)
+    await page.waitForTimeout(400)
+    await page.clock.runFor(3000)
+    expect(tag, 'back in view it is steaming', (await kettle.locator('.kettle.boiled').count()) === 1 && (await kettleOnScreen()))
+    expect(tag, 'and it did not sound again', (await tones(page)) - farBefore === 3, { before: farBefore, after: await tones(page) })
 
     // A kettle that boiled while the board was closed is steaming on return, silent, saying nothing of how long ago
     await tapAt(page, size, await pointOn(page, id))
@@ -327,6 +380,27 @@ function timerSection(h) {
       expect(tag, 'and it sits wholly on the screen', !!pill && pill.x >= 0 && pill.y >= 0 && pill.x + pill.w <= w && pill.y + pill.h <= hgt, pill)
       await page.screenshot({ path: `${out}/phone-pen-down.png` })
       await page.getByRole('button', { name: /^Put the pen down$/ }).tap()
+    }
+
+    // Near the left edge the selection bar keeps off the tool column, for a kettle and for a card
+    if (!size.hasTouch) {
+      for (const [tool, name] of [['Timer', 'kettle'], ['Card', 'card']]) {
+        await tapAt(page, size, await spot())
+        await chooseTool(page, size, tool)
+        await tapAt(page, size, { x: 190, y: 380 })
+        await page.waitForTimeout(400)
+        if (!(await page.locator('.board-bar').count())) {
+          await page.keyboard.press('Escape')
+          await page.waitForTimeout(300)
+        }
+        const column = await rectOf(page, '.board-tools')
+        const barNow = await rectOf(page, '.board-bar')
+        expect(tag, `the bar for a ${name} near the left edge is on the screen`, !!barNow, barNow)
+        expect(tag, `and it keeps clear of the tool column`, !!barNow && barNow.x >= column.x + column.w, { barNow, column })
+        const covered = await page.evaluate(() => [...document.querySelectorAll('.board-dot')].slice(0, 4).map((b) => { const r = b.getBoundingClientRect(); const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return hit === b || b.contains(hit) }))
+        expect(tag, `and every colour dot can be pressed`, covered.length === 4 && covered.every(Boolean), covered)
+        if (name === 'kettle') await page.screenshot({ path: `${out}/${tag}-kettle-left-edge.png` })
+      }
     }
 
     expect(tag, 'no page errors', errors.length === 0, errors)
