@@ -35,7 +35,7 @@ export interface BoardApi {
   history: { undo(): void; redo(): void }
   editing: string | null
   edit(id: string | null): void
-  /** A short line to the person, in the quiet line at the top centre. */
+  /** A short line to the person, said on Taper's scrap for a few seconds. */
   notice(text: string): void
   /** A caret on the paper that is not yet a thing. */
   draft: { id: string; kind: 'writing' | 'link'; at: Point } | null
@@ -51,6 +51,8 @@ export interface BoardApi {
    * `exact` says the person chose the spot, as a drop does. Says a line through `notice` for any it refuses.
    */
   addPictures(files: Blob[], at?: Point, opts?: { exact?: boolean }): Promise<void>
+  /** Taper on the board. `comeIntoView` glides him into the clear part of the view if any of him is out of it. */
+  taper: { comeIntoView(): Promise<void> }
 }
 
 // Empty outside a board, which useBoard reports plainly.

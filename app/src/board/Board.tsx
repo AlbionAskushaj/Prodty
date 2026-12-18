@@ -13,6 +13,7 @@ import { FallenTray } from './FallenTray'
 import { bounds, boxOf, carried, intersects, sheetFor, turnedBounds, viewBox, within } from './geometry'
 import type { GestureHandlers } from './gestures'
 import { useGestures } from './gestures'
+import { BoardTaper } from './BoardTaper'
 import { BackIcon } from './icons'
 import { useBoardKeys } from './keys'
 import { createSizeBook } from './measure'
@@ -23,6 +24,9 @@ import { readPaste } from './paste'
 import { PICTURE_LINES, releasePictures } from './pictures'
 import { Selection } from './Selection'
 import { seedBoard } from './seed'
+import { TaperLine } from './TaperLine'
+import { TaperScrap } from './TaperScrap'
+import { useTaper, useTaperFollow } from './useTaper'
 import { MiniMap } from './MiniMap'
 import { Sheet } from './Sheet'
 import { caught, contentOf, endsOf, extentOf, lineBox, movedBy } from './strings'
@@ -47,7 +51,8 @@ export interface BoardProps {
   thinking: boolean
   fault: string | null
   onSend: (text: string) => void
-  onDone: (taskId: string) => void
+  /** Resolves once the ember has landed. */
+  onDone: (taskId: string) => void | Promise<void>
   onDrop: (taskId: string) => void
   onBack: () => void
 }
@@ -227,6 +232,8 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
     watch.observe(root)
     return () => watch.disconnect()
   }, [boardId, motion, home])
+  // After the first view is chosen, so he can step into it.
+  const taper = useTaper({ motion, latest, sizes, view, wide })
 
   // After every change: the sheet keeps its margin around the notes, and the tree view hears the progress.
   useEffect(() => {
@@ -250,6 +257,7 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
     [undo],
   )
   const { editing, edit, draft, draftThing, startDraft, place, pin, addPictures, applyTool } = usePlacing({ doc, act, camera: motion, latest, snap, setSelection, sizes, notice })
+  useTaperFollow(taper.follow, snap, editing, sizes)
   const editingNow = useRef(editing)
   useLayoutEffect(() => {
     editingNow.current = editing
@@ -346,8 +354,9 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
       place,
       pin,
       addPictures,
+      taper: taper.api,
     }),
-    [boardId, doc, undo, sizes, wide, motion, view, act, tool, picked, remove, nudge, history, editing, edit, notice, draft, startDraft, place, pin, addPictures],
+    [boardId, doc, undo, sizes, wide, motion, view, act, tool, picked, remove, nudge, history, editing, edit, notice, draft, startDraft, place, pin, addPictures, taper.api],
   )
   const apiRef = useRef(api)
   useLayoutEffect(() => {
@@ -570,7 +579,6 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
     const { w, h } = motion.size()
     void motion.fly(zoomAt(motion.get(), { x: w / 2, y: h / 2 }, factor), ZOOM_MS)
   }
-  const quiet = line ?? (saved ? null : CANNOT_KEEP)
   const closeTray = useCallback(() => setTrayOpen(false), [])
 
   // A thing being reshaped is drawn as it would be; every other thing keeps its very object.
@@ -602,6 +610,7 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
         <Surface root={rootRef} handlers={handlers} armed={wide || (tool && HELD.has(tool)) ? tool : null} shaping={!!shaping}>
           <div className="board-world" ref={worldRef}>
             <Sheet sheet={snap.meta.sheet} seed={snap.meta.seed} view={view} />
+            <BoardTaper pools={taper.pools} body={taper.body} slot={taper.setSlot} />
             {/* The world's things, over the paper, lowest layer first. */}
             {shown.map((t) => {
               const carried = !!carry?.ids.has(t.id)
@@ -640,11 +649,10 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
             canTidy={canTidy(picked.map((id) => snap.byId.get(id)).filter((t): t is Thing => !!t))}
             onTidy={() => tidyThings(pickedSet)}
           />
-          {quiet && (
-            <p className="board-notice" role="status">
-              {quiet}
-            </p>
-          )}
+          <div className="taper-dock">
+            <TaperScrap wizardName={props.wizardName} speech={props.speech} thinking={props.thinking} notice={line} place={taper.place} side={taper.side} slot={taper.slot} onChoice={props.onSend} onGo={taper.goTo} />
+            <TaperLine wizardName={props.wizardName} thinking={props.thinking} fault={props.fault} standing={saved ? null : CANNOT_KEEP} onSend={props.onSend} />
+          </div>
           <Tools
             wide={wide}
             armed={tool}
@@ -699,7 +707,7 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
  * Pictures, links and words pasted or dropped onto the board. Paste uses the paste event only. It
  * is heard on the document, not the board's root: with nothing focused the browser aims a paste at
  * the page body, which the root does not contain. Pictures always go onto the paper; with the caret
- * in a field, text and links stay in that field.
+ * in a field, text and links stay in that field, except that a lone link pasted to Taper goes onto it too.
  */
 function usePasteAndDrop(root: RefObject<HTMLDivElement | null>, board: RefObject<BoardApi>): void {
   useEffect(() => {
@@ -727,12 +735,14 @@ function usePasteAndDrop(root: RefObject<HTMLDivElement | null>, board: RefObjec
       }
       const pasted = readPaste({ files, text: data.getData('text/plain') })
       const b = board.current
+      // From Taper's line a picture or a lone link goes mid-view: the pointer is on the line.
+      const toTaper = target instanceof Element && !!target.closest('[data-taper-line]')
       if (pasted?.kind === 'pictures') {
         e.preventDefault()
-        void b.addPictures(pasted.files, pointerAt())
+        void b.addPictures(pasted.files, toTaper ? undefined : pointerAt())
         return
       }
-      if (target instanceof Element && target.closest('input, textarea, select, [contenteditable]')) return
+      if (target instanceof Element && target.closest('input, textarea, select, [contenteditable]') && !(toTaper && pasted?.kind === 'link')) return
       e.preventDefault()
       if (!pasted) {
         if (files.length > 0) b.notice(PICTURE_LINES['not-a-picture'])
@@ -740,7 +750,7 @@ function usePasteAndDrop(root: RefObject<HTMLDivElement | null>, board: RefObjec
       }
       // A link hangs from the pointer, as a card does; writing starts at it, as typing would. With no
       // pointer, the middle of the view. Either steps off what stands there, so pastes never pile.
-      const at = pointerAt()
+      const at = toTaper ? undefined : pointerAt()
       const mid = b.toWorld(b.view.w / 2, b.view.h / 2)
       if (pasted.kind === 'link') {
         const start = at ? { x: at.x - LINK_W / 2, y: at.y - 24 } : { x: mid.x - LINK_W / 2, y: mid.y - 60 }

@@ -1,20 +1,37 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Task } from '../state/types'
+import { useBoardRef } from './context'
 import { TickIcon } from './icons'
 
 interface LeafButtonProps {
   task: Task
   wide: boolean
-  onDone: (taskId: string) => void
+  /** Resolves once the ember has landed. */
+  onDone: (taskId: string) => void | Promise<void>
   onDrop: (taskId: string) => void
 }
 
-/** The leaf's own button: its name on a wide screen, a tick on a phone. It opens Done, Let it go and Not yet. */
+/**
+ * The leaf's own button: its name on a wide screen, a tick on a phone. It opens Done, Let it go and Not yet.
+ * Done brings Taper into view first, so the ember flies from here to his lantern; when it lands, a blossom.
+ */
 export function LeafButton({ task, wide, onDone, onDrop }: LeafButtonProps) {
+  const board = useBoardRef()
   const [open, setOpen] = useState(false)
+  // From Done until the ember lands.
+  const [finishing, setFinishing] = useState(false)
+  const alive = useRef(true)
   const holder = useRef<HTMLSpanElement>(null)
-  const closed = task.status !== 'open'
+  const closed = task.status !== 'open' || finishing
   const word = task.status === 'done' ? 'Finished' : task.status === 'dropped' ? 'Let go' : null
+  const blossom = task.status === 'done' && !finishing ? <img className="board-blossom" src="art/blossom.webp" alt="" draggable={false} /> : null
+
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+    }
+  }, [])
 
   // A tap anywhere else, or Escape, puts the menu away.
   useEffect(() => {
@@ -37,19 +54,33 @@ export function LeafButton({ task, wide, onDone, onDrop }: LeafButtonProps) {
     setOpen(false)
     then()
   }
+  const done = async () => {
+    setFinishing(true)
+    try {
+      await board.current.taper.comeIntoView()
+      if (alive.current) await onDone(task.id)
+    } finally {
+      if (alive.current) setFinishing(false)
+    }
+  }
 
   return (
     <span className="board-leaf" ref={holder}>
       {wide ? (
         <button
           type="button"
-          className={`pill board-leaf-name ${closed ? 'closed' : ''}`}
+          className={`pill board-leaf-name ${closed ? 'closed' : ''}${blossom ? ' bloomed' : ''}`}
           data-task={task.id}
           disabled={closed}
           aria-expanded={closed ? undefined : open}
           onClick={() => setOpen(!open)}
         >
-          {word ?? (
+          {word ? (
+            <>
+              {blossom}
+              {word}
+            </>
+          ) : (
             <>
               {task.title}
               <span className="board-caret" aria-hidden="true">▾</span>
@@ -66,14 +97,14 @@ export function LeafButton({ task, wide, onDone, onDrop }: LeafButtonProps) {
           aria-label={word ?? `${task.title}: done, let it go or not yet`}
           onClick={() => setOpen(!open)}
         >
-          <TickIcon />
+          {blossom ?? <TickIcon />}
         </button>
       )}
       {open && !closed && (
         <span className="board-menu" role="group" aria-label={task.title}>
           {!wide && <span className="board-menu-title">{task.title}</span>}
           {task.due && <span className="board-menu-due">By {task.due}</span>}
-          <button type="button" className="pill solid" onClick={() => choose(() => onDone(task.id))}>
+          <button type="button" className="pill solid" onClick={() => choose(() => void done())}>
             Done
           </button>
           <button type="button" className="pill" onClick={() => choose(() => onDrop(task.id))}>

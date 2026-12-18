@@ -198,15 +198,15 @@ export default function App() {
     }
   }
 
-  // Tapping a leaf is plain code: no thinking needed, and it works offline.
-  function finishTask(taskId: string, done: boolean) {
+  // Tapping a leaf is plain code: no thinking needed, and it works offline. Resolves once the ember lands.
+  function finishTask(taskId: string, done: boolean): Promise<void> {
     const applied = applyActions(stateRef.current, [{ type: done ? 'complete_task' : 'drop_task', taskId }])
     setState({ ...applied.state, pending: null })
     if (done) {
-      void celebrate([taskId], pick(['Well done. The ember liked that one.', 'There it goes. One less thing to carry, and a little more light.', 'Finished. The tree is glad of it, and so am I.']))
-    } else {
-      say(pick(['Let go. The branch is lighter for it.', 'Gone, and nothing lost by it.']))
+      return celebrate([taskId], pick(['Well done. The ember liked that one.', 'There it goes. One less thing to carry, and a little more light.', 'Finished. The tree is glad of it, and so am I.']))
     }
+    say(pick(['Let go. The branch is lighter for it.', 'Gone, and nothing lost by it.']))
+    return Promise.resolve()
   }
 
   /** Gives the leaf its board if it has none yet, keeps that, and shows the board. */

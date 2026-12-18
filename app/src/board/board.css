@@ -1245,36 +1245,10 @@
 }
 
 /* The one quiet line at the top: what the board needs to say, said plainly. */
-.board-notice {
-  position: absolute;
-  z-index: 6;
-  left: 50%;
-  top: max(18px, env(safe-area-inset-top, 0px));
-  transform: translateX(-50%);
-  width: max-content;
-  max-width: min(560px, calc(100% - 340px));
-  margin: 0;
-  padding: 6px 16px 8px;
-  font-size: 16px;
-  font-style: italic;
-  line-height: 1.3;
-  text-align: center;
-  color: var(--sepia);
-  background: color-mix(in srgb, var(--card) 92%, transparent);
-  border: 1px solid color-mix(in srgb, var(--sepia) 50%, transparent);
-  border-radius: 14px;
-  pointer-events: none;
-}
-
 @media (max-width: 759.98px) {
   /* The + sits in the corner, the toggle beside it. */
   .board-bottom {
     right: calc(max(12px, env(safe-area-inset-right, 0px)) + 48px);
-  }
-
-  .board-notice {
-    top: calc(max(12px, env(safe-area-inset-top, 0px)) + 56px);
-    max-width: calc(100% - 32px);
   }
 
   /* On a phone the tray rises from the bottom row, the width of the screen. */
@@ -1613,5 +1587,256 @@
 @media (hover: hover) {
   .board-minimap-areas button:hover {
     background: color-mix(in srgb, var(--gold) 55%, transparent);
+  }
+}
+
+/* ---- Taper on the board: his light, him, his scrap and his line ---- */
+
+.taper-pools {
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+
+/* Flat and hard-edged, like a wash of lighter paper. */
+.taper-pools > i {
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(255, 246, 214, 0.3);
+}
+
+/* Over every thing, even one being carried; a press goes through him to the paper. */
+.board-world > .taper {
+  left: 0;
+  top: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.taper-sprite {
+  display: block;
+  width: 100%;
+  height: 100%;
+  -webkit-user-drag: none;
+}
+
+.taper-say {
+  position: absolute;
+  left: 0;
+  width: 0;
+  height: 0;
+}
+
+.taper-scrap {
+  width: max-content;
+  max-width: 260px;
+  padding: 10px 15px 12px;
+  font-size: 20px;
+  font-style: italic;
+  line-height: 1.3;
+  color: var(--sepia);
+  background: var(--card);
+  border: 1.5px solid var(--sepia);
+  border-radius: 14px 14px 3px 14px;
+  box-shadow: 4px 4px 0 var(--sepia);
+  overflow-wrap: anywhere;
+  animation: lift 0.2s ease-out both;
+  transition: opacity 0.6s ease;
+}
+
+/* On the paper, beside his lantern: to his left, or to his right near the view's edge. */
+.taper-say > .taper-scrap {
+  position: absolute;
+  top: 0;
+  pointer-events: none;
+}
+
+.taper-say > .taper-scrap.left {
+  right: 10px;
+}
+
+.taper-say > .taper-scrap.right {
+  left: calc(101px + 10px);
+  border-radius: 14px 14px 14px 3px;
+}
+
+.taper-scrap.fading {
+  opacity: 0;
+}
+
+.taper-scrap .board-notice,
+.taper-words {
+  display: block;
+}
+
+.taper-scrap .unseen {
+  visibility: hidden;
+}
+
+.taper-scrap .thinking {
+  color: var(--sepia);
+}
+
+.taper-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  font-style: normal;
+  pointer-events: auto;
+}
+
+/* At a fixed size above his line, when he is out of sight or too small to read. Pressing it goes to him. */
+.taper-scrap.fixed {
+  width: auto;
+  max-width: none;
+  align-self: flex-start;
+  font-size: 17px;
+  pointer-events: auto;
+}
+
+.taper-go {
+  display: block;
+  width: 100%;
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+/* His line, and the quiet lines above it, at the bottom centre of a wide screen. Under the controls,
+   so the tool fan and the tray are always on top. */
+.taper-dock {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  width: min(520px, calc(100% - 480px));
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.taper-quiet {
+  align-self: center;
+  margin: 0;
+  padding: 3px 12px 4px;
+  font-size: 14px;
+  font-style: italic;
+  line-height: 1.3;
+  text-align: center;
+  color: var(--sepia);
+  background: color-mix(in srgb, var(--card) 90%, transparent);
+  border: 1px solid color-mix(in srgb, var(--sepia) 45%, transparent);
+  border-radius: 12px;
+}
+
+.board-control.taper-line {
+  position: relative;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 3px 4px 3px 14px;
+  background: var(--card);
+  border: 1.5px solid var(--sepia);
+  border-radius: 22px;
+  box-shadow: 2px 2px 0 var(--sepia);
+  pointer-events: auto;
+}
+
+.taper-line-dot {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--rust);
+  border: 1.5px solid var(--sepia);
+}
+
+.taper-line textarea {
+  flex: 1;
+  min-width: 0;
+  resize: none;
+  padding: 8px 2px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--sepia);
+  font: inherit;
+  font-size: 17px;
+  line-height: 1.2;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.taper-line textarea::placeholder {
+  color: #6b5d55;
+  font-style: italic;
+  opacity: 1;
+}
+
+.taper-send {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  color: var(--card);
+  background: var(--sepia);
+  transition: opacity 0.15s ease;
+}
+
+.taper-send:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+
+/* The leaf's blossom once its ember has landed, shown at full strength though the button is done with. */
+.board .pill.closed.bloomed {
+  opacity: 1;
+}
+
+.board-blossom {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+}
+
+.board-leaf-name .board-blossom {
+  margin: -4px 6px -4px -4px;
+  vertical-align: middle;
+}
+
+.board-round.closed .board-blossom {
+  width: 30px;
+  height: 30px;
+}
+
+@media (max-width: 759.98px) {
+  /* On a phone his line sits bottom left of the two round buttons. */
+  .taper-dock {
+    left: max(12px, env(safe-area-inset-left, 0px));
+    right: calc(max(12px, env(safe-area-inset-right, 0px)) + 100px);
+    transform: none;
+    width: auto;
+  }
+
+  /* The pen or string in hand stands above his line. */
+  .board-held.pill {
+    bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + 54px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .taper-scrap {
+    animation: none;
+    transition: none;
   }
 }

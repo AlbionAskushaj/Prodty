@@ -30,6 +30,8 @@ export function useBoardKeys(api: BoardApi): void {
       // A key that is still composing a character (Safari reports 229) belongs to the composition,
       // even Escape, which only cancels it.
       if (e.isComposing || e.keyCode === 229) return
+      // His line is not a thing: every key typed in it is its own.
+      if (e.target instanceof Element && e.target.closest('[data-own-keys]')) return
       const b = board.current
       const command = (e.ctrlKey || e.metaKey) && !e.altKey
       const letter = e.key.toLowerCase()

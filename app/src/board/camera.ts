@@ -69,6 +69,27 @@ export function keepInView(cam: Camera, box: Box, visible: Box, margin = 24): Ca
   return { x: cam.x + dx / cam.z, y: cam.y + dy / cam.z, z: cam.z }
 }
 
+/**
+ * What the controls keep for themselves at each edge of the view, in screen pixels: the leaf's buttons
+ * along the top, the tool column down a wide screen's left, the small map and zoom buttons down its
+ * right, and his line (with a phone's round buttons) along the bottom.
+ */
+const CONTROLS_ROOM = {
+  wide: { top: 64, left: 150, right: 204, bottom: 64 },
+  phone: { top: 68, left: 12, right: 12, bottom: 64 },
+}
+
+/** The part of the view no control covers, in screen pixels. What is meant to be seen goes inside it. */
+export function clearFrame(view: View, wide: boolean): Box {
+  const room = wide ? CONTROLS_ROOM.wide : CONTROLS_ROOM.phone
+  return {
+    x: room.left,
+    y: room.top,
+    w: Math.max(0, view.w - room.left - room.right),
+    h: Math.max(0, view.h - room.top - room.bottom),
+  }
+}
+
 /** Zoom moves on a log scale so a glide feels even. */
 export function between(a: Camera, b: Camera, t: number): Camera {
   if (t <= 0) return { ...a }

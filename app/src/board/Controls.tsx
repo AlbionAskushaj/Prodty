@@ -11,7 +11,7 @@ interface ControlsProps {
   onBack: () => void
   onToggle: () => void
   onZoom: (factor: number) => void
-  onDone: (taskId: string) => void
+  onDone: (taskId: string) => void | Promise<void>
   onDrop: (taskId: string) => void
 }
 

@@ -127,9 +127,9 @@ function reshape(handle: Handle, thing: Thing, box: Box, pointer: Point, snap: b
 
 /**
  * Where the bar goes: above what is picked out, or below when there is no room, always on the screen.
- * It keeps clear of `avoid`, the small map, by standing beside it or above it.
+ * It keeps clear of each box in `avoid` (the small map, Taper's line) by standing beside it or above it.
  */
-function barSpot(around: Box, bar: { w: number; h: number }, view: { w: number; h: number }, left = SIDE, avoid: Box | null = null): Point {
+function barSpot(around: Box, bar: { w: number; h: number }, view: { w: number; h: number }, left = SIDE, avoid: Box[] = []): Point {
   let x = Math.min(Math.max(around.x + around.w / 2 - bar.w / 2, left), Math.max(left, view.w - SIDE - bar.w))
   const above = around.y - GAP - bar.h
   const below = around.y + around.h + GAP
@@ -140,9 +140,10 @@ function barSpot(around: Box, bar: { w: number; h: number }, view: { w: number; 
   // Taller than the screen: whichever side has more room, kept on the screen.
   else y = around.y - EDGE > lowest - around.y - around.h ? EDGE : lowest
   y = Math.min(Math.max(y, 8), Math.max(8, view.h - 8 - bar.h))
-  if (avoid && intersects({ x, y, w: bar.w, h: bar.h }, avoid)) {
-    const beside = avoid.x - SIDE - bar.w
-    const over = avoid.y - GAP - bar.h
+  for (const box of avoid) {
+    if (!intersects({ x, y, w: bar.w, h: bar.h }, box)) continue
+    const beside = box.x - SIDE - bar.w
+    const over = box.y - GAP - bar.h
     if (beside >= left) x = beside
     else if (over >= EDGE) y = over
   }
@@ -263,7 +264,10 @@ export function Selection(props: SelectionProps): JSX.Element {
   const column = wide ? document.querySelector('.board-tools')?.getBoundingClientRect() : null
   // And the small map at the bottom right, with its list of areas.
   const map = wide ? document.querySelector('.board-minimap')?.getBoundingClientRect() : null
-  const spot = around ? barSpot(around, bar, view, column ? column.right + SIDE : SIDE, map ? { x: map.x, y: map.y, w: map.width, h: map.height } : null) : null
+  // And Taper's line along the bottom.
+  const line = document.querySelector('.taper-line')?.getBoundingClientRect()
+  const avoid = [map, line].flatMap((r) => (r ? [{ x: r.x, y: r.y, w: r.width, h: r.height }] : []))
+  const spot = around ? barSpot(around, bar, view, column ? column.right + SIDE : SIDE, avoid) : null
   const shared = things.length > 0 && things.every((t) => t.color === things[0].color) ? things[0].color : null
   // The turn handle hangs on a thin line from the middle of the top edge.
   let stalk: { from: Point; to: Point } | null = null

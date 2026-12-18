@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  MIN_ZOOM, MAX_ZOOM, toScreen, toWorld, panBy, zoomAt, fit, clampToSheet, keepInView, between, worldTransform,
+  MIN_ZOOM, MAX_ZOOM, toScreen, toWorld, panBy, zoomAt, fit, clampToSheet, keepInView, between, worldTransform, clearFrame,
   type Camera,
 } from './camera'
 
@@ -112,5 +112,19 @@ describe('camera', () => {
 
   it('worldTransform writes the css the world element needs', () => {
     expect(worldTransform({ x: 10, y: 20, z: 2 })).toBe('translate(-20px, -40px) scale(2)')
+  })
+
+  it('clearFrame on a wide screen keeps clear of the leaf buttons, the tool column, the small map and his line', () => {
+    expect(clearFrame({ w: 1440, h: 900 }, true)).toEqual({ x: 150, y: 64, w: 1440 - 150 - 204, h: 900 - 64 - 64 })
+  })
+
+  it('clearFrame on a phone keeps clear of the top buttons and the bottom row', () => {
+    expect(clearFrame({ w: 390, h: 844 }, false)).toEqual({ x: 12, y: 68, w: 390 - 24, h: 844 - 68 - 64 })
+  })
+
+  it('clearFrame never has a negative size on a tiny view', () => {
+    const f = clearFrame({ w: 100, h: 80 }, true)
+    expect(f.w).toBe(0)
+    expect(f.h).toBe(0)
   })
 })
