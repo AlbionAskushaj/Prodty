@@ -3,6 +3,7 @@
 const { chromium } = require('playwright')
 const { inkSection } = require('./board-ink.cjs')
 const { timerSection } = require('./board-timer.cjs')
+const { mapSection } = require('./board-map.cjs')
 
 const out = process.argv[2]
 const only = process.argv[3]
@@ -1680,7 +1681,8 @@ const SECTIONS = { open: sectionOpen, write: sectionWrite, arrange: sectionArran
     await sectionPaste(browser, size)
     await sectionLink(browser, size)
   }, ink: inkSection({ newPage, openTree, openLeaf, camera, still, touch, expect, out, thingsOnScreen, worldThings, pointOn, emptySpot, tapAt, dragBy, chooseTool, press, openFan, closeFan, rectOf, topAt }),
-  timer: timerSection({ newPage, openTree, openLeaf, expect, out, emptySpot, tapAt, dragBy, chooseTool, rectOf, worldThings, pointOn, savedState, touch }) }
+  timer: timerSection({ newPage, openTree, openLeaf, expect, out, emptySpot, tapAt, dragBy, chooseTool, rectOf, worldThings, pointOn, savedState, touch }),
+  map: mapSection({ newPage, openTree, openLeaf, camera, still, touch, expect, out, worldThings, pointOn, emptySpot, tapAt, dragBy, chooseTool, press, openFan, closeFan, rectOf, handleAt, pngBytes }) }
 
 ;(async () => {
   const browser = await chromium.launch()

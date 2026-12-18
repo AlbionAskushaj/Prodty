@@ -10,7 +10,7 @@ import { Controls } from './Controls'
 import { addThing, createUndo, fallThings, growSheet, patchThings, pickUp, progress, raise } from './doc'
 import type { Patch } from './doc'
 import { FallenTray } from './FallenTray'
-import { bounds, boxOf, carried, intersects, sheetFor, viewBox } from './geometry'
+import { bounds, boxOf, carried, intersects, sheetFor, turnedBounds, viewBox, within } from './geometry'
 import type { GestureHandlers } from './gestures'
 import { useGestures } from './gestures'
 import { BackIcon } from './icons'
@@ -23,6 +23,7 @@ import { readPaste } from './paste'
 import { PICTURE_LINES, releasePictures } from './pictures'
 import { Selection } from './Selection'
 import { seedBoard } from './seed'
+import { MiniMap } from './MiniMap'
 import { Sheet } from './Sheet'
 import { caught, contentOf, endsOf, extentOf, lineBox, movedBy } from './strings'
 import type { Carry, Ends, StringThing } from './strings'
@@ -31,6 +32,7 @@ import type { OpenBoard } from './storage'
 import { ThingView } from './things/ThingView'
 import { useKettleChimes } from './kettleChimes'
 import { HELD, Tools } from './Tools'
+import { canTidy, planTidy } from './tidying'
 import { STRING_HOW, useInking } from './useInking'
 import type { BoardColor, Box, Point, Thing } from './types'
 import { createBoardView } from './view'
@@ -52,6 +54,10 @@ export interface BoardProps {
 
 const CANNOT_KEEP = 'This map cannot be kept on this device just now. It will last until you close the page.'
 const NOTICE_MS = 4000
+const TIDIED = 'Tidied up. Undo puts everything back.'
+const TIDY_NOTHING = 'Everything already has its room.'
+const TIDY_CROWDED = 'An area has too little room for its things. Stretch it, or pick them out and press Tidy.'
+const TIDIED_CROWDED = 'Tidied up, but one area has too little room for its things, so they stay as they are. Undo puts everything back.'
 const SUMMARY_AFTER_MS = 400
 const ZOOM_MS = 200
 /** Nudges closer together than this are one step to undo, as the undo's own grouping is. */
@@ -75,6 +81,10 @@ function useWide(): boolean {
 const AREA_MARGIN = 48
 /** Zoomed out further than this, tapping an area's name flies to it. */
 const FLY_TO_AREA_BELOW = 0.4
+/** The toggle reads as zoomed out as far as seeing it all when the zoom is within this much of it. */
+const FAR_TOLERANCE = 1.02
+/** The tool column's width and its margin: what a wide screen's left edge keeps for it. */
+const TOOLS_ROOM = 150
 
 /** Opens the leaf's board from the device. Bare parchment shows until it is ready. */
 export function Board(props: BoardProps): JSX.Element {
@@ -151,7 +161,6 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
   const worldRef = useRef<HTMLDivElement>(null)
 
   const [view, setView] = useState(() => ({ cam: { x: 0, y: 0, z: 1 }, w: window.innerWidth, h: window.innerHeight }))
-  const [far, setFar] = useState(false)
   const [tool, setTool] = useState<ToolId | null>(null)
   const [selection, setSelection] = useState<string[]>([])
   // Things being carried, by how far in world units; and a handle's change before it is let go.
@@ -396,7 +405,7 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
       if (tapped?.kind === 'area' && motion.get().z < FLY_TO_AREA_BELOW && !e.shiftKey && !selectMore) {
         edit(null)
         setSelection([])
-        void motion.fly(fit(boxOf(tapped, sizes), motion.size(), padFor(motion.size()), 1))
+        flyToArea(tapped.id)
         return
       }
       // Ink and string have no words to write, so a second tap leaves them picked out.
@@ -518,9 +527,44 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
     setSelection([id])
   }
 
+  // The toggle always says what pressing it does next. Zoomed out as far as seeing it all, it takes you back
+  // to your notes; anywhere else, to the whole sheet. It follows the camera, so panning or zooming by hand,
+  // or a glide cut short, can never leave it saying the wrong thing.
+  const far = view.cam.z <= fit(snap.meta.sheet, view, padFor(view), 1).z * FAR_TOLERANCE
   const toggle = () => {
-    setFar(!far)
     void motion.fly(far ? home() : fit(latest.current.meta.sheet, motion.size(), padFor(motion.size()), 1))
+  }
+  const flyToArea = (id: string) => {
+    const area = latest.current.byId.get(id)
+    if (area) void motion.fly(fit(boxOf(area, sizes), motion.size(), padFor(motion.size()), 1))
+  }
+  // Tidy is only ever done when asked. One act, so one undo puts every thing back exactly.
+  const tidyThings = (ids: ReadonlySet<string> | null) => {
+    const size = motion.size()
+    const now = motion.get()
+    // Rows run no wider than the screen at full size, so a heap spreads into rows that can be read, and on a
+    // phone into a column, instead of one long line. It does not depend on the zoom, so tidying twice is the same.
+    const inset = wide ? TOOLS_ROOM : 0
+    const room = size.w - inset - padFor(size) * 2
+    const { patches, crowded } = planTidy(latest.current.things, ids, sizes, room)
+    const moved = Object.keys(patches)
+    if (moved.length === 0) {
+      notice(crowded.length > 0 ? TIDY_CROWDED : TIDY_NOTHING)
+      return
+    }
+    edit(null)
+    act(() => patchThings(doc, patches))
+    notice(crowded.length > 0 ? TIDIED_CROWDED : TIDIED)
+    // If the result reaches beyond the screen, the view widens to show it, never closer than it was, and
+    // never under the tools.
+    const after = bounds(moved.flatMap((id) => {
+      const t = latest.current.byId.get(id)
+      return t ? [turnedBounds({ ...boxOf(t, sizes), ...patches[id] }, t.turn)] : []
+    }))
+    if (after && !within(after, viewBox(now, size))) {
+      const cam = fit(after, { w: size.w - inset, h: size.h }, padFor(size), now.z)
+      void motion.fly({ ...cam, x: cam.x - inset / cam.z })
+    }
   }
   const zoom = (factor: number) => {
     const { w, h } = motion.size()
@@ -593,6 +637,8 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
             onLayer={layer}
             onRemove={() => remove(picked)}
             onNameArea={nameArea}
+            canTidy={canTidy(picked.map((id) => snap.byId.get(id)).filter((t): t is Thing => !!t))}
+            onTidy={() => tidyThings(pickedSet)}
           />
           {quiet && (
             <p className="board-notice" role="status">
@@ -612,6 +658,8 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
             trayOpen={trayOpen}
             onTray={() => setTrayOpen(!trayOpen)}
             tray={wide ? tray : null}
+            canTidy={canTidy(snap.things)}
+            onTidy={() => tidyThings(null)}
           />
           {!wide && tray}
           <input
@@ -627,6 +675,9 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
               if (files.length > 0) void addPictures(files)
             }}
           />
+          {wide && (
+            <MiniMap snap={snap} sheet={snap.meta.sheet} sizes={sizes} view={view} camera={motion} onArea={flyToArea} onHome={() => void motion.fly(home())} />
+          )}
           <Controls
             task={props.task}
             tree={props.tree}

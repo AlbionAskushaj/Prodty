@@ -6,7 +6,7 @@ interface ControlsProps {
   task: Task
   tree: Tree
   wide: boolean
-  /** True while the whole sheet is showing, so the toggle offers the way back. */
+  /** True while zoomed out as far as seeing it all, wherever the paper has been moved to: the toggle then offers the way back. */
   far: boolean
   onBack: () => void
   onToggle: () => void

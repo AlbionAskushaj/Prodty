@@ -6,9 +6,9 @@ import { useBoardRef } from './context'
 import type { Patch } from './doc'
 import { keepTurned, resizeFromCorner, scaleFromCorner, turnAbout, turnTo, widthFromSide } from './drag'
 import type { Corner, Side } from './drag'
-import { centre } from './geometry'
+import { centre, intersects } from './geometry'
 import { setterScale } from './timer'
-import { AreaIcon, FallIcon, ToBackIcon, ToFrontIcon, TurnIcon } from './icons'
+import { AreaIcon, FallIcon, TidyIcon, ToBackIcon, ToFrontIcon, TurnIcon } from './icons'
 import type { BoardColor, Box, Point, Thing } from './types'
 
 type Handle = Corner | Side | 'turn' | 'from' | 'to'
@@ -125,9 +125,12 @@ function reshape(handle: Handle, thing: Thing, box: Box, pointer: Point, snap: b
   return { x: tidy(next.x + shift.x), y: tidy(next.y + shift.y), scale: tidy(next.scale, 3) }
 }
 
-/** Where the bar goes: above what is picked out, or below when there is no room, always on the screen. */
-function barSpot(around: Box, bar: { w: number; h: number }, view: { w: number; h: number }, left = SIDE): Point {
-  const x = Math.min(Math.max(around.x + around.w / 2 - bar.w / 2, left), Math.max(left, view.w - SIDE - bar.w))
+/**
+ * Where the bar goes: above what is picked out, or below when there is no room, always on the screen.
+ * It keeps clear of `avoid`, the small map, by standing beside it or above it.
+ */
+function barSpot(around: Box, bar: { w: number; h: number }, view: { w: number; h: number }, left = SIDE, avoid: Box | null = null): Point {
+  let x = Math.min(Math.max(around.x + around.w / 2 - bar.w / 2, left), Math.max(left, view.w - SIDE - bar.w))
   const above = around.y - GAP - bar.h
   const below = around.y + around.h + GAP
   const lowest = view.h - EDGE - bar.h
@@ -136,7 +139,14 @@ function barSpot(around: Box, bar: { w: number; h: number }, view: { w: number; 
   else if (below <= lowest) y = below
   // Taller than the screen: whichever side has more room, kept on the screen.
   else y = around.y - EDGE > lowest - around.y - around.h ? EDGE : lowest
-  return { x, y: Math.min(Math.max(y, 8), Math.max(8, view.h - 8 - bar.h)) }
+  y = Math.min(Math.max(y, 8), Math.max(8, view.h - 8 - bar.h))
+  if (avoid && intersects({ x, y, w: bar.w, h: bar.h }, avoid)) {
+    const beside = avoid.x - SIDE - bar.w
+    const over = avoid.y - GAP - bar.h
+    if (beside >= left) x = beside
+    else if (over >= EDGE) y = over
+  }
+  return { x, y }
 }
 
 interface SelectionProps {
@@ -162,6 +172,10 @@ interface SelectionProps {
   onRemove(): void
   /** Draws a named loop round what is picked out. */
   onNameArea(): void
+  /** Whether two or more of what is picked out can be tidied. */
+  canTidy: boolean
+  /** Arranges what is picked out into rows, only when asked. */
+  onTidy(): void
 }
 
 /**
@@ -247,7 +261,9 @@ export function Selection(props: SelectionProps): JSX.Element {
   }
   // On a wide screen the tool column stands down the left edge, and the bar keeps clear of it.
   const column = wide ? document.querySelector('.board-tools')?.getBoundingClientRect() : null
-  const spot = around ? barSpot(around, bar, view, column ? column.right + SIDE : SIDE) : null
+  // And the small map at the bottom right, with its list of areas.
+  const map = wide ? document.querySelector('.board-minimap')?.getBoundingClientRect() : null
+  const spot = around ? barSpot(around, bar, view, column ? column.right + SIDE : SIDE, map ? { x: map.x, y: map.y, w: map.width, h: map.height } : null) : null
   const shared = things.length > 0 && things.every((t) => t.color === things[0].color) ? things[0].color : null
   // The turn handle hangs on a thin line from the middle of the top edge.
   let stalk: { from: Point; to: Point } | null = null
@@ -262,6 +278,12 @@ export function Selection(props: SelectionProps): JSX.Element {
     <button type="button" className="board-bar-button" aria-label="Name this area" onClick={props.onNameArea}>
       <AreaIcon />
       <span>Name this area</span>
+    </button>
+  )
+  const tidyButton = props.canTidy && (
+    <button type="button" className="board-bar-button" aria-label="Tidy" onClick={props.onTidy}>
+      <TidyIcon />
+      <span>Tidy</span>
     </button>
   )
   const removeButton = (
@@ -336,19 +358,29 @@ export function Selection(props: SelectionProps): JSX.Element {
             {wide && (
               <>
                 <span className="board-bar-rule" aria-hidden="true" />
+                {tidyButton}
                 {nameButton}
                 {removeButton}
               </>
             )}
           </div>
           {!wide && (
-            <div className="board-bar-row">
-              <button type="button" className="board-bar-button" aria-pressed={selectMore} onClick={props.onSelectMore}>
-                <span>Select more</span>
-              </button>
-              {nameButton}
-              {removeButton}
-            </div>
+            <>
+              <div className="board-bar-row">
+                <button type="button" className="board-bar-button" aria-pressed={selectMore} onClick={props.onSelectMore}>
+                  <span>Select more</span>
+                </button>
+                {props.canTidy ? tidyButton : nameButton}
+                {!props.canTidy && removeButton}
+              </div>
+              {/* Tidy takes a place in the second row, so the others share a third: three would not fit a narrow screen. */}
+              {props.canTidy && (
+                <div className="board-bar-row">
+                  {nameButton}
+                  {removeButton}
+                </div>
+              )}
+            </>
           )}
         </div>
       )}

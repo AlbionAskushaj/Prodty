@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { JSX, ReactNode } from 'react'
 import type { ToolId } from './context'
-import { CardIcon, ChecklistIcon, CloseIcon, FallIcon, KettleIcon, LinkIcon, PenIcon, PictureIcon, PlusIcon, RedoIcon, StringIcon, UndoIcon, WriteIcon } from './icons'
+import { CardIcon, ChecklistIcon, CloseIcon, FallIcon, KettleIcon, LinkIcon, PenIcon, PictureIcon, PlusIcon, RedoIcon, StringIcon, TidyIcon, UndoIcon, WriteIcon } from './icons'
 
 // In the spec's order.
 const TOOLS: { id: ToolId; label: string; icon: () => JSX.Element }[] = [
@@ -35,13 +35,17 @@ interface ToolsProps {
   onTray(): void
   /** The tray itself, beside the column on a wide screen. */
   tray?: ReactNode
+  /** Whether there are two things or more to tidy; Tidy up waits until there are. */
+  canTidy: boolean
+  /** Tidies the whole board, only when asked. */
+  onTidy(): void
 }
 
 /**
- * A column on the left edge of a wide screen, with Undo, Redo and the fallen tray at its foot. On a
- * phone, a round + that fans them out, with those three at the top of the fan.
+ * A column on the left edge of a wide screen, with Undo, Redo, Tidy up and the fallen tray at its foot.
+ * On a phone, a round + that fans them out, with those at the top of the fan.
  */
-export function Tools({ wide, armed, onPutDown, onChoose, canUndo, canRedo, onUndo, onRedo, fallen, trayOpen, onTray, tray }: ToolsProps): JSX.Element {
+export function Tools({ wide, armed, onPutDown, onChoose, canUndo, canRedo, onUndo, onRedo, fallen, trayOpen, onTray, tray, canTidy, onTidy }: ToolsProps): JSX.Element {
   const [open, setOpen] = useState(false)
   const fan = useRef<HTMLDivElement>(null)
 
@@ -91,6 +95,21 @@ export function Tools({ wide, armed, onPutDown, onChoose, canUndo, canRedo, onUn
       </button>
     </div>
   )
+  const tidyButton = (
+    <button
+      type="button"
+      className="pill board-tool"
+      data-tidy=""
+      disabled={!canTidy}
+      onClick={() => {
+        setOpen(false)
+        onTidy()
+      }}
+    >
+      <TidyIcon />
+      Tidy up
+    </button>
+  )
   const trayButton = fallen > 0 && (
     <button
       type="button"
@@ -114,6 +133,7 @@ export function Tools({ wide, armed, onPutDown, onChoose, canUndo, canRedo, onUn
         {buttons}
         <span className="board-tools-rule" aria-hidden="true" />
         {history}
+        {tidyButton}
         {trayButton}
         {tray}
       </div>
@@ -134,6 +154,7 @@ export function Tools({ wide, armed, onPutDown, onChoose, canUndo, canRedo, onUn
         {open && (
           <div className="board-fan-list">
             {history}
+            {tidyButton}
             {trayButton}
             {buttons}
           </div>

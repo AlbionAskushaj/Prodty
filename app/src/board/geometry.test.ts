@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { FIRST_SHEET, type Thing } from './types'
 import { createSizeBook, estimateSize } from './measure'
 import {
-  CELL, SHEET_MARGIN, boxOf, bounds, intersects, contains, centre, viewBox, sheetFor, edgePoint, carried,
+  CELL, SHEET_MARGIN, boxOf, bounds, intersects, contains, centre, viewBox, sheetFor, edgePoint, carried, within,
 } from './geometry'
 
 const base = { x: 100, y: 200, w: 300, scale: 1, turn: 0, layer: 0, color: 'plain' as const, by: 'me', at: '2026-12-17T00:00:00Z' }
@@ -77,6 +77,16 @@ describe('geometry', () => {
     expect(boxOf(t, sizes)).toEqual({ x: 100, y: 200, w: 600, h: 120 })
     sizes.set('a', { w: 300, h: 90 })
     expect(boxOf(t, sizes)).toEqual({ x: 100, y: 200, w: 600, h: 180 })
+  })
+})
+
+describe('within', () => {
+  it('is true only when the whole box lies inside the other', () => {
+    const outer = { x: 0, y: 0, w: 100, h: 100 }
+    expect(within({ x: 10, y: 10, w: 80, h: 80 }, outer)).toBe(true)
+    expect(within({ x: 0, y: 0, w: 100, h: 100 }, outer)).toBe(true)
+    expect(within({ x: 50, y: 50, w: 80, h: 10 }, outer)).toBe(false)
+    expect(within({ x: -1, y: 10, w: 10, h: 10 }, outer)).toBe(false)
   })
 })
 

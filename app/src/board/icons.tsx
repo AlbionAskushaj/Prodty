@@ -228,3 +228,26 @@ export function TurnIcon() {
     </svg>
   )
 }
+
+/** A compass rose, for the small map's corner. */
+export function CompassIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" {...stroke} strokeWidth={1.5} aria-hidden="true">
+      <circle cx="12" cy="12" r="9.5" />
+      <path d="M12 4.5l2.2 7.5L12 19.5 9.8 12z" fill="currentColor" fillOpacity="0.25" />
+      <path d="M4.5 12H19.5" />
+    </svg>
+  )
+}
+
+/** Things in tidy rows. */
+export function TidyIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" {...stroke} strokeWidth={1.7} aria-hidden="true">
+      <rect x="3.5" y="4.5" width="7" height="6" rx="1" />
+      <rect x="13.5" y="4.5" width="7" height="6" rx="1" />
+      <rect x="3.5" y="13.5" width="7" height="6" rx="1" />
+      <rect x="13.5" y="13.5" width="7" height="6" rx="1" />
+    </svg>
+  )
+}
