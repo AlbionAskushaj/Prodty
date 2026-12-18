@@ -20,17 +20,46 @@ export interface BoardSummary {
 
 // The probe is never the board's own database: opening that without y-indexeddb's setup would
 // leave it without its stores.
-/** y-indexeddb leaves a refused open unanswered, so ask the device ourselves first. */
-function deviceAllows(): Promise<void> {
+const PROBE_VERSION = 2
+const PROBE_STORE = 'probe'
+const PROBE_KEY = 'room'
+/** About 64 KB: enough that a device with no room left refuses it. */
+const PROBE_BYTES = 64 * 1024
+
+/**
+ * Whether the device keeps a write just now. y-indexeddb leaves a refused open unanswered and never says
+ * when a write fails, so ask the device ourselves: a real write, in its own transaction, kept or not.
+ * A small write can still pass while a larger one fails on a nearly full device.
+ */
+export function deviceKeeps(): Promise<void> {
   return new Promise((resolve, reject) => {
     try {
-      const request = indexedDB.open(PROBE_DB)
-      request.onsuccess = () => {
-        request.result.close()
-        resolve()
+      const request = indexedDB.open(PROBE_DB, PROBE_VERSION)
+      request.onupgradeneeded = () => {
+        const db = request.result
+        if (!db.objectStoreNames.contains(PROBE_STORE)) db.createObjectStore(PROBE_STORE)
       }
-      request.onerror = () => reject(request.error)
-      request.onblocked = () => reject(new Error('blocked'))
+      request.onerror = () => reject(request.error ?? new Error('refused'))
+      // An older tab holding the probe open makes this wait, not fail: it answers once that tab lets go.
+      request.onsuccess = () => {
+        const db = request.result
+        // A newer version elsewhere must not wait on this one.
+        db.onversionchange = () => db.close()
+        const done = (kept: boolean, error?: unknown) => {
+          db.close()
+          if (kept) resolve()
+          else reject(error ?? new Error('not kept'))
+        }
+        try {
+          const tx = db.transaction(PROBE_STORE, 'readwrite')
+          tx.oncomplete = () => done(true)
+          tx.onabort = () => done(false, tx.error)
+          tx.onerror = () => done(false, tx.error)
+          tx.objectStore(PROBE_STORE).put(new Uint8Array(PROBE_BYTES), PROBE_KEY)
+        } catch (error) {
+          done(false, error)
+        }
+      }
     } catch (error) {
       reject(error)
     }
@@ -53,7 +82,7 @@ export async function openBoard(boardId: string, newSeed: () => number): Promise
     }, GIVE_UP_MS)
   })
   const load = async () => {
-    await deviceAllows()
+    await deviceKeeps()
     // A probe that answers after the give-up must not start saving a document already let go.
     if (gaveUp) throw new Error('too slow')
     persistence = new IndexeddbPersistence(boardDbName(boardId), doc)

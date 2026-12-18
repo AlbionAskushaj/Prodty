@@ -32,7 +32,7 @@ import { MiniMap } from './MiniMap'
 import { Sheet } from './Sheet'
 import { caught, contentOf, endsOf, extentOf, lineBox, movedBy } from './strings'
 import type { Carry, Ends, StringThing } from './strings'
-import { openBoard, readSummary, writeSummary } from './storage'
+import { deviceKeeps, openBoard, readSummary, writeSummary } from './storage'
 import type { OpenBoard } from './storage'
 import { ThingView } from './things/ThingView'
 import { useKettleChimes } from './kettleChimes'
@@ -65,6 +65,8 @@ const TIDY_NOTHING = 'Everything already has its room.'
 const TIDY_CROWDED = 'An area has too little room for its things. Stretch it, or pick them out and press Tidy.'
 const TIDIED_CROWDED = 'Tidied up, but one area has too little room for its things, so they stay as they are. Undo puts everything back.'
 const SUMMARY_AFTER_MS = 400
+/** How long the board waits after the last change before asking the device whether it still keeps things. */
+const PROBE_AFTER_MS = 1000
 const ZOOM_MS = 200
 /** Nudges closer together than this are one step to undo, as the undo's own grouping is. */
 const NUDGE_RUN_MS = 500
@@ -155,7 +157,9 @@ function homeFor(snap: BoardSnapshot, sizes: SizeBook, view: View): Camera {
 const padFor = (view: View) => (view.w >= 760 ? 80 : 24)
 
 function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: string; props: BoardProps }) {
-  const { doc, saved } = board
+  const { doc } = board
+  // Whether the device is keeping this board. It can fill up while the board is open, and have room again later.
+  const [saved, setSaved] = useState(board.saved)
   const store = useMemo(() => createBoardView(doc), [doc])
   const snap = useSyncExternalStore(store.subscribe, store.getSnapshot)
   const undo = useMemo(() => createUndo(doc), [doc])
@@ -242,6 +246,21 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
     const later = window.setTimeout(() => writeSummary(boardId, progress(doc)), SUMMARY_AFTER_MS)
     return () => clearTimeout(later)
   }, [snap, doc, sizes, boardId])
+  // And once the changes pause, whether the device kept them. Only a settled answer changes what the
+  // line says, and only the answer to the latest question, so it never blinks. A board that was never
+  // kept is a plain sheet: there is nothing to ask about.
+  const asked = useRef(0)
+  useEffect(() => {
+    if (!board.saved) return
+    const question = ++asked.current
+    const later = window.setTimeout(() => {
+      deviceKeeps().then(
+        () => question === asked.current && setSaved(true),
+        () => question === asked.current && setSaved(false),
+      )
+    }, PROBE_AFTER_MS)
+    return () => clearTimeout(later)
+  }, [snap, board.saved])
 
   const notice = useCallback((text: string) => {
     setLine(text)
@@ -721,6 +740,13 @@ function usePasteAndDrop(root: RefObject<HTMLDivElement | null>, board: RefObjec
       if (e.pointerType === 'mouse') pointer = { x: e.clientX, y: e.clientY }
     }
     const pointerAt = () => (pointer ? board.current.toWorld(pointer.x, pointer.y) : undefined)
+    // A link hangs from where it was put, as a card does; with no such point, the middle of the view.
+    // It steps off what stands there, so links never pile.
+    const pinLink = (b: BoardApi, url: URL, at?: Point) => {
+      const mid = b.toWorld(b.view.w / 2, b.view.h / 2)
+      const start = at ? { x: at.x - LINK_W / 2, y: at.y - 24 } : { x: mid.x - LINK_W / 2, y: mid.y - 60 }
+      b.pin({ kind: 'link', x: 0, y: 0, w: LINK_W, url: url.href, title: '' }, { ...start, w: LINK_W, h: 120 })
+    }
 
     const paste = (e: ClipboardEvent) => {
       const target = e.target
@@ -750,31 +776,41 @@ function usePasteAndDrop(root: RefObject<HTMLDivElement | null>, board: RefObjec
         if (files.length > 0) b.notice(PICTURE_LINES['not-a-picture'])
         return
       }
-      // A link hangs from the pointer, as a card does; writing starts at it, as typing would. With no
-      // pointer, the middle of the view. Either steps off what stands there, so pastes never pile.
+      // A link hangs from the pointer; writing starts at it, as typing would. With no pointer, the middle
+      // of the view. Either steps off what stands there, so pastes never pile.
       const at = toTaper ? undefined : pointerAt()
-      const mid = b.toWorld(b.view.w / 2, b.view.h / 2)
-      if (pasted.kind === 'link') {
-        const start = at ? { x: at.x - LINK_W / 2, y: at.y - 24 } : { x: mid.x - LINK_W / 2, y: mid.y - 60 }
-        b.pin({ kind: 'link', x: 0, y: 0, w: LINK_W, url: pasted.url.href, title: '' }, { ...start, w: LINK_W, h: 120 })
-      } else {
+      if (pasted.kind === 'link') pinLink(b, pasted.url, at)
+      else {
+        const mid = b.toWorld(b.view.w / 2, b.view.h / 2)
         const start = at ? caretAt(at) : { x: mid.x - WRITING_W / 4, y: mid.y - 20 }
         b.pin({ kind: 'writing', x: 0, y: 0, w: WRITING_W, text: pasted.text }, { ...start, w: WRITING_W, h: 60 })
       }
     }
 
-    // Letting a file fall on the page would make the browser leave it for the file.
+    // Whatever is let fall on the board is the board's: left to the browser, a file or a link would take
+    // the page away. Words dragged into a field go into it, as typing would.
     const hasFiles = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files')
+    const intoField = (e: DragEvent) => !hasFiles(e) && e.target instanceof Element && !!e.target.closest('input, textarea, select, [contenteditable]')
     const over = (e: DragEvent) => {
-      if (!hasFiles(e)) return
+      if (!e.dataTransfer || intoField(e)) return
       e.preventDefault()
-      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'
+      e.dataTransfer.dropEffect = 'copy'
     }
     const drop = (e: DragEvent) => {
-      if (!hasFiles(e)) return
+      const data = e.dataTransfer
+      if (!data || intoField(e)) return
       e.preventDefault()
-      const files = [...(e.dataTransfer?.files ?? [])]
-      if (files.length > 0) void board.current.addPictures(files, board.current.toWorld(e.clientX, e.clientY), { exact: true })
+      const b = board.current
+      const at = b.toWorld(e.clientX, e.clientY)
+      if (hasFiles(e)) {
+        const files = [...data.files]
+        if (files.length > 0) void b.addPictures(files, at, { exact: true })
+        return
+      }
+      // A lone link becomes a link card, as a pasted one does. Other words are let go.
+      const links = data.getData('text/uri-list').split(/\r?\n/).filter((l) => l.trim() !== '' && !l.startsWith('#'))
+      const dropped = readPaste({ files: [], text: links.length === 1 ? links[0] : data.getData('text/plain') })
+      if (dropped?.kind === 'link') pinLink(b, dropped.url, at)
     }
 
     window.addEventListener('pointermove', track)

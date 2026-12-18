@@ -17,10 +17,24 @@ describe('ensureBoard', () => {
     const state = stateWith([task({ id: 'a' })])
     const first = ensureBoard(state, 'a')
     expect(first.boardId).toBeTruthy()
+    // The leaf's own id, so a second tab holding older state finds the same board.
+    expect(first.boardId).toBe('a')
     expect(first.state.tasks[0].boardId).toBe(first.boardId)
     const second = ensureBoard(first.state, 'a')
     expect(second.boardId).toBe(first.boardId)
     expect(second.state).toBe(first.state)
+  })
+
+  it('ensureBoard keeps a board id made before, so boards opened earlier stay reachable', () => {
+    const state = stateWith([task({ id: 'a', boardId: 'made-earlier' })])
+    const result = ensureBoard(state, 'a')
+    expect(result.boardId).toBe('made-earlier')
+    expect(result.state).toBe(state)
+  })
+
+  it('two tabs giving the same leaf a board agree on it', () => {
+    const older = stateWith([task({ id: 'a' })])
+    expect(ensureBoard(older, 'a').boardId).toBe(ensureBoard(older, 'a').boardId)
   })
 
   it('ensureBoard on an unknown task changes nothing', () => {

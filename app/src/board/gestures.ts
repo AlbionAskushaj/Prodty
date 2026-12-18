@@ -50,6 +50,8 @@ const STOPPED_MS = 100
 /** A second finger landing this soon after the first means two fingers were meant: the stroke just begun goes. */
 const PINCH_WITHIN_MS = 150
 
+/** What the wheel scrolls rather than the paper: the fallen tray, the small map's list of areas, and his line. */
+const SCROLLS_ITSELF = '.board-tray, .board-minimap-areas, .taper-line textarea'
 const CONTROLS = '.board-control, .board-picked, button, a[href], input, textarea, select, [contenteditable]'
 
 /** Empty paper is anything that is not a thing on the board or a control. */
@@ -363,6 +365,8 @@ export function useGestures(surface: RefObject<HTMLElement | null>, handlers: Ge
     }
 
     function wheel(e: WheelEvent) {
+      // Lists and fields over the paper scroll themselves. Zooming with Ctrl or Cmd held is the board's everywhere.
+      if (!e.ctrlKey && !e.metaKey && e.target instanceof Element && e.target.closest(SCROLLS_ITSELF)) return
       e.preventDefault()
       stopCoast()
       const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? el.clientHeight : 1

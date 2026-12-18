@@ -1,7 +1,8 @@
 import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { addThing, readMeta, thingsOf } from './doc'
-import { openBoard, readSummary, SUMMARY_KEY, writeSummary } from './storage'
+import { deviceKeeps, openBoard, readSummary, SUMMARY_KEY, writeSummary } from './storage'
+import { PROBE_DB } from './reset'
 
 const card = { kind: 'card' as const, x: 0, y: 0, w: 200, text: 'hello' }
 
@@ -63,6 +64,62 @@ describe('openBoard', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+/** A device that has run out of room: every write's transaction ends without keeping it. */
+function fillDevice() {
+  const put = IDBObjectStore.prototype.put
+  vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (this: IDBObjectStore, ...args: Parameters<IDBObjectStore['put']>) {
+    const request = put.apply(this, args)
+    this.transaction.abort()
+    return request
+  })
+}
+
+describe('deviceKeeps', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('resolves once a real write has been kept', async () => {
+    await expect(deviceKeeps()).resolves.toBeUndefined()
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const r = indexedDB.open(PROBE_DB)
+      r.onsuccess = () => resolve(r.result)
+      r.onerror = () => reject(r.error)
+    })
+    expect(db.version).toBe(2)
+    expect(db.objectStoreNames.length).toBe(1)
+    db.close()
+  })
+
+  it('rejects when the write fails, as on a full device', async () => {
+    fillDevice()
+    await expect(deviceKeeps()).rejects.toBeTruthy()
+  })
+
+  it('waits rather than gives up while an older tab holds the probe open', async () => {
+    // The probe as an older version of the app made it, still open in a tab that has not closed it.
+    const old = await new Promise<IDBDatabase>((resolve, reject) => {
+      indexedDB.deleteDatabase(PROBE_DB).onsuccess = () => {
+        const r = indexedDB.open(PROBE_DB, 1)
+        r.onsuccess = () => resolve(r.result)
+        r.onerror = () => reject(r.error)
+      }
+    })
+    let settled: 'kept' | 'refused' | null = null
+    const probing = deviceKeeps().then(() => (settled = 'kept'), () => (settled = 'refused'))
+    await new Promise((r) => setTimeout(r, 50))
+    expect(settled).toBeNull()
+    old.close()
+    await probing
+    expect(settled).toBe('kept')
+  })
+
+  it('openBoard says a board cannot be kept when the device will not take a write', async () => {
+    fillDevice()
+    const board = await openBoard('b5', () => 5)
+    expect(board.saved).toBe(false)
+    await board.close()
   })
 })
 

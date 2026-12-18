@@ -7,6 +7,7 @@ const { mapSection } = require('./board-map.cjs')
 const { taperSection } = require('./board-taper.cjs')
 const { treeSection } = require('./board-tree.cjs')
 const { heavySection } = require('./board-heavy.cjs')
+const { safeSection } = require('./board-safe.cjs')
 
 const out = process.argv[2]
 const only = process.argv[3]
@@ -1060,6 +1061,35 @@ async function sectionArrange(browser, size) {
   expect(tag, 'no page errors', errors.length === 0, errors)
   expect(tag, 'no request leaves the device', foreign.length === 0, foreign)
   await context.close()
+
+  // A long fallen tray scrolls with the wheel, and the paper stays where it is
+  if (!size.hasTouch) {
+    const checking = () => localStorage.setItem('prodty.check', '1')
+    const { context, page, errors } = await newPage(browser, size, [checking])
+    await openTree(page)
+    await openLeaf(page, 'Study for the quiz')
+    await page.evaluate(() => {
+      for (let i = 0; i < 8; i++) window.__board.addThing({ kind: 'card', x: 600 + i * 30, y: 600 + i * 30, w: 240, text: `fallen card ${i + 1}` })
+    })
+    await page.waitForTimeout(300)
+    await page.keyboard.press('Control+a')
+    await page.waitForTimeout(250)
+    await press(page, size, 'Remove')
+    await page.getByRole('button', { name: /^Fallen things/ }).click()
+    await page.waitForTimeout(300)
+    const list = await rectOf(page, '.board-tray ul')
+    const before = { top: await page.evaluate(() => document.querySelector('.board-tray ul').scrollTop), cam: await camera(page) }
+    await page.mouse.move(list.x + list.w / 2, list.y + list.h / 2)
+    await page.mouse.wheel(0, 200)
+    await page.waitForTimeout(400)
+    const after = { top: await page.evaluate(() => document.querySelector('.board-tray ul').scrollTop), cam: await camera(page) }
+    const rows = await page.locator('.board-tray li').count()
+    expect(tag, 'with 8 or more fallen things the wheel scrolls the tray', rows >= 8 && after.top > before.top, { rows, before: before.top, after: after.top })
+    expect(tag, 'and the paper under the tray does not move', after.cam.raw === before.cam.raw, { before: before.cam.raw, after: after.cam.raw })
+    await page.screenshot({ path: `${out}/${tag}-tray-scrolled.png` })
+    expect(tag, 'tray wheel: no page errors', errors.length === 0, errors)
+    await context.close()
+  }
 }
 
 
@@ -1687,7 +1717,8 @@ const SECTIONS = { open: sectionOpen, write: sectionWrite, arrange: sectionArran
   map: mapSection({ newPage, openTree, openLeaf, camera, still, touch, expect, out, worldThings, pointOn, emptySpot, tapAt, dragBy, chooseTool, press, openFan, closeFan, rectOf, handleAt, pngBytes }),
   taper: taperSection({ newPage, openTree, openLeaf, camera, still, touch, expect, out, savedState, emptySpot, tapAt, dragBy, chooseTool, press, openFan, closeFan, rectOf, worldThings, pointOn, pasteTools }),
   tree: treeSection({ newPage, openTree, openLeaf, expect, out, emptySpot, tapAt, doubleTap, chooseTool, thingsOnScreen, savedState }),
-  heavy: heavySection({ newPage, openTree, openLeaf, camera, still, expect, out, savedState }) }
+  heavy: heavySection({ newPage, openTree, openLeaf, camera, still, expect, out, savedState }),
+  safe: safeSection({ newPage, openTree, openLeaf, expect, out, emptySpot, doubleTap, tapAt, chooseTool, thingsOnScreen }) }
 
 ;(async () => {
   const browser = await chromium.launch()

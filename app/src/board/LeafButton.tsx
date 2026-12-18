@@ -58,7 +58,8 @@ export function LeafButton({ task, wide, onDone, onDrop }: LeafButtonProps) {
     setFinishing(true)
     try {
       await board.current.taper.comeIntoView()
-      if (alive.current) await onDone(task.id)
+      // Even when Back was pressed while he walked over: the leaf is finished, and its ember flies at the tree.
+      await onDone(task.id)
     } finally {
       if (alive.current) setFinishing(false)
     }

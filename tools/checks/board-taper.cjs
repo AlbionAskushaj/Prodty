@@ -405,6 +405,41 @@ function taperSection(h) {
     expect(tag, 'no request leaves the device', foreign.length === 0, foreign)
     await context.close()
 
+    // Done, then Back while he is still walking over: the leaf is finished all the same, and its ember lands
+    {
+      const { context, page, errors } = await newPage(browser, size)
+      const cdp2 = size.hasTouch ? await context.newCDPSession(page) : null
+      await openTree(page)
+      await openLeaf(page, 'Email the registrar')
+      const start = await him(page)
+      // Off the nearer side, so pressing Done sends him walking.
+      const dx = start.x + start.w / 2 < w / 2 ? -(start.x + start.w + 4) : w - start.x + 4
+      const step = wide ? 600 : 300
+      const n = Math.ceil(Math.abs(dx) / step)
+      for (let i = 0; i < n; i++) {
+        const from = await emptySpot(page, grid)
+        if (!from) throw new Error('no empty paper to drag')
+        await dragBy(page, size, cdp2, from, dx / n, 0)
+      }
+      await still(page)
+      const away = offScreen(await him(page))
+      const embers0 = (await savedState(page)).embers
+      await tap(page, size, page.locator('[data-task="t2"]'))
+      await page.waitForTimeout(250)
+      await tap(page, size, page.getByRole('button', { name: 'Done', exact: true }))
+      await page.waitForTimeout(100)
+      await tap(page, size, page.getByRole('button', { name: /^Back to School/ }))
+      const flew = await page.waitForSelector('.flying-ember', { timeout: 3000 }).then(() => true, () => false)
+      const landed = flew && (await page.waitForFunction(() => !document.querySelector('.flying-ember'), null, { timeout: 4000 }).then(() => true, () => false))
+      await page.waitForTimeout(300)
+      const s = await savedState(page)
+      const t2 = s.tasks.find((t) => t.id === 't2')
+      expect(tag, 'Done then Back within 300 ms: the leaf is finished', away && t2.status === 'done', { away, status: t2.status })
+      expect(tag, 'Done then Back within 300 ms: the ember flies and lands, and the embers rise by 10', landed && s.embers === embers0 + 10, { flew, landed, before: embers0, after: s.embers })
+      expect(tag, 'Done then Back: no page errors', errors.length === 0, errors)
+      await context.close()
+    }
+
     // A simulated Claude: thinking, a reply that adds a task, and choices on the scrap
     {
       const { context, page, errors } = await newPage(browser, size, [fakeClaude, pasteTools])

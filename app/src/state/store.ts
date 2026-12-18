@@ -75,12 +75,16 @@ export function doneCount(state: AppState, treeId: string): number {
   return state.tasks.filter((t) => t.treeId === treeId && t.status === 'done').length
 }
 
-/** Gives a leaf its board the first time it is wanted. After that the same state comes back. */
+/**
+ * Gives a leaf its board the first time it is wanted. After that the same state comes back. The board
+ * takes the leaf's own id, so a second tab holding older state finds the same board, never a new one.
+ */
 export function ensureBoard(state: AppState, taskId: string): { state: AppState; boardId: string | null } {
   const task = state.tasks.find((t) => t.id === taskId)
   if (!task) return { state, boardId: null }
+  // Boards made before this kept a random id of their own.
   if (task.boardId) return { state, boardId: task.boardId }
-  const boardId = newId()
+  const boardId = taskId
   return { state: { ...state, tasks: state.tasks.map((t) => (t.id === taskId ? { ...t, boardId } : t)) }, boardId }
 }
 
