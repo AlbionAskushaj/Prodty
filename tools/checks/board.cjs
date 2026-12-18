@@ -1645,12 +1645,40 @@ async function sectionPaste(browser, size) {
     }
     return out
   })
+  // Burying is about where things land, so each reading is taken with nothing picked out: the bar is
+  // passing chrome. A person lets go by tapping empty paper; with none on screen, by Escape. How many
+  // things the bar hid wholly before that is printed, so the bar's own fault stays in sight.
+  const barHid = () => page.evaluate(() => {
+    const bar = document.querySelector('.board-bar')?.getBoundingClientRect()
+    if (!bar) return 0
+    return [...document.querySelectorAll('.board-world > [data-thing]')].filter((el) => {
+      const r = el.getBoundingClientRect()
+      const x0 = Math.max(r.left, 0), y0 = Math.max(r.top, 0), x1 = Math.min(r.right, innerWidth), y1 = Math.min(r.bottom, innerHeight)
+      return x1 > x0 && y1 > y0 && x0 >= bar.left && x1 <= bar.right && y0 >= bar.top && y1 <= bar.bottom
+    }).length
+  })
+  const hidByBar = []
+  const letGoBy = []
+  const withBar = []
+  const letGo = async () => {
+    hidByBar.push(await barHid())
+    withBar.push((await buriedNow()).length)
+    const paper = await emptySpot(page, grid)
+    if (paper) await tapAt(page, size, paper)
+    else await page.keyboard.press('Escape')
+    letGoBy.push(paper ? 'tap' : 'Escape')
+    await still(page)
+    await settle()
+    return page.evaluate(() => document.querySelectorAll('.thing.selected').length)
+  }
+  const stillPicked = []
   const placements = []
   const buriedAfter = []
   for (let i = 0; i < 5; i++) {
     await page.evaluate((i) => window.__paste({ files: [{ w: 640, h: 420 + 40 * i, name: `more${i}.png`, type: 'image/png', hue: 20 + 60 * i }] }), i)
     await settle()
     placements.push(await newestWhole())
+    stillPicked.push(await letGo())
     buriedAfter.push((await buriedNow()).length)
   }
   expect(tag, 'each of five more pictures, the newest, is wholly on the screen', placements.every((p) => p && p.ok), placements)
@@ -1659,8 +1687,10 @@ async function sectionPaste(browser, size) {
   const writingNow = await newestWhole()
   console.log(`info ${tag}: things on screen with no point to see or tap after each of the five pictures: ${JSON.stringify(buriedAfter)}; things standing: ${(await thingsOnScreen(page)).length}`)
   expect(tag, 'pasted writing is wholly on the screen too', !!writingNow && writingNow.ok, writingNow)
-  const buried = await buriedNow()
   await page.screenshot({ path: `${out}/${tag}-placed-many.png` })
+  stillPicked.push(await letGo())
+  console.log(`info ${tag}: things the bar hid wholly before letting go, after each picture and the writing: ${JSON.stringify(hidByBar)}; with no point to see while still picked out: ${JSON.stringify(withBar)}; let go by ${JSON.stringify(letGoBy)}; still picked after letting go: ${JSON.stringify(stillPicked)}`)
+  const buried = await buriedNow()
   // A 390 px screen holds about twenty 320 px pictures; past that something must lie under another, so
   // the phone is held to the first extra picture, and the wide screen to all of them.
   expect(tag, 'with about twenty things standing, each still has a point that can be seen and tapped after the next picture', buriedAfter[0] === 0, buriedAfter)
