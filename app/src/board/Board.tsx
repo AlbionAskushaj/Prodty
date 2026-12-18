@@ -596,6 +596,8 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
     const seen = { x: now.x + clear.x / now.z, y: now.y + clear.y / now.z, w: clear.w / now.z, h: clear.h / now.z }
     const to = after && !within(after, seen) ? frame(after, size, now.z) : now
     if (to !== now) void motion.fly(to)
+    // He keeps off what was tidied, and in sight where the view ends up.
+    if (after) taper.tidied(after, to)
   }
   const zoom = (factor: number) => {
     const { w, h } = motion.size()

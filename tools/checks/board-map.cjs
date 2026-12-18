@@ -275,6 +275,15 @@ function mapSection(h) {
       await page.screenshot({ path: `${out}/${tag}-tidied.png` })
       const tidiedUnder = await underControls(page, newCards)
       expect(tag, 'what was tidied is framed clear of the controls', tidiedUnder.length === 0, tidiedUnder)
+      const taperOn = await page.evaluate(() => {
+        const me = document.querySelector('.board-world .taper-sprite')?.getBoundingClientRect()
+        const meets = (r) => !!me && r.width > 0 && me.left < r.right - 0.5 && r.left < me.right - 0.5 && me.top < r.bottom - 0.5 && r.top < me.bottom - 0.5
+        return {
+          things: [...document.querySelectorAll('.board-world > .thing:is(.card, .writing, .checklist, .picture, .link, .timer)')].filter((el) => meets((el.querySelector(':scope > .thing-body') ?? el).getBoundingClientRect())).map((el) => el.dataset.thing.slice(0, 8)),
+          controls: [...document.querySelectorAll('.board-top > *, .board-tools, .board-minimap, .board-bottom > *, .taper-line')].filter((el) => meets(el.getBoundingClientRect())).map((el) => el.className),
+        }
+      })
+      expect(tag, 'after Tidy up Taper stands on no thing and under no control', taperOn.things.length === 0 && taperOn.controls.length === 0, taperOn)
 
       // One undo puts every thing back exactly where it was.
       await openFan(page, size)

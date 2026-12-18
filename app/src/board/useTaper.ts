@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { RefObject } from 'react'
 import { clearFrame, toScreen } from './camera'
 import type { Camera, View } from './camera'
-import { centre, viewBox, within } from './geometry'
+import { centre, intersects, viewBox, within } from './geometry'
 import type { SizeBook } from './measure'
 import type { Motion } from './motion'
 import { contentOf, extentOf } from './strings'
@@ -46,6 +46,9 @@ const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 
 
 export const taperBox = (at: Point): Box => ({ x: at.x, y: at.y, w: TAPER_W, h: TAPER_H })
 
+const overlapArea = (a: Box, b: Box) =>
+  Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y))
+
 /** Beside a box: `gap` to its left, or to its right when the left would be off the sheet. */
 export function taperBeside(box: Box, gap: number, sheet: Box): Point {
   const y = box.y - LIFT
@@ -56,6 +59,52 @@ export function taperBeside(box: Box, gap: number, sheet: Box): Point {
 /** Where he stands when the board opens: beside the notes, or a set spot on an empty board. */
 export function taperStart(notes: Box | null, sheet: Box): Point {
   return notes ? taperBeside(notes, START_GAP, sheet) : EMPTY_START
+}
+
+/** Where he could stand beside a box, in the order tried: to its left, to its right, under its left corner. None off the sheet. */
+export function spotsBeside(box: Box, gap: number, sheet: Box): Point[] {
+  const y = box.y - LIFT
+  const all = [{ x: box.x - gap - TAPER_W, y }, { x: box.x + box.w + gap, y }, { x: box.x, y: box.y + box.h + gap }]
+  return all.filter((p) => within(taperBox(p), sheet))
+}
+
+/** Spots all over `frame` (world units), nearest `from` first: the last places to look. */
+export function spotsAcross(frame: Box, from: Point): Point[] {
+  const out: Point[] = []
+  const dx = Math.max(TAPER_W / 2, frame.w / 12)
+  const dy = Math.max(TAPER_H / 4, frame.h / 10)
+  for (let y = frame.y; y + TAPER_H <= frame.y + frame.h; y += dy) for (let x = frame.x; x + TAPER_W <= frame.x + frame.w; x += dx) out.push({ x, y })
+  return out.sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y))
+}
+
+/** How much of `things` a box covers, in world units squared. */
+const covering = (box: Box, things: Box[]) => things.reduce((sum, t) => sum + overlapArea(box, t), 0)
+
+/**
+ * Where he stands: the first of `spots` inside `frame` (the clear part of the screen, in world units)
+ * that is on none of the person's things. With none such, the one covering least of them, a spot inside
+ * the frame always before one outside it; the earlier on a tie.
+ */
+export function freeSpot(spots: Point[], things: Box[], frame: Box): Point {
+  let best = spots[0]
+  let rank = [Infinity, Infinity]
+  for (const p of spots) {
+    const box = taperBox(p)
+    const inside = within(box, frame)
+    const covered = covering(box, things)
+    if (inside && covered === 0) return p
+    const r = [inside ? 0 : 1, covered]
+    if (r[0] < rank[0] || (r[0] === rank[0] && r[1] < rank[1])) {
+      best = p
+      rank = r
+    }
+  }
+  return best
+}
+
+/** The clear part of the screen at a camera, in world units. */
+export function worldFrame(cam: Camera, clear: Box): Box {
+  return { x: cam.x + clear.x / cam.z, y: cam.y + clear.y / cam.z, w: clear.w / cam.z, h: clear.h / cam.z }
 }
 
 /** Whether all of him is inside `clear`, a box in screen pixels. */
@@ -95,23 +144,23 @@ export function scrapBox(at: Point, side: ScrapSide, size: { w: number; h: numbe
   return { x: at.x, y: at.y - ABOVE_GAP - size.h, ...size }
 }
 
-const overlapArea = (a: Box, b: Box) =>
-  Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y))
-
 /**
  * Which side of him his scrap lies on, all in world terms: the first of left, right and above that is
- * inside the clear part of the view and on none of `things`. With none such, the one that covers least.
+ * inside the clear part of the view and on none of `things`. With none such, the one that covers least,
+ * a side inside the clear part always before one outside it (under the tools, or off the screen).
  */
 export function scrapSide(at: Point, size: { w: number; h: number }, clear: Box, things: Box[]): ScrapSide {
   let best: ScrapSide = SIDES[0]
-  let least = Infinity
+  let rank = [Infinity, Infinity]
   for (const side of SIDES) {
     const box = scrapBox(at, side, size)
-    const covered = things.reduce((sum, t) => sum + overlapArea(box, t), 0)
-    if (covered === 0 && within(box, clear)) return side
-    if (covered < least) {
+    const inside = within(box, clear)
+    const covered = covering(box, things)
+    if (covered === 0 && inside) return side
+    const r = [inside ? 0 : 1, covered]
+    if (r[0] < rank[0] || (r[0] === rank[0] && r[1] < rank[1])) {
       best = side
-      least = covered
+      rank = r
     }
   }
   return best
@@ -123,8 +172,7 @@ export function scrapSide(at: Point, size: { w: number; h: number }, clear: Box,
  */
 export function scrapPlace(at: Point, cam: Camera, view: View, clear: Box, size = SCRAP_SIZE, things: Box[] = []): { place: 'world' | 'line'; side: ScrapSide } {
   const place = cam.z >= READABLE_ZOOM && within(taperBox(at), viewBox(cam, view)) ? 'world' : 'line'
-  const world = { x: cam.x + clear.x / cam.z, y: cam.y + clear.y / cam.z, w: clear.w / cam.z, h: clear.h / cam.z }
-  return { place, side: scrapSide(at, size, world, things) }
+  return { place, side: scrapSide(at, size, worldFrame(cam, clear), things) }
 }
 
 interface TaperParts {
@@ -139,6 +187,8 @@ interface TaperParts {
 
 export interface Taper {
   api: { comeIntoView(): Promise<void> }
+  /** After a tidy: he steps beside what was tidied if he stands on a thing or out of sight where the camera will be. */
+  tidied(bounds: Box, cam: Camera): void
   /** The two elements his glide moves: his light, and him with his scrap. */
   pools: RefObject<HTMLDivElement | null>
   body: RefObject<HTMLDivElement | null>
@@ -221,11 +271,29 @@ export function useTaper({ motion, latest, snap, sizes, view, wide }: TaperParts
     [paint, stop],
   )
 
+  // The person's things, as he keeps off them. Read when he moves, never per camera frame.
+  const things = useMemo(() => snap.things.flatMap((t) => (t.fallen ? [] : (extentOf(t, snap.byId, sizes) ?? []))), [snap, sizes])
+  const standing = useRef(things)
+  useLayoutEffect(() => {
+    standing.current = things
+  })
+  /** Where to stand, looking first at `spots`, then where he comes into view, then all over the clear frame. */
+  const choose = useCallback(
+    (spots: Point[], cam: Camera) => {
+      const clear = clearFrame(motion.size(), isWide.current)
+      const frame = worldFrame(cam, clear)
+      const come = comeInSpot(cam, clear)
+      return freeSpot([...spots, come, ...spotsAcross(frame, spots[0] ?? come)], standing.current, frame)
+    },
+    [motion],
+  )
+  const onAThing = (p: Point) => standing.current.some((t) => intersects(taperBox(p), t))
+
   const follow = useCallback(
     (box: Box, sheet: Box) => {
-      if (shouldFollow(at.current, box, viewBox(motion.get(), motion.size()))) void glide(taperBeside(box, FOLLOW_GAP, sheet))
+      if (shouldFollow(at.current, box, viewBox(motion.get(), motion.size()))) void glide(choose(spotsBeside(box, FOLLOW_GAP, sheet), motion.get()))
     },
-    [motion, glide],
+    [motion, glide, choose],
   )
 
   const api = useMemo(
@@ -233,11 +301,26 @@ export function useTaper({ motion, latest, snap, sizes, view, wide }: TaperParts
       comeIntoView() {
         const cam = motion.get()
         const clear = clearFrame(motion.size(), isWide.current)
-        return seenIn(at.current, cam, clear) && !arrived.current ? Promise.resolve() : glide(comeInSpot(cam, clear))
+        return seenIn(at.current, cam, clear) && !onAThing(at.current) && !arrived.current ? Promise.resolve() : glide(choose([], cam))
       },
     }),
-    [motion, glide],
+    [motion, glide, choose],
   )
+
+  // A tidy moves the things under him; he looks once they have moved.
+  const afterTidy = useRef<{ bounds: Box; cam: Camera } | null>(null)
+  const tidied = useCallback((bounds: Box, cam: Camera) => {
+    afterTidy.current = { bounds, cam }
+  }, [])
+  useEffect(() => {
+    const was = afterTidy.current
+    if (!was) return
+    afterTidy.current = null
+    const frame = worldFrame(was.cam, clearFrame(motion.size(), isWide.current))
+    const me = taperBox(at.current)
+    if (!onAThing(at.current) && within(me, frame)) return
+    void glide(choose(spotsBeside(was.bounds, FOLLOW_GAP, latest.current.meta.sheet), was.cam))
+  }, [things, motion, glide, choose, latest])
 
   const goTo = useCallback(() => {
     const cam = motion.get()
@@ -251,9 +334,8 @@ export function useTaper({ motion, latest, snap, sizes, view, wide }: TaperParts
   // Worked out as he moves, as things change and as the camera settles: never per camera frame.
   const [scrapSize, setScrapSize] = useState(SCRAP_SIZE)
   const scrapSized = useCallback((s: { w: number; h: number }) => setScrapSize((p) => (Math.abs(p.w - s.w) < 2 && Math.abs(p.h - s.h) < 2 ? p : s)), [])
-  const things = useMemo(() => snap.things.flatMap((t) => (t.fallen ? [] : (extentOf(t, snap.byId, sizes) ?? []))), [snap, sizes])
   const { place, side } = scrapPlace(spot, view.cam, view, clearFrame(view, wide), scrapSize, things)
-  return { api, pools, body, slot, setSlot, place, side, scrapSized, goTo, follow }
+  return { api, tidied, pools, body, slot, setSlot, place, side, scrapSized, goTo, follow }
 }
 
 /** What the person adds, or finishes editing, is what he goes to. */

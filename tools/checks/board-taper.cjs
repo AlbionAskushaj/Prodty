@@ -38,6 +38,20 @@ function taperSection(h) {
     )
   /** Which things his scrap lies over. */
   const under = async (page, box) => (box ? (await thingRects(page)).filter((t) => overlap(box, t)).map((t) => t.id) : ['no scrap'])
+  /** What he stands on: the person's things under him, and the controls over him. */
+  const standsOn = (page) =>
+    page.evaluate(() => {
+      const me = document.querySelector('.board-world .taper-sprite')?.getBoundingClientRect()
+      if (!me) return { things: ['no Taper'], controls: [] }
+      const meets = (r) => r.width > 0 && me.left < r.right - 0.5 && r.left < me.right - 0.5 && me.top < r.bottom - 0.5 && r.top < me.bottom - 0.5
+      const things = [...document.querySelectorAll('.board-world > .thing:is(.card, .writing, .checklist, .picture, .link, .timer)')]
+        .filter((el) => meets((el.querySelector(':scope > .thing-body') ?? el).getBoundingClientRect()))
+        .map((el) => el.dataset.thing.slice(0, 8))
+      const controls = [...document.querySelectorAll('.board-top > *, .board-tools, .board-minimap, .board-bottom > *, .taper-line')]
+        .filter((el) => meets(el.getBoundingClientRect()))
+        .map((el) => el.className)
+      return { things, controls }
+    })
   const lineField = (page) => page.locator('.taper-line textarea')
   const lineValue = (page) => lineField(page).inputValue()
   /** What the scrap shows, and where. */
@@ -243,6 +257,8 @@ function taperSection(h) {
     }
     expect(tag, 'after a card is added 3000 px away, within 1.5 s he stands within 400 px of it', !!fresh && !!near, { fresh, near, him: await him(page), card: await rectOf(page, `[data-thing="${fresh}"]`) })
     await page.waitForTimeout(800)
+    const followed = await standsOn(page)
+    expect(tag, 'where he follows to he stands on no thing and under no control', followed.things.length === 0 && followed.controls.length === 0, followed)
     await page.keyboard.press('Escape')
     await page.waitForTimeout(200)
 
@@ -325,6 +341,8 @@ function taperSection(h) {
     expect(tag, 'the embers rise by 10', s1.embers === embers0 + 10, { before: embers0, after: s1.embers })
     expect(tag, 'the board is still showing', end.board)
     expect(tag, 'the leaf button shows the blossom and reads Finished', end.blossom && /Finished/.test(end.name), end)
+    const doneOn = await standsOn(page)
+    expect(tag, 'where Done brings him he stands on no thing and under no control', doneOn.things.length === 0 && doneOn.controls.length === 0, doneOn)
     await page.screenshot({ path: `${out}/${tag}-taper-done.png` })
     // The selection bar keeps off his line, even for a card taller than the screen with its foot near the bottom
     await chooseTool(page, size, 'Card')

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { comeInSpot, firstSpot, scrapBox, scrapPlace, scrapSide, seenIn, shouldFollow, TAPER_H, TAPER_W, taperBeside, taperBox, taperStart } from './useTaper'
+import { comeInSpot, firstSpot, freeSpot, scrapBox, scrapPlace, scrapSide, seenIn, shouldFollow, spotsAcross, spotsBeside, TAPER_H, TAPER_W, taperBeside, taperBox, taperStart, worldFrame } from './useTaper'
 
 const SHEET = { x: -1600, y: -1600, w: 4000, h: 3200 }
 
@@ -130,6 +130,71 @@ describe('his scrap keeps off the person\'s things', () => {
     const clear = { x: 150, y: 64, w: 1086, h: 772 }
     const cam = { x: 100, y: 0, z: 2 }
     expect(scrapPlace({ x: 500, y: 100 }, cam, view, clear, size, []).side).toBe('left')
-    expect(scrapPlace({ x: 500, y: 100 }, cam, view, clear, size, [{ x: 200, y: 100, w: 290, h: 100 }]).side).toBe('right')
+  })
+
+  it('with no free place, one inside the clear frame wins over one outside it, even covering more', () => {
+    // As above: his left is in the frame but on a thing; his right and his head run out of the frame.
+    const view = { w: 1440, h: 900 }
+    const clear = { x: 150, y: 64, w: 1086, h: 772 }
+    const cam = { x: 100, y: 0, z: 2 }
+    expect(scrapPlace({ x: 500, y: 100 }, cam, view, clear, size, [{ x: 200, y: 100, w: 290, h: 100 }]).side).toBe('left')
+    // Under the tool column a side covers nothing, and still loses to one in the frame that covers a little.
+    const frame = { x: 400, y: -1000, w: 3000, h: 3000 }
+    const things = [{ x: 711, y: 224, w: 20, h: 20 }, { x: 600, y: 92, w: 20, h: 20 }]
+    expect(scrapSide(at, size, frame, things)).toBe('right')
+  })
+})
+
+describe('where he goes to stand', () => {
+  const frame = { x: 0, y: 0, w: 2000, h: 1500 }
+  const box = { x: 800, y: 400, w: 240, h: 100 }
+
+  it('beside a box: its left, its right, then under its left corner', () => {
+    expect(spotsBeside(box, 60, SHEET)).toEqual([
+      { x: 800 - 60 - TAPER_W, y: 380 },
+      { x: 800 + 240 + 60, y: 380 },
+      { x: 800, y: 400 + 100 + 60 },
+    ])
+  })
+
+  it('never off the sheet', () => {
+    const edge = { x: -1590, y: 0, w: 240, h: 100 }
+    expect(spotsBeside(edge, 60, SHEET).every((p) => p.x >= SHEET.x)).toBe(true)
+    expect(spotsBeside(edge, 60, SHEET)).toHaveLength(2)
+  })
+
+  it('takes the first spot on no thing and inside the clear frame', () => {
+    const spots = spotsBeside(box, 60, SHEET)
+    expect(freeSpot(spots, [box], frame)).toEqual(spots[0])
+  })
+
+  it('passes over a spot on a thing', () => {
+    const spots = spotsBeside(box, 60, SHEET)
+    const onLeft = { x: 600, y: 380, w: 200, h: 100 }
+    expect(freeSpot(spots, [box, onLeft], frame)).toEqual(spots[1])
+  })
+
+  it('passes over a spot under the tools, outside the clear frame', () => {
+    const spots = spotsBeside(box, 60, SHEET)
+    const clear = { x: 700, y: 0, w: 1300, h: 1500 }
+    expect(freeSpot(spots, [box], clear)).toEqual(spots[1])
+  })
+
+  it('with every spot on a thing, takes the one covering least, inside the frame before outside', () => {
+    const spots = [{ x: 0, y: 0 }, { x: 500, y: 0 }, { x: 5000, y: 0 }]
+    const things = [{ x: 0, y: 0, w: 101, h: 200 }, { x: 500, y: 0, w: 20, h: 20 }]
+    expect(freeSpot(spots, things, frame)).toEqual({ x: 500, y: 0 })
+  })
+
+  it('looks all over the frame, nearest first, when beside is no good', () => {
+    const across = spotsAcross(frame, { x: 900, y: 700 })
+    expect(across.length).toBeGreaterThan(20)
+    expect(across.every((p) => p.x >= frame.x && p.y >= frame.y && p.x + TAPER_W <= frame.x + frame.w && p.y + TAPER_H <= frame.y + frame.h)).toBe(true)
+    const d = (p: { x: number; y: number }) => Math.hypot(p.x - 900, p.y - 700)
+    expect(d(across[0])).toBeLessThanOrEqual(d(across[across.length - 1]))
+  })
+
+  it('reads the clear frame in world terms at a camera', () => {
+    expect(worldFrame({ x: 100, y: 50, z: 2 }, { x: 150, y: 64, w: 1086, h: 772 })).toEqual({ x: 175, y: 82, w: 543, h: 386 })
   })
 })
