@@ -126,6 +126,18 @@ These are small, known, and left on purpose. Each is one line; the reference aft
 - The fast-pan check gives text things low heights, so a thing barely on screen could be late without being counted; pans are made with the wheel, not a finger; the standard pan's frame numbers join two halves around a screenshot. (125)
 - The board's refresh while moving has no minimum gap, so above about 8,000 px a second React can render every frame; it also refreshes when zooming in, where nothing new shows. (127)
 
+**Found while the final fixes were reviewed**
+- The room check closes its database when another tab resets the app mid-check, so the "no room" line can show wrongly until the next pause in changes.
+- When room returns, the whole-board write adds one row that y-indexeddb's own count does not know about, so its tidying of old rows happens one write late. Harmless.
+- The open check (`deviceAllows`) opens the probe database without a version, which creates it if it is missing. On a full device where that database is missing but a board is saved, the board could still open as a fresh "cannot be kept" sheet. Unlikely: every board open creates it, and starting over deletes both together.
+- A board made before leaf ids became board ids keeps its old random id, and a tab left open from before that change can still orphan it in the old way.
+- Starting over (`resetAll`) does not delete the board databases of tasks that have no stored board id.
+- The card being written is drawn over Taper's on-paper scrap as well as over him, where they meet.
+- Far out, an area's name wins over ink lying on it, but not over a string's wider press margin.
+- The wide check "typing twelve lines into a card he stands beside" passed before the code changed, so on a wide screen Taper stepping aside, and the card being drawn over him, are not proven by a check; the phone check proves both.
+- The full-device stand-in in `board-safe.cjs` cannot make the whole-board write fail in the browser; that case is covered by a unit test only.
+- A real mouse drag in the headless browser never navigates away, so the drop lines check that the drop was cancelled rather than that the page stayed.
+
 **The checks and the size of files**
 - board.cjs's "Back to" button search also matches the "Back to my notes" toggle. (42)
 - Board.tsx is now 863 lines; its string helpers and its inking could move to their own files. (77)
