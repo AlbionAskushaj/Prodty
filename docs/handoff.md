@@ -8,6 +8,15 @@ Prodty is a productivity app for someone who cannot follow a schedule. They type
 
 Stage 1 of `plan.md` is built as a hosted preview. The owner's verdict: the look is right, but stage 1 is not complete, because the wizard does not yet understand them reliably. **The agreed next focus is the AI, before stage 2 or loot.**
 
+## The order the owner chose
+
+1. **Board step 1** (a board behind every leaf, on your own device): built. See "The leaf board" below.
+2. **The AI work** already described in "Next: make the AI solid".
+3. **Board step 2**: a server on Render with login and a Postgres database, so boards are saved to the account and not just this browser.
+4. **Board step 3**: sharing a board with guests.
+
+Until step 2, a board lives only in the browser it was made in. Another browser, another device or cleared site data starts without it.
+
 ## Read in this order
 
 | File | What it gives you |
@@ -38,6 +47,50 @@ All of this was driven in a headless browser at phone and desktop sizes with no 
 
 **Not checked:** how real Claude performs. In the preview it runs only on the owner's account in their browser, so every Claude test so far used a simulated reply. Sounds were never heard, only confirmed to load.
 
+## The leaf board (step 1)
+
+Tapping a leaf opens its board: an endless sheet of aged parchment where the owner can write, pin cards, checklists, pictures and links, draw, tie string, name areas and set a timer. Taper stands on it. The design is `docs/superpowers/specs/2026-12-17-leaf-board-design.md`, and the look is `docs/superpowers/specs/leaf-board-mockup.html`. The code is in `app/src/board/` (see `app/README.md`).
+
+**How it was checked.** The unit tests (`npm test` in `app/`) and the browser checks in `tools/checks/board.cjs`, at a wide screen (1440 by 900, mouse) and a phone (390 by 844, touch). Every screenshot was looked at beside the mockup. The sections are open, write, arrange, paste, ink, timer, map, taper, tree and heavy. The older four checks (walkthrough, features, capture, motion) still pass.
+
+**A heavy board.** The `heavy` section puts 500 things on one board (300 cards and writings, 100 checklists, 50 pen strokes, 50 pictures sharing one stored picture), closes it, and opens it cold from the tree. It slows the processor four times. That is a desktop processor made slower to stand in for a mid-range phone; it was **not tried on a real phone**. The limits are: open in under 1000 ms, a two second pan with a median frame of 20 ms or less and a 95th percentile of 34 ms or less, and fewer than 200 things in the page at normal zoom. Three runs gave:
+
+| Run | Size | Open | Median frame | 95th percentile | Things in the page |
+|---|---|---|---|---|---|
+| 1 | wide | 390 ms | 16.7 ms | 16.8 ms | 190 |
+| 1 | phone | 387 ms | 16.7 ms | 16.8 ms | 81 |
+| 2 | wide | 400 ms | 16.7 ms | 16.8 ms | 190 |
+| 2 | phone | 307 ms | 16.7 ms | 16.8 ms | 81 |
+| 3 | wide | 404 ms | 16.7 ms | 33.3 ms | 190 |
+| 3 | phone | 327 ms | 16.7 ms | 16.7 ms | 81 |
+
+Two of these sit close to a limit. The wide 95th percentile in run 3 (33.3 of 34 ms) and the 190 things on a wide screen (of 200) are within 10% of their limits. A one-frame slip would break the first. Nothing was loosened to get here.
+
+Two real causes were found and fixed on the way. The camp's light eased out for nearly two seconds after a board opened, and every thing on the board was restyled on every frame of that. And a wide screen drew a whole extra screen of things on every side of the view; it now draws a little less (a phone keeps the larger margin).
+
+**For the checks only.** With `localStorage['prodty.check']` set to `1`, the open board's document and its `addThing` and `patchThings` are reachable as `window.__board`. It is never set otherwise, and a check line confirms it is absent in a normal run.
+
+## What the owner should try on real devices
+
+None of this could be checked in the cloud container. Please try it, on the hosted preview or on a build run at home, and say what you see:
+
+- **Pasting a picture** with Cmd+V on a laptop, and from the phone (copy a picture, then paste into the board). Does it appear on the board? In the hosted preview the page may refuse it. If so, the design's answer is to move the app to a free static site on Render, which needs the owner to make the account.
+- **Writing with the phone keyboard open.** When you write on the board, does the keyboard cover Taper's line, or the thing you are writing?
+- **Drawing** with a finger, and with a stylus. Does the line follow the pen, and does it feel smooth?
+- **A big photo** (about 12 MB) from the phone's camera roll. It should be shrunk and pinned. Does it take long, and does it look right?
+- **Taper's walk on the phone.** How does it look when he walks to a new thing on a small screen?
+- **A board with a lot on it** on the phone itself. The 500-thing test used a slowed desktop processor, not a real phone.
+
+## Small faults left for after the final review
+
+These are known and small. They are recorded in the final review's list (kept with the build notes for board step 1, in `.superpowers/sdd/2026-12-17-leaf-board-step-1/`), where the fixing is tracked. The ones the owner may notice:
+
+- Pressing Back within a moment of pressing Done can lose the Done. Waiting for the leaf to say "Finished" first avoids it.
+- On a phone, the first card can sit under the top buttons after "See it all" or Tidy.
+- Taper can end up standing on a card.
+- Tidy up makes one column on a phone and rows on a wide screen. It looks different between the two.
+- The selection handles show only when one thing is selected, not when several are.
+
 ## The hosted preview
 
 - Address: https://claude.ai/artifact/FY3VB23PG6byPQkGSv9Di7 (private to the owner).
@@ -48,8 +101,12 @@ To republish after a change:
 
 1. `npm run build` in `app/`.
 2. `python3 tools/preview_page.py <page file path>` from the repository root. It writes the page file and prints the files to send.
-3. Publish that page file to the address above with `root` set to `app/dist` and the printed files. From a new conversation, read the artifact first and pass its address as `url`, or a second page is created.
+3. Publish that page file to the address above with the printed files and `root` set to the **absolute** path of `app/dist` (for example `/home/user/Prodty/app/dist`). A relative path was resolved from the wrong place. From a new conversation, read the artifact first and pass its address as `url`, or a second page is created.
 4. Pass old hashed `assets/index-*.css` and `.js` names as `null` to remove them.
+
+`preview_page.py` also changes the built script in place before it prints. The publisher refuses a script holding the raw character U+FFFD (the "replacement character"), and the built script holds two, inside text in the Yjs library. The tool swaps each for the six characters `\uFFFD`, which means the same thing inside that text, and says how many it changed on the error output (the printed file list stays clean). The change happens in `app/dist`, so build again before running the browser checks if you want the untouched script.
+
+Leave the `capabilities` field out of the publish. The page keeps its `sample` capability (the one that lets it ask Claude on the viewer's account) when the field is not sent. Sending `{}` would clear it.
 
 Things that broke the hosted page before, now handled:
 
@@ -75,7 +132,7 @@ Every reply records which one answered (`via`) and why the stand-in took over (`
 
 The owner chose this over stage 2. In order:
 
-1. **Confirm the key is present** with `echo ${ANTHROPIC_API_KEY:+set}`. Never print its value. The owner added it to this cloud environment's variables at the end of the first session; it was not visible in that session because variables are read at start.
+1. **Confirm the key is present** with `echo ${PRODTY_CLAUDE_KEY:+set}`. Never print its value. The owner added it to this cloud environment's variables at the end of the first session; it was not visible in that session because variables are read at start.
 2. **Pull the shell into one shared module.** Move `describe`, `toReply` and the turn-building out of `hosted.ts` so the preview, the server and the tests all use the same code.
 3. **Build a small server** that calls Claude Sonnet 5.5 with the official TypeScript SDK and a reply format the API enforces. Load the `claude-api` skill before writing any of it; the request rules for this model changed recently.
 4. **Build the test set.** Forty to sixty brain dumps with expected results (tasks, notes, deadlines, trees, things marked done or dropped, when to ask a question, when to add nothing), a scorer, and voice checks: under about 220 characters, no exclamation marks, no guilt. Re-score after every prompt change.

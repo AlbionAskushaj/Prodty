@@ -106,6 +106,8 @@ textarea:focus-visible {
 .app.in-board {
   max-width: none;
   padding: 0;
+  /* The camp's light settles on its own on the way in. Easing it here would restyle every thing on the board for nearly two seconds. */
+  transition: none;
 }
 
 /* The forest clearing fills the whole frame; trees and the wizard stand on its grass. */

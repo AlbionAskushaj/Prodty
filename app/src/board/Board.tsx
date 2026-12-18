@@ -14,6 +14,7 @@ import { bounds, boxOf, carried, intersects, sheetFor, turnedBounds, viewBox, wi
 import type { GestureHandlers } from './gestures'
 import { useGestures } from './gestures'
 import { BoardTaper } from './BoardTaper'
+import { useCheckHook } from './checkHook'
 import { BackIcon } from './icons'
 import { useBoardKeys } from './keys'
 import { createSizeBook } from './measure'
@@ -256,6 +257,7 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
     },
     [undo],
   )
+  useCheckHook(doc, act)
   const { editing, edit, draft, draftThing, startDraft, place, pin, addPictures, applyTool } = usePlacing({ doc, act, camera: motion, latest, snap, setSelection, sizes, notice })
   useTaperFollow(taper.follow, snap, editing, sizes)
   const editingNow = useRef(editing)
@@ -598,7 +600,8 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
 
   // Only what is near the view is drawn, plus whatever is picked out or being edited. Areas lie under
   // every other thing, whatever their layer.
-  const near = viewBox(view.cam, view, 0.5)
+  // A wide screen's margin is already hundreds of pixels, so it can be thinner; a phone's needs the room.
+  const near = viewBox(view.cam, view, wide ? 0.3 : 0.5)
   const shown = order.filter((t) => (t.kind !== 'string' || lines.has(t.id)) && (t.id === editing || pickedSet.has(t.id) || intersects(extent(t), near)))
   // One list, so a caret on the paper keeps its key, and its field, when it becomes a thing.
   if (draftThing) shown.push(draftThing)

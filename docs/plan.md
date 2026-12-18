@@ -10,6 +10,7 @@ Everything from the brainstorm in one place, and the order to build it in. Detai
 | `lore.md` | The story of Taper and Wick |
 | `art-direction.md` | The art style and how to reproduce it |
 | `art/` | Approved concept images |
+| `superpowers/specs/2026-12-17-leaf-board-design.md` | The leaf board: an endless parchment board behind every leaf, in three steps |
 
 ## In one paragraph
 
