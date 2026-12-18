@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { addThing, readMeta, thingsOf } from './doc'
-import { deviceKeeps, openBoard, readSummary, SUMMARY_KEY, writeSummary } from './storage'
+import { askToKeep, deviceKeeps, openBoard, readSummary, SUMMARY_KEY, writeSummary } from './storage'
 import { PROBE_DB } from './reset'
 
 const card = { kind: 'card' as const, x: 0, y: 0, w: 200, text: 'hello' }
@@ -15,6 +15,7 @@ describe('openBoard', () => {
   it('keeps a board between openings', async () => {
     const first = await openBoard('b1', () => 111)
     expect(first.saved).toBe(true)
+    expect(first.reason).toBeUndefined()
     const id = addThing(first.doc, card)
     await first.close()
 
@@ -44,6 +45,7 @@ describe('openBoard', () => {
     })
     const board = await openBoard('b3', () => 7)
     expect(board.saved).toBe(false)
+    expect(board.reason).toBe('refused')
     expect(readMeta(board.doc).seed).toBe(7)
     const id = addThing(board.doc, card)
     expect(thingsOf(board.doc).has(id)).toBe(true)
@@ -59,6 +61,7 @@ describe('openBoard', () => {
       await vi.advanceTimersByTimeAsync(3000)
       const board = await opening
       expect(board.saved).toBe(false)
+      expect(board.reason).toBe('slow')
       expect(readMeta(board.doc).seed).toBe(9)
       await board.close()
     } finally {
@@ -119,6 +122,7 @@ describe('deviceKeeps', () => {
     fillDevice()
     const board = await openBoard('b5', () => 5)
     expect(board.saved).toBe(false)
+    expect(board.reason).toBe('refused')
     await board.close()
   })
 })
@@ -145,5 +149,51 @@ describe('summary', () => {
     })
     expect(readSummary('b')).toBeNull()
     expect(() => writeSummary('b', { done: 1, total: 1 })).not.toThrow()
+  })
+})
+
+describe('askToKeep', () => {
+  const browser = (persist: () => Promise<boolean>, webdriver = false) => {
+    const spy = vi.fn(persist)
+    vi.stubGlobal('navigator', { webdriver, storage: { persist: spy } })
+    return spy
+  }
+
+  it('asks the browser to keep the boards once on this device, however many changes follow', () => {
+    const persist = browser(async () => true)
+    askToKeep()
+    askToKeep()
+    expect(persist).toHaveBeenCalledTimes(1)
+  })
+
+  it('remembers it asked, so a new visit does not ask again', () => {
+    browser(async () => true)
+    askToKeep()
+    const later = browser(async () => true)
+    askToKeep()
+    expect(later).not.toHaveBeenCalled()
+  })
+
+  it('ignores a refusal or an error', async () => {
+    browser(async () => {
+      throw new Error('no')
+    })
+    expect(() => askToKeep()).not.toThrow()
+    await Promise.resolve()
+  })
+
+  it('does not ask during a check run unless the check wants it', () => {
+    const quiet = browser(async () => true, true)
+    askToKeep()
+    expect(quiet).not.toHaveBeenCalled()
+    localStorage.setItem('prodty.check.persist', '1')
+    const asked = browser(async () => true, true)
+    askToKeep()
+    expect(asked).toHaveBeenCalledTimes(1)
+  })
+
+  it('does nothing on a browser without persist', () => {
+    vi.stubGlobal('navigator', {})
+    expect(() => askToKeep()).not.toThrow()
   })
 })

@@ -214,6 +214,8 @@ function treeSection(h) {
     await page.waitForTimeout(150)
     if (!(await details.evaluate((el) => el.open))) await tap(details.locator('summary'))
 
+    // The let-go mark in the list, to compare with the board's leaf button.
+    const fallMark = await page.evaluate(() => document.querySelector('details.old-boards .old-mark svg')?.innerHTML ?? null)
     // An old leaf opens its board, still editable
     await tap(old)
     await page.waitForSelector('.board[data-ready="true"]', { timeout: 5000 })
@@ -223,6 +225,10 @@ function treeSection(h) {
       return el && (el.getAttribute('aria-label') || el.textContent)
     })
     expect(tag, 'pressing "Old essay" opens its board, whose leaf button reads Let go', /Let go/.test(word ?? ''), word)
+    if (size.hasTouch) {
+      const mark = await page.evaluate(() => document.querySelector('.board-round[data-task="t3"] svg')?.innerHTML ?? null)
+      expect(tag, 'on a phone a let-go leaf\'s round button shows the falling leaf, not a tick', !!fallMark && mark === fallMark, { mark, fallMark })
+    }
     const writing0 = (await thingsOnScreen(page)).filter((t) => /\bwriting\b/.test(t.kind)).length
     await doubleTap(page, size, await spot())
     await page.keyboard.type('still mine', { delay: 10 })

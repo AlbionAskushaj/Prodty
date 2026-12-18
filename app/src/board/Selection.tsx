@@ -9,6 +9,7 @@ import type { Corner, Side } from './drag'
 import { centre, intersects } from './geometry'
 import { setterScale } from './timer'
 import { AreaIcon, FallIcon, TidyIcon, ToBackIcon, ToFrontIcon, TurnIcon } from './icons'
+import { LOOSE } from './ink'
 import type { BoardColor, Box, Point, Thing } from './types'
 
 type Handle = Corner | Side | 'turn' | 'from' | 'to'
@@ -278,7 +279,9 @@ export function Selection(props: SelectionProps): JSX.Element {
     stalk = { from: toScreen(view.cam, turnAbout({ x: c.x, y: box.y - OUTLINE * one.scale }, c, one.turn)), to: turnHandle.at }
   }
 
-  const nameButton = (
+  // Ink, string and areas alone give a loop nothing to gather, so none is offered.
+  const onlyLoose = things.every((t) => LOOSE.has(t.kind))
+  const nameButton = onlyLoose ? null : (
     <button type="button" className="board-bar-button" aria-label="Name this area" onClick={props.onNameArea}>
       <AreaIcon />
       <span>Name this area</span>

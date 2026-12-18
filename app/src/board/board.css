@@ -340,6 +340,7 @@
 
 .link-card .link-open {
   display: inline-flex;
+  text-decoration: none;
   align-items: center;
   margin-top: 11px;
   min-height: 40px;
@@ -474,6 +475,21 @@
   stroke: transparent;
   stroke-width: 18;
   pointer-events: stroke;
+}
+
+/* Zoomed out, the unseen margins grow so a line stays easy to press: ink's reaches about 12 px each side
+   far out, yet is its old 8 at full size, so a name or card close by keeps its presses. Only once the
+   paper is still, so the width is not worked out again on every frame of a move. */
+.board:not(.moving) .stroke-ink path {
+  stroke-width: max(8px, calc(24px / var(--cam-z, 1) - 16px));
+}
+
+.board:not(.moving) .string-hit {
+  stroke-width: max(16px, calc(16px / var(--cam-z, 1)));
+}
+
+.board:not(.moving) .area-hit {
+  stroke-width: max(18px, calc(18px / var(--cam-z, 1)));
 }
 
 .area.gold .area-line {

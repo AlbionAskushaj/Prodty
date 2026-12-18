@@ -19,6 +19,28 @@ const quiz = {
 }
 
 describe('seedBoard', () => {
+  it('gives the seeded cards fixed ids', () => {
+    const doc = fresh()
+    seedBoard(doc, quiz)
+    expect(standing(doc).map((t) => t.id).sort()).toEqual(['seed-note', 'seed-said'])
+  })
+
+  it('two tabs seeding the same board at once end with one note and one said card', () => {
+    const a = fresh()
+    const b = new Y.Doc()
+    Y.applyUpdate(b, Y.encodeStateAsUpdate(a))
+    seedBoard(a, quiz)
+    seedBoard(b, quiz)
+    Y.applyUpdate(a, Y.encodeStateAsUpdate(b))
+    Y.applyUpdate(b, Y.encodeStateAsUpdate(a))
+    for (const doc of [a, b]) {
+      const things = standing(doc)
+      expect(things).toHaveLength(2)
+      expect(things.filter((t) => t.kind === 'card' && t.text === quiz.note)).toHaveLength(1)
+      expect(things.filter((t) => t.kind === 'card' && t.text === quiz.said)).toHaveLength(1)
+    }
+  })
+
   it('puts the note and the original words on cards', () => {
     const doc = fresh()
     seedBoard(doc, quiz)

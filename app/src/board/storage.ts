@@ -9,6 +9,8 @@ export { SUMMARY_KEY }
 export interface OpenBoard {
   doc: Y.Doc
   saved: boolean
+  /** Why it is not kept: the device said no, or it did not answer in time and what it holds is still there. */
+  reason?: 'refused' | 'slow'
   close(): Promise<void>
 }
 
@@ -68,6 +70,24 @@ export function deviceKeeps(): Promise<void> {
 
 const GIVE_UP_MS = 3000
 
+export const ASKED_TO_KEEP_KEY = 'prodty.persist.asked'
+
+/**
+ * Asks the browser, once per device, to keep the boards when it runs short of room. Called after a change
+ * the person makes, never on opening, since some browsers ask the person a question. The answer and any
+ * error are ignored: the boards work either way. A check run asks only when it says it wants to.
+ */
+export function askToKeep(): void {
+  try {
+    if (localStorage.getItem(ASKED_TO_KEEP_KEY)) return
+    if (navigator.webdriver && localStorage.getItem('prodty.check.persist') !== '1') return
+    localStorage.setItem(ASKED_TO_KEEP_KEY, '1')
+    navigator.storage?.persist?.().catch(() => {})
+  } catch {
+    // Storage that cannot be read or written: nothing to remember it by, so do not ask.
+  }
+}
+
 /** Loads what the device has kept, then makes sure the board has its basics. Never rejects. */
 export async function openBoard(boardId: string, newSeed: () => number): Promise<OpenBoard> {
   const doc = new Y.Doc()
@@ -116,7 +136,7 @@ export async function openBoard(boardId: string, newSeed: () => number): Promise
     late?.destroy().catch(() => {})
     doc.destroy()
     initBoard(plain, newSeed())
-    return { doc: plain, saved: false, close: async () => plain.destroy() }
+    return { doc: plain, saved: false, reason: gaveUp ? 'slow' : 'refused', close: async () => plain.destroy() }
   }
 }
 

@@ -2,6 +2,7 @@
 // drop, at wide-screen and phone size. Kept beside board.cjs, which passes in its own helpers.
 
 const CANNOT_KEEP = 'This map cannot be kept on this device just now. It will last until you close the page.'
+const TOO_SLOW = 'This is a fresh sheet and will not be kept. What you saved before is safe. Go back and open the leaf again.'
 
 /**
  * A device that fills up while the board is open: once `window.__full` is set, every write to the
@@ -16,11 +17,37 @@ function fillableDevice() {
   }
 }
 
+/** A device that never answers the probe, as a stuck one does: the open request neither succeeds nor fails. */
+function stuckDevice() {
+  const open = IDBFactory.prototype.open
+  IDBFactory.prototype.open = function (name, ...rest) {
+    return name === 'prodty-probe' ? {} : open.call(this, name, ...rest)
+  }
+}
+
+/** A device with no room from the start. */
+function fullDevice() {
+  window.__full = true
+}
+
+/** Counts each ask to keep the boards, across reloads in this tab. */
+function countPersist() {
+  if (!navigator.storage) return
+  navigator.storage.persist = () => {
+    sessionStorage.setItem('__persisted', String(Number(sessionStorage.getItem('__persisted') ?? 0) + 1))
+    return Promise.resolve(true)
+  }
+}
+
+function wantPersist() {
+  localStorage.setItem('prodty.check.persist', '1')
+}
+
 function safeSection(h) {
-  const { newPage, openTree, openLeaf, expect, out, emptySpot, doubleTap, tapAt, chooseTool, thingsOnScreen } = h
+  const { newPage, openTree, openLeaf, expect, out, emptySpot, doubleTap, tapAt, chooseTool, thingsOnScreen, touch, camera, still } = h
 
   /** What stands above his line about keeping the board, if anything. */
-  const lineSays = (page) => page.evaluate((words) => [...document.querySelectorAll('.taper-dock .taper-quiet')].map((p) => p.textContent).find((t) => t === words) ?? null, CANNOT_KEEP)
+  const lineSays = (page, words = CANNOT_KEEP) => page.evaluate((words) => [...document.querySelectorAll('.taper-dock .taper-quiet')].map((p) => p.textContent).find((t) => t === words) ?? null, words)
   /** Writes `text` on empty paper and leaves it. */
   const write = async (page, size, grid, text) => {
     const at = await emptySpot(page, grid)
@@ -135,6 +162,8 @@ function safeSection(h) {
       const links1 = await page.locator('.board-world > .thing.link').count()
       expect(tag, 'a dragged link is taken by the board: the browser is not left to open it', link.over && link.drop, link)
       expect(tag, 'a dropped link becomes a link card', links1 === links0 + 1, { before: links0, after: links1 })
+      const underline = await page.evaluate(() => getComputedStyle(document.querySelector('.link-card .link-open')).textDecorationLine)
+      expect(tag, 'a link card\'s Open is drawn as a button, with no underline', underline === 'none', underline)
       const words = await drop({ 'text/plain': 'two eggs and a lemon' })
       await page.waitForTimeout(400)
       const all1 = await page.locator('.board-world > [data-thing]').count()
@@ -157,6 +186,92 @@ function safeSection(h) {
       expect(tag, 'after the drops the page address is unchanged', page.url() === address, { before: address, after: page.url() })
       expect(tag, 'drop: no page errors', errors.length === 0, errors)
       await context.close()
+    }
+
+    // A device that will not take a write from the start says so; one too slow to answer offers a way back
+    {
+      const { context, page, errors } = await newPage(browser, size, [fillableDevice, fullDevice])
+      await openTree(page)
+      await openLeaf(page, 'Study for the quiz')
+      expect(tag, 'a device refusing from the start: the line says the map cannot be kept', (await lineSays(page)) === CANNOT_KEEP && (await lineSays(page, TOO_SLOW)) === null, await lineSays(page))
+      expect(tag, 'refused: no page errors', errors.length === 0, errors)
+      await context.close()
+    }
+    {
+      const { context, page, errors } = await newPage(browser, size, [stuckDevice])
+      await openTree(page)
+      await page.click('.leaf-tag:has-text("Study for the quiz")')
+      await page.waitForSelector('.board[data-ready="true"]', { timeout: 8000 })
+      await page.waitForTimeout(500)
+      expect(tag, 'a device too slow to answer: the line says the sheet is fresh, the old one safe, and to open the leaf again', (await lineSays(page, TOO_SLOW)) === TOO_SLOW && (await lineSays(page)) === null, await page.evaluate(() => [...document.querySelectorAll('.taper-dock .taper-quiet')].map((p) => p.textContent)))
+      await page.screenshot({ path: `${out}/${tag}-too-slow.png` })
+      expect(tag, 'slow: no page errors', errors.length === 0, errors)
+      await context.close()
+    }
+
+    // Asking the browser to keep the boards: never in a check run that did not ask for it, and once
+    // per device after the first change, never on opening
+    {
+      const { context, page, errors } = await newPage(browser, size, [countPersist])
+      await openTree(page)
+      await openLeaf(page, 'Study for the quiz')
+      await write(page, size, grid, 'no asking here')
+      const asked = await page.evaluate(() => Number(sessionStorage.getItem('__persisted') ?? 0))
+      expect(tag, 'a check run that did not ask for it never asks the browser to keep the boards', asked === 0, asked)
+      expect(tag, 'persist off: no page errors', errors.length === 0, errors)
+      await context.close()
+    }
+    {
+      const { context, page, errors } = await newPage(browser, size, [countPersist, wantPersist])
+      const asked = () => page.evaluate(() => Number(sessionStorage.getItem('__persisted') ?? 0))
+      await openTree(page)
+      await openLeaf(page, 'Study for the quiz')
+      await page.waitForTimeout(400)
+      const onOpen = await asked()
+      await write(page, size, grid, 'the first change')
+      const afterFirst = await asked()
+      await write(page, size, grid, 'a second change')
+      const afterSecond = await asked()
+      await page.reload()
+      await page.waitForTimeout(800)
+      await page.click('.tree-tag >> nth=0')
+      await page.waitForSelector('.tree-view')
+      await page.waitForTimeout(300)
+      await openLeaf(page, 'Study for the quiz')
+      await write(page, size, grid, 'after a reload')
+      const afterReload = await asked()
+      expect(tag, 'opening a board does not ask the browser to keep it', onOpen === 0, onOpen)
+      expect(tag, 'the first change asks once, and later changes and visits never again', afterFirst === 1 && afterSecond === 1 && afterReload === 1, { afterFirst, afterSecond, afterReload })
+      expect(tag, 'persist on: no page errors', errors.length === 0, errors)
+      await context.close()
+    }
+
+    // With less motion asked for, a flung sheet stops where the finger lets go
+    if (size.hasTouch) {
+      for (const reduce of [false, true]) {
+        const { context, page, errors } = await newPage(browser, size)
+        if (reduce) await page.emulateMedia({ reducedMotion: 'reduce' })
+        const cdp = await context.newCDPSession(page)
+        await openTree(page)
+        await openLeaf(page, 'Study for the quiz')
+        const at = await emptySpot(page, grid)
+        if (!at) throw new Error('no empty paper to fling')
+        await touch(cdp, 'touchStart', [[at.x, at.y]])
+        for (let i = 1; i <= 4; i++) {
+          await touch(cdp, 'touchMove', [[at.x, at.y - 30 * i]])
+          await page.waitForTimeout(16)
+        }
+        await touch(cdp, 'touchEnd', [])
+        const let0 = await camera(page)
+        await page.waitForTimeout(500)
+        const later = await camera(page)
+        const slid = Math.hypot(later.tx - let0.tx, later.ty - let0.ty)
+        if (reduce) expect(tag, 'with reduced motion a flung sheet does not slide on after the finger lifts', slid < 1, { slid })
+        else expect(tag, 'without it, the same fling slides on (so the line above can fail)', slid > 20, { slid })
+        await still(page)
+        expect(tag, `fling: no page errors${reduce ? ' (reduced motion)' : ''}`, errors.length === 0, errors)
+        await context.close()
+      }
     }
   }
 }

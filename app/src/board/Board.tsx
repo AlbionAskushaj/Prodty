@@ -32,7 +32,7 @@ import { MiniMap } from './MiniMap'
 import { Sheet } from './Sheet'
 import { caught, contentOf, endsOf, extentOf, lineBox, movedBy } from './strings'
 import type { Carry, Ends, StringThing } from './strings'
-import { deviceKeeps, openBoard, readSummary, writeSummary } from './storage'
+import { askToKeep, deviceKeeps, openBoard, readSummary, writeSummary } from './storage'
 import type { OpenBoard } from './storage'
 import { ThingView } from './things/ThingView'
 import { useKettleChimes } from './kettleChimes'
@@ -59,6 +59,8 @@ export interface BoardProps {
 }
 
 const CANNOT_KEEP = 'This map cannot be kept on this device just now. It will last until you close the page.'
+/** When the device took too long to open the board: what it holds is still there for next time. */
+const TOO_SLOW = 'This is a fresh sheet and will not be kept. What you saved before is safe. Go back and open the leaf again.'
 const NOTICE_MS = 4000
 const TIDIED = 'Tidied up. Undo puts everything back.'
 const TIDY_NOTHING = 'Everything already has its room.'
@@ -150,6 +152,12 @@ export function Board(props: BoardProps): JSX.Element {
 function homeFor(snap: BoardSnapshot, sizes: SizeBook, view: View): Camera {
   const notes = contentOf(snap, sizes)
   return notes ? frame(notes, view, 1) : { x: -view.w / 2, y: -view.h / 2, z: 1 }
+}
+
+/** The area whose lettered name is under a screen point, if any, whatever lies over it. */
+function areaNamedAt(x: number, y: number): string | null {
+  const name = document.elementsFromPoint(x, y).find((el) => el.matches('.area-name'))
+  return name?.closest<HTMLElement>('[data-thing]')?.dataset.thing ?? null
 }
 
 /** A screen this wide has the tool column and the small map, as WIDE says. */
@@ -270,10 +278,16 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
   }, [setLine])
   useEffect(() => () => clearTimeout(noticeTimer.current), [])
 
+  // After the person's first change, ask the browser once to keep the boards when room runs short.
+  const keepAsked = useRef(false)
   const act = useCallback(
     (change: () => void) => {
       undo.stopCapturing()
       change()
+      if (!keepAsked.current) {
+        keepAsked.current = true
+        askToKeep()
+      }
     },
     [undo],
   )
@@ -431,9 +445,12 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
     // A first tap picks a thing out; a tap on the one already picked, or a double tap, edits it.
     // With Shift, or Select more on a phone, taps add and take away.
     onTapThing(id, e, double) {
-      // Far out, an area's name is a way to get there.
-      const tapped = latest.current.byId.get(id)
-      if (tapped?.kind === 'area' && motion.get().z < FLY_TO_AREA_BELOW && !e.shiftKey && !selectMore) {
+      // Far out, an area's name is a way to get there. Ink's wider press margin out there can lie over
+      // the name; the name still wins, as it is the only way in.
+      const far = motion.get().z < FLY_TO_AREA_BELOW
+      const named = far && latest.current.byId.get(id)?.kind === 'stroke' ? areaNamedAt(e.clientX, e.clientY) : null
+      const tapped = latest.current.byId.get(named ?? id)
+      if (tapped?.kind === 'area' && far && !e.shiftKey && !selectMore) {
         edit(null)
         setSelection([])
         flyToArea(tapped.id)
@@ -675,7 +692,7 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
           />
           <div className="taper-dock">
             <TaperScrap wizardName={props.wizardName} speech={props.speech} thinking={props.thinking} notice={line} place={taper.place} side={taper.side} onSize={taper.scrapSized} slot={taper.slot} onChoice={props.onSend} onGo={taper.goTo} />
-            <TaperLine wizardName={props.wizardName} thinking={props.thinking} fault={props.fault} standing={saved ? null : CANNOT_KEEP} onSend={props.onSend} />
+            <TaperLine wizardName={props.wizardName} thinking={props.thinking} fault={props.fault} standing={saved ? null : board.reason === 'slow' ? TOO_SLOW : CANNOT_KEEP} onSend={props.onSend} />
           </div>
           <Tools
             wide={wide}

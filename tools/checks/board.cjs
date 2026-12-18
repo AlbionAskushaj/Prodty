@@ -1774,7 +1774,7 @@ const SECTIONS = { open: sectionOpen, write: sectionWrite, arrange: sectionArran
   taper: taperSection({ newPage, openTree, openLeaf, camera, still, touch, expect, out, savedState, emptySpot, tapAt, dragBy, chooseTool, press, openFan, closeFan, rectOf, worldThings, pointOn, pasteTools }),
   tree: treeSection({ newPage, openTree, openLeaf, expect, out, emptySpot, tapAt, doubleTap, chooseTool, thingsOnScreen, savedState }),
   heavy: heavySection({ newPage, openTree, openLeaf, camera, still, expect, out, savedState }),
-  safe: safeSection({ newPage, openTree, openLeaf, expect, out, emptySpot, doubleTap, tapAt, chooseTool, thingsOnScreen }) }
+  safe: safeSection({ newPage, openTree, openLeaf, expect, out, emptySpot, doubleTap, tapAt, chooseTool, thingsOnScreen, touch, camera, still }) }
 
 ;(async () => {
   const browser = await chromium.launch()

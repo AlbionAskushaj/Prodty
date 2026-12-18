@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Task } from '../state/types'
 import { useBoardRef } from './context'
-import { TickIcon } from './icons'
+import { FallIcon, TickIcon } from './icons'
 
 interface LeafButtonProps {
   task: Task
@@ -98,7 +98,7 @@ export function LeafButton({ task, wide, onDone, onDrop }: LeafButtonProps) {
           aria-label={word ?? `${task.title}: done, let it go or not yet`}
           onClick={() => setOpen(!open)}
         >
-          {blossom ?? <TickIcon />}
+          {blossom ?? (task.status === 'dropped' ? <FallIcon /> : <TickIcon />)}
         </button>
       )}
       {open && !closed && (

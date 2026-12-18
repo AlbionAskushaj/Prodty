@@ -18,10 +18,10 @@ const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLow
 export function seedBoard(doc: Y.Doc, task: { title: string; note?: string; said?: string }): void {
   if (readMeta(doc).seeded) return
   doc.transact(() => {
-    const opts = { origin: SEED }
-    if (task.note?.trim()) addThing(doc, { kind: 'card', x: 0, y: 0, w: CARD_W, text: task.note, turn: cardTurn() }, opts)
+    // Fixed ids, so two tabs seeding the same new board at once write the same two cards, not four.
+    if (task.note?.trim()) addThing(doc, { kind: 'card', x: 0, y: 0, w: CARD_W, text: task.note, turn: cardTurn() }, { origin: SEED, id: 'seed-note' })
     if (task.said?.trim() && !same(task.said, task.title)) {
-      addThing(doc, { kind: 'card', x: 280, y: 30, w: CARD_W, text: task.said, color: 'gold', turn: cardTurn() }, opts)
+      addThing(doc, { kind: 'card', x: 280, y: 30, w: CARD_W, text: task.said, color: 'gold', turn: cardTurn() }, { origin: SEED, id: 'seed-said' })
     }
     markSeeded(doc)
   }, SEED)

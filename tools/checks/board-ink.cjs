@@ -271,6 +271,7 @@ function inkSection(h) {
         expect(tag, 'pressing the ink picks the stroke out', JSON.stringify(await selectedIds(page)) === JSON.stringify([ringId]), await selectedIds(page))
         const handles = await page.evaluate(() => [...document.querySelectorAll('.board-handle')].map((el) => el.dataset.handle).sort().join(' '))
         expect(tag, 'a stroke has four corners and a turn handle', handles === 'ne nw se sw turn', handles)
+        expect(tag, 'a picked stroke is not offered Name this area', (await page.getByRole('button', { name: 'Name this area' }).count()) === 0)
       }
       const inner = await pointOn(page, said.id)
       await tapAt(page, size, inner)
@@ -321,6 +322,7 @@ function inkSection(h) {
       expect(tag, 'pressing the line picks the string out', JSON.stringify(await selectedIds(page)) === JSON.stringify([stringId]), await selectedIds(page))
       const handles = await page.evaluate(() => document.querySelectorAll('.board-handle').length)
       expect(tag, 'a string fastened at both ends has no end handles', handles === 0, handles)
+      expect(tag, 'a picked string is not offered Name this area', (await page.getByRole('button', { name: 'Name this area' }).count()) === 0)
       await tapAt(page, size, ends.mid)
       const bar = await page.locator('.board-bar').count()
       expect(tag, 'a second tap leaves it picked out, with its bar', bar === 1 && JSON.stringify(await selectedIds(page)) === JSON.stringify([stringId]), { bar, picked: await selectedIds(page) })
@@ -551,6 +553,34 @@ function inkSection(h) {
       const nameBox = await rectOf(page, `[data-thing="${areaId}"] .area-name`)
       const ok = far.z < 0.4 && !!nameBox
       expect(tag, 'See it all zooms out past 0.4', ok, far.z)
+      // Far out a thin line is still easy to press: a finger 9 px off the loop's ink still takes it.
+      if (ok && size.hasTouch) {
+        await page.keyboard.press('Escape')
+        await page.waitForTimeout(200)
+        const pickedBefore = await selectedIds(page)
+        const near = await page.evaluate((id) => {
+          const path = document.querySelector(`[data-thing="${id}"] .stroke-ink path`)
+          if (!path) return null
+          const r = path.getBoundingClientRect()
+          // The ink alone, without its unseen margin, finds where the drawn line starts; the spot 9 px
+          // outside it must be plain paper, so nothing else could take the press.
+          const was = path.style.stroke
+          path.style.stroke = 'none'
+          const isPath = (x, y) => document.elementFromPoint(x, y) === path
+          const paper = (x, y) => x > 16 && x < innerWidth - 16 && !!document.elementFromPoint(x, y)?.matches('.board-sheet')
+          let found = null
+          for (let y = r.top + 1; !found && y < r.bottom - 1; y += 1) {
+            for (let x = r.left - 1; x < r.right; x += 0.5) if (isPath(x, y)) { if (paper(x - 9, y) && !isPath(x - 9, y)) found = { x: x - 9, y }; break }
+            if (found) break
+            for (let x = r.right + 1; x > r.left; x -= 0.5) if (isPath(x, y)) { if (paper(x + 9, y) && !isPath(x + 9, y)) found = { x: x + 9, y }; break }
+          }
+          path.style.stroke = was
+          return found
+        }, ringId)
+        expect(tag, 'far out, a tap 9 px off a stroke\'s ink picks it out', pickedBefore.length === 0 && !!near && (await tapAt(page, size, near), JSON.stringify(await selectedIds(page)) === JSON.stringify([ringId])), { pickedBefore, near, picked: await selectedIds(page) })
+        await page.keyboard.press('Escape')
+        await page.waitForTimeout(200)
+      }
       if (ok) {
         await tapAt(page, size, { x: nameBox.x + nameBox.w / 2, y: nameBox.y + nameBox.h / 2 })
         await still(page)

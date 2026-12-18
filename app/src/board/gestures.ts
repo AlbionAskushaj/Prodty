@@ -160,6 +160,8 @@ export function useGestures(surface: RefObject<HTMLElement | null>, handlers: Ge
     }
 
     function startCoast(t: number) {
+      // Someone who asked for less motion gets a sheet that stops where the finger lets go.
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return false
       const first = samples[0]
       const last = samples[samples.length - 1]
       const dt = last && first ? last.t - first.t : 0
