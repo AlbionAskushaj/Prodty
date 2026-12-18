@@ -16,7 +16,7 @@ export const canFasten = (kind: ThingKind): boolean => FASTENS.has(kind)
 /** Kinds that lie loose on the paper: they never push a new thing aside. */
 export const LOOSE: ReadonlySet<ThingKind> = new Set<ThingKind>(['stroke', 'string', 'area'])
 
-const tidy = (n: number) => Math.round(n * 100) / 100
+export const round2 = (n: number) => Math.round(n * 100) / 100
 
 /** Drops triples closer than `minGap` to the one kept before; always keeps the first and last. */
 export function thin(points: number[], minGap: number): number[] {
@@ -45,13 +45,13 @@ export function strokePath(points: number[], realPressure: boolean): string {
     const x = points[0] ?? 0
     const y = points[1] ?? 0
     const r = PEN.size / 2
-    return `M ${tidy(x - r)} ${tidy(y)} A ${r} ${r} 0 1 0 ${tidy(x + r)} ${tidy(y)} A ${r} ${r} 0 1 0 ${tidy(x - r)} ${tidy(y)} Z`
+    return `M ${round2(x - r)} ${round2(y)} A ${r} ${r} 0 1 0 ${round2(x + r)} ${round2(y)} A ${r} ${r} 0 1 0 ${round2(x - r)} ${round2(y)} Z`
   }
-  const parts = [`M ${tidy(o[0][0])} ${tidy(o[0][1])} Q`]
+  const parts = [`M ${round2(o[0][0])} ${round2(o[0][1])} Q`]
   for (let i = 0; i < o.length; i++) {
     const [x0, y0] = o[i]
     const [x1, y1] = o[(i + 1) % o.length]
-    parts.push(`${tidy(x0)} ${tidy(y0)} ${tidy((x0 + x1) / 2)} ${tidy((y0 + y1) / 2)}`)
+    parts.push(`${round2(x0)} ${round2(y0)} ${round2((x0 + x1) / 2)} ${round2((y0 + y1) / 2)}`)
   }
   parts.push('Z')
   return parts.join(' ')
@@ -111,7 +111,7 @@ export function stringPath(a: Point, b: Point): string {
   const length = Math.hypot(dx, dy)
   const off = length * 0.08
   const c = length > 0 ? { x: (a.x + b.x) / 2 - (dy / length) * off, y: (a.y + b.y) / 2 + (dx / length) * off } : a
-  return `M ${tidy(a.x)} ${tidy(a.y)} Q ${tidy(c.x)} ${tidy(c.y)} ${tidy(b.x)} ${tidy(b.y)}`
+  return `M ${round2(a.x)} ${round2(a.y)} Q ${round2(c.x)} ${round2(c.y)} ${round2(b.x)} ${round2(b.y)}`
 }
 
 /** Where a line from a turned box's middle toward a point leaves it. */
@@ -142,7 +142,7 @@ export function stringEnds(s: { from: StringEnd; to: StringEnd }, find: (id: str
 
 /** A string moved: its free ends move, and an end tied to a thing stays tied. */
 export function shiftString(s: { from: StringEnd; to: StringEnd }, dx: number, dy: number): { from: StringEnd; to: StringEnd } {
-  const move = (end: StringEnd): StringEnd => (end.thing ? end : { x: tidy(end.x + dx), y: tidy(end.y + dy) })
+  const move = (end: StringEnd): StringEnd => (end.thing ? end : { x: round2(end.x + dx), y: round2(end.y + dy) })
   return { from: move(s.from), to: move(s.to) }
 }
 
@@ -188,10 +188,10 @@ export function loopPath(box: Box, wobbleSeed: number): string {
   // Smoothed through the midpoints, so every curve stays outside the box as its points do.
   const mid = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
   const first = mid(pts[pts.length - 1], pts[0])
-  const parts = [`M ${tidy(first.x)} ${tidy(first.y)}`]
+  const parts = [`M ${round2(first.x)} ${round2(first.y)}`]
   for (let i = 0; i < pts.length; i++) {
     const m = mid(pts[i], pts[(i + 1) % pts.length])
-    parts.push(`Q ${tidy(pts[i].x)} ${tidy(pts[i].y)} ${tidy(m.x)} ${tidy(m.y)}`)
+    parts.push(`Q ${round2(pts[i].x)} ${round2(pts[i].y)} ${round2(m.x)} ${round2(m.y)}`)
   }
   parts.push('Z')
   return parts.join(' ')

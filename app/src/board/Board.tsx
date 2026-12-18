@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import type { JSX, ReactNode, RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import type { Task, Tree } from '../state/types'
-import { fit, toScreen, toWorld, worldTransform, zoomAt } from './camera'
+import { fit, toWorld, worldTransform, zoomAt } from './camera'
 import type { Camera, View } from './camera'
 import { BoardContext, BoardRefContext } from './context'
 import type { BoardApi, ToolId } from './context'
@@ -14,7 +14,6 @@ import { bounds, boxOf, carried, intersects, sheetFor, viewBox } from './geometr
 import type { GestureHandlers } from './gestures'
 import { useGestures } from './gestures'
 import { BackIcon } from './icons'
-import { canFasten, NO_PRESSURE, shiftString, stringEnds, stringPath, strokeBox, strokeIn, strokePath, thin } from './ink'
 import { useBoardKeys } from './keys'
 import { createSizeBook } from './measure'
 import type { SizeBook } from './measure'
@@ -25,12 +24,15 @@ import { PICTURE_LINES, releasePictures } from './pictures'
 import { Selection } from './Selection'
 import { seedBoard } from './seed'
 import { Sheet } from './Sheet'
+import { caught, contentOf, endsOf, extentOf, lineBox, movedBy } from './strings'
+import type { Carry, Ends, StringThing } from './strings'
 import { openBoard, readSummary, writeSummary } from './storage'
 import type { OpenBoard } from './storage'
 import { ThingView } from './things/ThingView'
 import { useKettleChimes } from './kettleChimes'
 import { HELD, Tools } from './Tools'
-import type { BoardColor, Box, Point, StringEnd, Thing } from './types'
+import { STRING_HOW, useInking } from './useInking'
+import type { BoardColor, Box, Point, Thing } from './types'
 import { createBoardView } from './view'
 import type { BoardSnapshot } from './view'
 import './board.css'
@@ -69,68 +71,10 @@ function useWide(): boolean {
   )
 }
 
-type StringThing = Extract<Thing, { kind: 'string' }>
-type Ends = { a: Point; b: Point }
-type Carry = { ids: Set<string>; offset: Point } | null
-
 /** An area takes in what is picked out and this much paper around it. */
 const AREA_MARGIN = 48
 /** Zoomed out further than this, tapping an area's name flies to it. */
 const FLY_TO_AREA_BELOW = 0.4
-/** A string dragged less than this, in screen pixels, was a tap. */
-const STRING_SLOP = 8
-const STRING_HOW = 'Drag from one thing to another to tie them together with string.'
-
-const tidy = (n: number) => Math.round(n * 100) / 100
-
-/**
- * Where a string's ends are drawn now: each tied end at its thing's edge, as the thing is drawn
- * (reshaped, or carried by `carry`), and the string's own free ends carried with it. Null while a
- * thing it is tied to is not standing.
- */
-function endsOf(s: StringThing, byId: Map<string, Thing>, sizes: SizeBook, shape?: (t: Thing) => Thing, carry?: Carry): Ends | null {
-  const by = (id: string) => (carry?.ids.has(id) ? carry.offset : null)
-  const own = by(s.id)
-  const line = own ? shiftString(s, own.x, own.y) : s
-  return stringEnds(line, (id) => {
-    const t = byId.get(id)
-    if (!t || t.fallen || !canFasten(t.kind)) return null
-    const drawn = shape ? shape(t) : t
-    const box = boxOf(drawn, sizes)
-    const o = by(id)
-    return { box: o ? { ...box, x: box.x + o.x, y: box.y + o.y } : box, turn: drawn.turn }
-  })
-}
-
-const lineBox = ({ a, b }: Ends): Box => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.max(1, Math.abs(a.x - b.x)), h: Math.max(1, Math.abs(a.y - b.y)) })
-
-/** Where a thing lies in the world. A string has no box of its own: it is the box round its ends. */
-function extentOf(t: Thing, byId: Map<string, Thing>, sizes: SizeBook): Box | null {
-  if (t.kind !== 'string') return boxOf(t, sizes)
-  const ends = endsOf(t, byId, sizes)
-  return ends ? lineBox(ends) : null
-}
-
-function contentOf(snap: BoardSnapshot, sizes: SizeBook): Box | null {
-  return bounds(snap.things.flatMap((t) => extentOf(t, snap.byId, sizes) ?? []))
-}
-
-/** Moved by world units. A string's free ends move with it; an end tied to a thing stays tied. */
-function movedBy(t: Thing, dx: number, dy: number): Patch {
-  const at = { x: tidy(t.x + dx), y: tidy(t.y + dy) }
-  return t.kind === 'string' ? { ...at, ...shiftString(t, dx, dy) } : at
-}
-
-/**
- * Whether a marquee takes a thing. Ink counts only where its ink is, and an area only when the marquee
- * reaches its edge, so sweeping round a few cards inside a loop does not take the loop as well.
- */
-function caught(t: Thing, m: Box, box: Box): boolean {
-  if (!intersects(m, box)) return false
-  if (t.kind === 'stroke') return strokeIn(t, m)
-  if (t.kind === 'area') return !(m.x > box.x && m.y > box.y && m.x + m.w < box.x + box.w && m.y + m.h < box.y + box.h)
-  return true
-}
 
 /** Opens the leaf's board from the device. Bare parchment shows until it is ready. */
 export function Board(props: BoardProps): JSX.Element {
@@ -211,7 +155,7 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
   const [tool, setTool] = useState<ToolId | null>(null)
   const [selection, setSelection] = useState<string[]>([])
   // Things being carried, by how far in world units; and a handle's change before it is let go.
-  const [carry, setCarry] = useState<{ ids: Set<string>; offset: Point } | null>(null)
+  const [carry, setCarry] = useState<Carry>(null)
   const carrying = useRef(carry)
   const [shaping, setShaping] = useState<Record<string, Patch> | null>(null)
   const [marquee, setMarquee] = useState<{ from: Point; to: Point } | null>(null)
@@ -426,35 +370,7 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
     } else if (wide) setTool((was) => (was === chosen ? null : chosen))
     else applyTool(chosen)
   }
-  // The stroke or string being drawn. It is drawn straight onto its own path, never through a render,
-  // and becomes a thing in one change when it is let go.
-  const live = useRef<SVGPathElement>(null)
-  const inking = useRef<{ tool: 'pen' | 'string'; points: number[]; pen: boolean; from: Point; at: Point; down: Point } | null>(null)
-  const drawLive = () => {
-    const ink = inking.current
-    const path = live.current
-    if (!path) return
-    if (!ink) path.removeAttribute('d')
-    else if (ink.tool === 'pen') path.setAttribute('d', strokePath(ink.points, ink.pen))
-    else path.setAttribute('d', stringPath(ink.from, ink.at))
-    path.setAttribute('class', ink ? `board-live-${ink.tool}` : '')
-  }
-  /** The topmost thing a string can be tied to under a point on the screen, other than `not`. */
-  const fastenAt = (client: Point, not?: string): string | undefined => {
-    for (const el of document.elementsFromPoint(client.x, client.y)) {
-      if (el.closest('.board-picked, .board-control')) continue
-      const id = el.closest<HTMLElement>('[data-thing]')?.dataset.thing
-      const t = id && id !== not ? latest.current.byId.get(id) : undefined
-      if (t && !t.fallen && canFasten(t.kind)) return t.id
-    }
-    return undefined
-  }
-  const clientOf = (world: Point): Point => {
-    const r = rootRef.current?.getBoundingClientRect()
-    const p = toScreen(motion.get(), world)
-    return { x: p.x + (r?.left ?? 0), y: p.y + (r?.top ?? 0) }
-  }
-  const endAt = (world: Point, thing?: string): StringEnd => (thing ? { thing, x: tidy(world.x), y: tidy(world.y) } : { x: tidy(world.x), y: tidy(world.y) })
+  const { live, handlers: inkHandlers, fastenAt, clientOf, endAt } = useInking({ api, rootRef, latest, setSelection, setLine })
 
   const endCarry = (next: typeof carry) => {
     carrying.current = next
@@ -561,66 +477,7 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
       setSelection([...new Set([...picked, ...found])])
     },
     drawing: () => !!tool && HELD.has(tool),
-    onDrawStart(e) {
-      const at = api.toWorld(e.clientX, e.clientY)
-      edit(null)
-      inking.current = {
-        tool: tool === 'string' ? 'string' : 'pen',
-        points: [tidy(at.x), tidy(at.y), e.pointerType === 'pen' ? e.pressure : NO_PRESSURE],
-        pen: e.pointerType === 'pen',
-        from: at,
-        at,
-        down: { x: e.clientX, y: e.clientY },
-      }
-      drawLive()
-    },
-    onDraw(e) {
-      const ink = inking.current
-      if (!ink) return
-      // Every point the device saw since the last frame, so a quick flourish keeps its curve.
-      const all = e.getCoalescedEvents?.() ?? []
-      for (const p of all.length > 0 ? all : [e]) {
-        const at = api.toWorld(p.clientX, p.clientY)
-        ink.at = at
-        if (ink.tool === 'pen') ink.points.push(tidy(at.x), tidy(at.y), ink.pen ? p.pressure : NO_PRESSURE)
-      }
-      drawLive()
-    },
-    onDrawEnd(commit, e) {
-      const ink = inking.current
-      inking.current = null
-      if (!commit || !ink || !e) {
-        drawLive()
-        return
-      }
-      if (ink.tool === 'pen') {
-        // Thinned to points 1.5 px apart on the screen, then kept from the box's corner.
-        const kept = thin(ink.points, 1.5 / motion.get().z)
-        const box = strokeBox(kept)
-        const points = kept.map((n, i) => (i % 3 === 0 ? tidy(n - box.x) : i % 3 === 1 ? tidy(n - box.y) : tidy(n)))
-        flushSync(() => act(() => addThing(doc, { kind: 'stroke', x: box.x, y: box.y, w: box.w, h: box.h, points })))
-        drawLive()
-        return
-      }
-      drawLive()
-      const up = { x: e.clientX, y: e.clientY }
-      if (Math.hypot(up.x - ink.down.x, up.y - ink.down.y) < STRING_SLOP) {
-        notice(STRING_HOW)
-        return
-      }
-      const a = fastenAt(ink.down)
-      const b = fastenAt(up, a)
-      const from = endAt(ink.from, a)
-      const to = endAt(api.toWorld(up.x, up.y), b)
-      const id = newId()
-      flushSync(() => {
-        act(() => addThing(doc, { kind: 'string', x: from.x, y: from.y, w: 0, from, to }, { id }))
-        setTool(null)
-        setSelection([id])
-        // The line saying how is done with.
-        setLine(null)
-      })
-    },
+    ...inkHandlers,
   }
 
   const shaped = (patches: Record<string, Patch>) => {
