@@ -107,7 +107,12 @@ export function TreeView({ tree, tasks, closed, onBack, onOpenLeaf }: TreeViewPr
 
       {closed.length > 0 && (
         <details className="old-boards">
-          <summary>Finished and let go</summary>
+          <summary>
+            <svg className="old-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M9 5l7 7-7 7" />
+            </svg>
+            Finished and let go
+          </summary>
           <ul>
             {closed.map((task) => (
               <li key={task.id}>

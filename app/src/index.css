@@ -1662,9 +1662,42 @@ body {
   font-style: italic;
   font-size: 0.95rem;
   cursor: pointer;
+  gap: 6px;
+}
+
+.old-boards summary::-webkit-details-marker {
+  display: none;
+}
+
+.old-boards summary:focus-visible {
+  outline: 2px solid var(--rust);
+  outline-offset: 2px;
+}
+
+/* Whatever sits under the tree, the round paper keeps below the title and the back arrow. */
+.tree-view .scene-fit {
+  padding-top: 40px;
+}
+
+/* A small mark that turns when the list is open. */
+.old-chevron {
+  flex: none;
+  transition: transform 0.2s ease;
+}
+
+.old-boards[open] .old-chevron {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .old-chevron {
+    transition: none;
+  }
 }
 
 .old-boards ul {
+  max-height: 22vh;
+  overflow-y: auto;
   margin: 0;
   padding: 0 0 8px;
   list-style: none;

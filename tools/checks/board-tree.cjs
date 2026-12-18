@@ -14,6 +14,30 @@ function crowdTree() {
   localStorage.setItem('prodty.state.v1', JSON.stringify(state))
 }
 
+/** Eleven more let-go leaves, so twelve are closed with Old essay. Once per tab. */
+function manyClosed() {
+  if (sessionStorage.getItem('board-check-many')) return
+  sessionStorage.setItem('board-check-many', '1')
+  const state = JSON.parse(localStorage.getItem('prodty.state.v1'))
+  const names = ['Alpha', 'Bravo', 'Camel', 'Delta', 'Eagle', 'Fable', 'Grove', 'Heron', 'Ivory', 'Joust', 'Kites']
+  names.forEach((n, i) => state.tasks.push({ id: `c${i}`, treeId: 'tree-school', title: `Let go ${n}`, createdAt: new Date(Date.now() - 90000000).toISOString(), status: 'dropped', closedAt: new Date(Date.now() - (i + 2) * 3600000).toISOString() }))
+  localStorage.setItem('prodty.state.v1', JSON.stringify(state))
+}
+
+/** Six leaves on the tree, finished (D) and open (O) in the order given, so blossoms sit beside tags. */
+const mixedTree = (pattern) =>
+  new Function(`
+    if (sessionStorage.getItem('board-check-mixed')) return
+    sessionStorage.setItem('board-check-mixed', '1')
+    const state = JSON.parse(localStorage.getItem('prodty.state.v1'))
+    const base = Date.now() - 80000000
+    state.tasks = [...${JSON.stringify(pattern)}].map((c, i) => {
+      const done = c === 'D'
+      return { id: 'm' + i, treeId: 'tree-school', title: (done ? 'Done ' : 'Open ') + i, createdAt: new Date(base + i * 1000).toISOString(), status: done ? 'done' : 'open', ...(done ? { closedAt: new Date(Date.now() - 600000).toISOString() } : {}) }
+    })
+    localStorage.setItem('prodty.state.v1', JSON.stringify(state))
+  `)
+
 function treeSection(h) {
   const { newPage, openTree, openLeaf, expect, out, emptySpot, tapAt, doubleTap, chooseTool, thingsOnScreen, savedState } = h
 
@@ -49,6 +73,25 @@ function treeSection(h) {
         id,
         { timeout: 8000 },
       )
+
+    /** With the list open: the scene keeps below the header and the back arrow, his line and the input stay seen, no sideways scroll. */
+    const layout = async (pg, label) => {
+      const m = await pg.evaluate(() => {
+        const rect = (sel) => {
+          const el = document.querySelector(sel)
+          const r = el && el.getBoundingClientRect()
+          return r && { x: r.x, y: r.y, w: r.width, h: r.height }
+        }
+        return { header: rect('.tree-header'), arrow: rect('.tree-header .icon-button'), scene: rect('.tree-view .scene'), line: rect('.dialogue'), input: rect('.input-bar'), sideways: document.documentElement.scrollWidth > innerWidth }
+      })
+      // The round paper reaches 1% above the scene's own box.
+      const top = m.scene.y - m.scene.h * 0.01
+      expect(tag, `${label}: the scene's top is at or below the header's bottom and the back arrow's bottom`, top >= m.header.y + m.header.h - 1 && top >= m.arrow.y + m.arrow.h - 1, { top, header: m.header, arrow: m.arrow })
+      const seen = (r) => !!r && r.y >= 0 && r.y + r.h <= hgt && r.x >= 0 && r.x + r.w <= w
+      expect(tag, `${label}: his line and the input stay on the screen`, seen(m.line) && seen(m.input), { line: m.line, input: m.input })
+      expect(tag, `${label}: the page does not scroll sideways`, !m.sideways)
+      return m
+    }
 
     // Tick 2 of 4 on a board, then go back
     await openTree(page)
@@ -134,7 +177,42 @@ function treeSection(h) {
     expect(tag, 'the list can be reached and its last entry is on the screen', !!oldBox && oldBox.y >= 0 && oldBox.y + oldBox.h <= hgt && oldBox.x >= 0 && oldBox.x + oldBox.w <= w, oldBox)
     const sideways = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)
     expect(tag, 'the page does not scroll sideways', !sideways)
+    await layout(page, 'list open with 2 entries')
     await page.screenshot({ path: `${out}/${tag}-tree-old-boards.png` })
+
+    // The mark that shows the list opens, and the app's focus ring
+    const chevron = async () => details.evaluate((el) => {
+      const c = el.querySelector('summary .old-chevron')
+      if (!c) return null
+      const r = c.getBoundingClientRect()
+      return { transform: getComputedStyle(c).transform, w: r.width, h: r.height }
+    })
+    const open = await chevron()
+    await tap(details.locator('summary'))
+    await page.waitForTimeout(400)
+    const shut = await chevron()
+    expect(tag, 'the summary has a small mark whose turn differs between open and closed', !!open && !!shut && open.w > 0 && shut.w > 0 && open.transform !== shut.transform, { open, shut })
+    await tap(details.locator('summary'))
+    await page.waitForTimeout(300)
+    let focused = false
+    for (let i = 0; i < 40 && !focused; i++) {
+      await page.keyboard.press('Tab')
+      focused = await page.evaluate(() => document.activeElement?.matches('details.old-boards > summary'))
+    }
+    const ring = await page.evaluate(() => {
+      const probe = document.createElement('i')
+      probe.style.color = 'var(--rust)'
+      document.body.append(probe)
+      const rust = getComputedStyle(probe).color
+      probe.remove()
+      const cs = getComputedStyle(document.activeElement)
+      return { rust, style: cs.outlineStyle, width: cs.outlineWidth, color: cs.outlineColor }
+    })
+    expect(tag, 'tabbed to, the summary shows the app\'s rust focus outline', focused && ring.style === 'solid' && ring.width === '2px' && ring.color === ring.rust, ring)
+    await page.keyboard.press('Escape')
+    await page.evaluate(() => document.activeElement?.blur())
+    await page.waitForTimeout(150)
+    if (!(await details.evaluate((el) => el.open))) await tap(details.locator('summary'))
 
     // An old leaf opens its board, still editable
     await tap(old)
@@ -186,6 +264,68 @@ function treeSection(h) {
       await crowd.page.screenshot({ path: `${out}/${tag}-tree-crowded-board.png` })
       expect(tag, 'no page errors with a crowded tree', crowd.errors.length === 0, crowd.errors)
       await crowd.context.close()
+    }
+
+    // Twelve closed leaves: the list scrolls inside its own region and the tree keeps its place
+    {
+      const many = await newPage(browser, size, [manyClosed])
+      await openTree(many.page)
+      const list = many.page.locator('details.old-boards')
+      if (size.hasTouch) await list.locator('summary').tap()
+      else await list.locator('summary').click()
+      await many.page.waitForTimeout(400)
+      const count = await list.locator('button').count()
+      expect(tag, 'twelve closed leaves are all listed', count === 12, count)
+      await layout(many.page, 'list open with 12 entries')
+      await many.page.screenshot({ path: `${out}/${tag}-tree-old-boards-many.png` })
+      const lastEntry = list.locator('button').last()
+      await lastEntry.scrollIntoViewIfNeeded()
+      await many.page.waitForTimeout(200)
+      const lb = await lastEntry.boundingBox()
+      const onTop = await lastEntry.evaluate((el) => {
+        const r = el.getBoundingClientRect()
+        const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+        return !!hit && el.contains(hit)
+      })
+      expect(tag, 'the last entry can be scrolled into view, whole and uncovered', !!lb && lb.y >= 0 && lb.y + lb.height <= hgt && onTop, { lb, onTop })
+      const lastName = ((await lastEntry.textContent()) ?? '').trim()
+      if (size.hasTouch) await many.page.touchscreen.tap(lb.x + lb.width / 2, lb.y + lb.height / 2)
+      else await many.page.mouse.click(lb.x + lb.width / 2, lb.y + lb.height / 2)
+      await many.page.waitForSelector('.board[data-ready="true"]', { timeout: 5000 })
+      const named = await many.page.evaluate(() => document.querySelector('.board-leaf button')?.dataset.task)
+      const state = await many.page.evaluate(() => JSON.parse(localStorage.getItem('prodty.state.v1')).tasks.find((t) => t.boardId && document.querySelector(`[data-task="${t.id}"]`))?.title)
+      expect(tag, 'pressing the last entry opens its board', state === lastName, { lastName, state, named })
+      expect(tag, 'no page errors with twelve closed leaves', many.errors.length === 0, many.errors)
+      await many.context.close()
+    }
+
+    // Blossoms beside tags: a real press at each centre opens that leaf's own board
+    for (const pattern of ['ODODOD', 'DODODO', 'DDDOOO']) {
+      const mix = await newPage(browser, size, [mixedTree(pattern)])
+      const pg = mix.page
+      await openTree(pg)
+      const targets = await pg.evaluate(() =>
+        [...document.querySelectorAll('.tree-item[data-task]')].map((item) => {
+          const aim = item.querySelector('.leaf-tag') ?? item.querySelector('img.blossom')
+          const r = aim.getBoundingClientRect()
+          return { id: item.dataset.task, kind: item.querySelector('.leaf-tag') ? 'tag' : 'blossom', x: r.x + r.width / 2, y: r.y + r.height / 2 }
+        }),
+      )
+      expect(tag, `the ${pattern} tree shows three tags and three blossoms`, targets.filter((t) => t.kind === 'tag').length === 3 && targets.filter((t) => t.kind === 'blossom').length === 3, targets)
+      for (const t of targets) {
+        if (size.hasTouch) await pg.touchscreen.tap(t.x, t.y)
+        else await pg.mouse.click(t.x, t.y)
+        const opened = await pg.waitForSelector('.board[data-ready="true"]', { timeout: 3000 }).then(() => pg.evaluate(() => document.querySelector('.board-leaf button')?.dataset.task), () => null)
+        expect(tag, `${pattern}: a real press at the centre of ${t.kind} ${t.id} opens that leaf's board`, opened === t.id, { opened, wanted: t.id })
+        if (opened) {
+          await pg.getByRole('button', { name: /^Back to/ }).click()
+          await pg.waitForSelector('.tree-view')
+          await pg.waitForTimeout(400)
+        }
+      }
+      await pg.screenshot({ path: `${out}/${tag}-tree-mixed-${pattern}.png` })
+      expect(tag, `no page errors on the ${pattern} tree`, mix.errors.length === 0, mix.errors)
+      await mix.context.close()
     }
   }
 }
