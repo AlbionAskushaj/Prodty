@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canFasten, loopBounds, loopPath, PEN, stringEnds, stringPath, strokeBox, strokeIn, strokePath, thin, turnedEdge, shiftString } from './ink'
+import { canFasten, loopBounds, readTap, loopPath, PEN, stringEnds, stringPath, strokeBox, strokeIn, strokePath, thin, turnedEdge, shiftString } from './ink'
 import type { Box, Point, Thing } from './types'
 
 /** Every number in an SVG path, in order. */
@@ -181,5 +181,22 @@ describe('strokeIn', () => {
     expect(strokeIn(stroke(), { x: 90, y: 90, w: 20, h: 20 })).toBe(true)
     // Scale is taken into account.
     expect(strokeIn(stroke({ scale: 2 }), { x: 490, y: 490, w: 20, h: 20 })).toBe(true)
+  })
+})
+
+describe('readTap', () => {
+  const stroke = { ...base, id: 's', kind: 'stroke', x: 0, y: 0, w: 10, h: 10, points: [] } as Thing
+  const area = { ...base, id: 'a', kind: 'area', x: 0, y: 0, w: 100, h: 100, name: 'Chapter One' } as Thing
+  const byId = new Map([['s', stroke], ['a', area]])
+
+  it('far out, ink pressed over an area\'s name means the area, yet the ink acted on stays wordless', () => {
+    const read = readTap(byId, 's', 'a')
+    expect(read.tapped?.id).toBe('a')
+    // With Shift or Select more the ink is what gets picked, so a second tap must never edit it.
+    expect(read.wordless).toBe(true)
+  })
+
+  it('an area tapped for itself is not wordless', () => {
+    expect(readTap(byId, 'a', null).wordless).toBe(false)
   })
 })

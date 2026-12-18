@@ -39,6 +39,7 @@ import { useKettleChimes } from './kettleChimes'
 import { HELD, Tools } from './Tools'
 import { canTidy, planTidy } from './tidying'
 import { STRING_HOW, useInking } from './useInking'
+import { readTap } from './ink'
 import type { BoardColor, Box, Point, Thing } from './types'
 import { createBoardView } from './view'
 import type { BoardSnapshot } from './view'
@@ -469,7 +470,7 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
       // the name; the name still wins, as it is the only way in.
       const far = motion.get().z < FLY_TO_AREA_BELOW
       const named = far && latest.current.byId.get(id)?.kind === 'stroke' ? areaNamedAt(e.clientX, e.clientY) : null
-      const tapped = latest.current.byId.get(named ?? id)
+      const { tapped, wordless } = readTap(latest.current.byId, id, named)
       if (tapped?.kind === 'area' && far && !e.shiftKey && !selectMore) {
         edit(null)
         setSelection([])
@@ -477,7 +478,6 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
         return
       }
       // Ink and string have no words to write, so a second tap leaves them picked out.
-      const wordless = tapped?.kind === 'stroke' || tapped?.kind === 'string'
       if (double) {
         setSelection([id])
         edit(wordless ? null : id)

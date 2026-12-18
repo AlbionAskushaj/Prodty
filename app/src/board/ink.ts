@@ -13,6 +13,16 @@ export const NO_PRESSURE = 0.5
 const FASTENS: ReadonlySet<ThingKind> = new Set<ThingKind>(['card', 'writing', 'checklist', 'picture', 'link', 'timer'])
 export const canFasten = (kind: ThingKind): boolean => FASTENS.has(kind)
 
+/**
+ * A tap on thing `id`, with `named` the area whose name lies under the finger far out. `tapped` is what
+ * the tap means when it flies. `wordless` is read from `id`, the thing picked or edited when it does not
+ * fly: ink pressed over a name, with Shift or Select more, is still ink.
+ */
+export function readTap(byId: ReadonlyMap<string, Thing>, id: string, named: string | null): { tapped: Thing | undefined; wordless: boolean } {
+  const acted = byId.get(id)
+  return { tapped: byId.get(named ?? id), wordless: acted?.kind === 'stroke' || acted?.kind === 'string' }
+}
+
 /** Kinds that lie loose on the paper: they never push a new thing aside. */
 export const LOOSE: ReadonlySet<ThingKind> = new Set<ThingKind>(['stroke', 'string', 'area'])
 
