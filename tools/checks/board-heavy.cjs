@@ -2,6 +2,7 @@
 // (standing in for a mid-range phone), at wide-screen and phone size. Kept beside board.cjs, which
 // passes in its own helpers. The numbers are printed so the notes can quote them.
 
+const FAST_PX_PER_S = 4000
 const LIMITS = { openMs: 1000, medianMs: 20, p95Ms: 34, thingsAtOne: 200 }
 const PIC = 'heavy-picture'
 
@@ -51,8 +52,14 @@ async function fillBoard(pictureId) {
   })
 }
 
-/** Runs inside the page: pans for two seconds and returns the gaps between frames. */
-function panTwoSeconds() {
+/** Runs inside the page: the live camera, read from the world's transform (not the view React was told of). */
+function liveCamera() {
+  const n = document.querySelector('.board-world').style.transform.match(/-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/g).map(Number)
+  return { tx: n[0], ty: n[1], z: n[2] }
+}
+
+/** Runs inside the page: pans for one second, out (dir 1) or back (dir -1), and returns the gaps between frames. */
+function panOneSecond(dir) {
   return new Promise((resolve) => {
     const el = document.querySelector('.board')
     const gaps = []
@@ -60,14 +67,84 @@ function panTwoSeconds() {
     let last = start
     const frame = (now) => {
       gaps.push(now - last)
-      const t = (now - start) / 2000
-      // 500 px a second, sweeping one way and back, so it never runs off the sheet.
       const dt = now - last
-      const dir = t < 0.5 ? 1 : -1
+      // 350 px a second on each axis, as a mouse wheel would.
       el.dispatchEvent(new WheelEvent('wheel', { deltaX: dir * 0.35 * dt, deltaY: dir * 0.35 * dt, bubbles: true, cancelable: true }))
       last = now
-      if (now - start < 2000) requestAnimationFrame(frame)
+      if (now - start < 1000) requestAnimationFrame(frame)
       else resolve(gaps.slice(1))
+    }
+    requestAnimationFrame(frame)
+  })
+}
+
+/**
+ * Runs inside the page. Things whose boxes surely meet the screen, worked out from the document and the
+ * live camera, and how many of them have no element in the page. Heights the document does not hold are
+ * taken low, so only things that really are on the screen are asked for.
+ */
+function missingNow() {
+  const n = document.querySelector('.board-world').style.transform.match(/-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/g).map(Number)
+  const [tx, ty, z] = n
+  const low = { card: 50, writing: 30, checklist: 120, link: 60, timer: 100 }
+  let need = 0
+  let missing = 0
+  window.__board.doc.getMap('things').forEach((t) => {
+    if (t.get('fallen')) return
+    const kind = t.get('kind')
+    if (kind === 'string') return
+    const w = kind === 'writing' ? Math.min(t.get('w'), 120) : t.get('w')
+    const h = t.get('h') ?? low[kind] ?? 30
+    const x0 = t.get('x') * z + tx
+    const y0 = t.get('y') * z + ty
+    if (x0 < innerWidth && x0 + w * z > 0 && y0 < innerHeight && y0 + h * z > 0) {
+      need++
+      if (!document.querySelector(`[data-thing="${t.get('id')}"]`)) missing++
+    }
+  })
+  return { need, missing }
+}
+
+/** Runs inside the page: a fast pan, down the paper then across it, one wheel step per frame; every frame is sampled first. */
+function fastPan(speed) {
+  return new Promise((resolve) => {
+    const el = document.querySelector('.board')
+    const start = performance.now()
+    let last = start
+    let frames = 0
+    let worst = 0
+    let needed = 0
+    const frame = (now) => {
+      const s = window.__missing()
+      frames++
+      worst = Math.max(worst, s.missing)
+      needed = Math.max(needed, s.need)
+      const dt = now - last
+      const t = now - start
+      const d = (speed * dt) / 1000
+      el.dispatchEvent(new WheelEvent('wheel', { deltaX: t >= 300 ? d : 0, deltaY: t < 300 ? d : 0, bubbles: true, cancelable: true }))
+      last = now
+      if (t < 600) requestAnimationFrame(frame)
+      else resolve({ frames, worst, needed })
+    }
+    requestAnimationFrame(frame)
+  })
+}
+
+/** Runs inside the page: samples every frame for this many ms (a flight or coast is under way) and reports the same. */
+function sampleFor(ms) {
+  return new Promise((resolve) => {
+    const start = performance.now()
+    let frames = 0
+    let worst = 0
+    let needed = 0
+    const frame = (now) => {
+      const s = window.__missing()
+      frames++
+      worst = Math.max(worst, s.missing)
+      needed = Math.max(needed, s.need)
+      if (now - start < ms) requestAnimationFrame(frame)
+      else resolve({ frames, worst, needed })
     }
     requestAnimationFrame(frame)
   })
@@ -91,7 +168,7 @@ function watchOpen() {
 const percentile = (sorted, p) => sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * p) - 1)]
 
 function heavySection(h) {
-  const { newPage, openTree, openLeaf, camera, still, expect, out, savedState } = h
+  const { newPage, openTree, openLeaf, camera, still, expect, out: out_, savedState } = h
 
   return async function run(browser, size) {
     const { tag } = size
@@ -129,7 +206,7 @@ function heavySection(h) {
     const openMs = await page.evaluate(() => Math.round(window.__open.t1 - window.__open.t0))
     await page.waitForSelector('.board[data-ready="true"]')
     await still(page)
-    await page.screenshot({ path: `${out}/${tag}-heavy-open.png` })
+    await page.screenshot({ path: `${out_}/${tag}-heavy-open.png` })
 
     // Zoom to 1 when the first view is not already there
     let cam = await camera(page)
@@ -142,18 +219,51 @@ function heavySection(h) {
       cam = await camera(page)
     }
     const things = await page.evaluate(() => document.querySelectorAll('.thing').length)
-    await page.screenshot({ path: `${out}/${tag}-heavy-zoom1.png` })
+    await page.screenshot({ path: `${out_}/${tag}-heavy-zoom1.png` })
 
-    const gaps = (await page.evaluate(panTwoSeconds)).sort((a, b) => a - b)
+    await page.evaluate(`window.__missing = ${missingNow.toString()}`)
+    // The standard pan: one second out, one back, with the live camera read at the start, the furthest point and the end
+    const camStart = await page.evaluate(liveCamera)
+    const there = await page.evaluate(panOneSecond, 1)
+    const camFar = await page.evaluate(liveCamera)
+    await page.screenshot({ path: `${out_}/${tag}-heavy-panned.png` })
+    const back = await page.evaluate(panOneSecond, -1)
+    const camEnd = await page.evaluate(liveCamera)
+    const gaps = [...there, ...back].sort((a, b) => a - b)
     const median = gaps[Math.floor(gaps.length / 2)]
     const p95 = percentile(gaps, 0.95)
     const worst = gaps[gaps.length - 1]
+    const moved = Math.round(Math.hypot(camFar.tx - camStart.tx, camFar.ty - camStart.ty))
+    const returned = Math.round(Math.hypot(camEnd.tx - camStart.tx, camEnd.ty - camStart.ty))
     await still(page)
-    await page.screenshot({ path: `${out}/${tag}-heavy-panned.png` })
     const kept = await page.evaluate(() => getComputedStyle(document.querySelector('.board-world')).willChange)
 
-    console.log(`NUMBERS ${tag}: open ${openMs} ms, median frame ${median.toFixed(1)} ms, 95th percentile ${p95.toFixed(1)} ms, worst ${worst.toFixed(1)} ms, ${gaps.length} frames, ${things} .thing at zoom ${cam.z.toFixed(2)}`)
+    // A fast pan: nothing that is on the screen may be missing from the page, in any frame
+    const FAST = Number(process.env.HEAVY_FAST) || FAST_PX_PER_S
+    const fast = await page.evaluate(fastPan, FAST)
+    await still(page)
+    console.log(`NUMBERS ${tag}: fast pan ${FAST} px/s, ${fast.frames} frames sampled, up to ${fast.needed} things on screen, largest number missing ${fast.worst}`)
+    expect(tag, `a fast pan (${FAST} px/s down then across) never leaves a thing on the screen missing from the page`, fast.frames >= 10 && fast.needed > 0 && fast.worst === 0, fast)
+
+    // A flight to the whole sheet and back
+    const toggle = size.hasTouch ? page.locator('.board-bottom .board-round') : page.locator('.board-bottom .pill:not(.board-zoom)')
+    const flights = []
+    for (let k = 0; k < 2; k++) {
+      await toggle.dispatchEvent('click')
+      flights.push(await page.evaluate(sampleFor, 1200))
+    }
+    const flight = { frames: flights[0].frames + flights[1].frames, worst: Math.max(flights[0].worst, flights[1].worst), needed: Math.max(flights[0].needed, flights[1].needed) }
+    await still(page)
+    await page.waitForTimeout(1500)
+    const rested = await page.evaluate('window.__missing()')
+    // Not asserted mid-flight: drawing the whole sheet's 500 things takes longer than a frame on this slowed processor,
+    // so some are late there whatever the refresh rule. What is asserted is that none is left missing once it is still.
+    console.log(`NUMBERS ${tag}: flights (see it all, then back) ${flight.frames} frames sampled, up to ${flight.needed} things on screen, most missing mid-flight ${flight.worst} (info only); missing once still ${rested.missing} of ${rested.need}`)
+    expect(tag, 'after the flights, with the paper still, nothing on the screen is missing from the page', rested.need > 0 && rested.missing === 0, rested)
+
+    console.log(`NUMBERS ${tag}: open ${openMs} ms, median frame ${median.toFixed(1)} ms, 95th percentile ${p95.toFixed(1)} ms, worst ${worst.toFixed(1)} ms, ${gaps.length} frames, paper moved ${moved} px out and ${returned} px from the start at the end, ${things} .thing at zoom ${cam.z.toFixed(2)}`)
     expect(tag, `from pressing the leaf to the first thing painted is under ${LIMITS.openMs} ms`, openMs < LIMITS.openMs, openMs)
+    expect(tag, 'the paper really moved: the live camera was at least 300 px from where it started at the furthest point', moved >= 300, { moved, returned })
     expect(tag, `panning two seconds: median frame is ${LIMITS.medianMs} ms or less`, median <= LIMITS.medianMs, median)
     expect(tag, `panning two seconds: 95th percentile frame is ${LIMITS.p95Ms} ms or less`, p95 <= LIMITS.p95Ms, p95)
     expect(tag, `at zoom 1 fewer than ${LIMITS.thingsAtOne} .thing elements are in the page`, Math.abs(cam.z - 1) < 0.01 && things < LIMITS.thingsAtOne, { z: cam.z, things })
@@ -165,4 +275,4 @@ function heavySection(h) {
   }
 }
 
-module.exports = { heavySection, fillBoard, panTwoSeconds }
+module.exports = { heavySection, fillBoard, panOneSecond }

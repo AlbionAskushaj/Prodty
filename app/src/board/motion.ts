@@ -7,6 +7,21 @@ const VIEW_EVERY_MS = 120
 const STILL_AFTER_MS = 150
 export const FLY_MS = 450
 
+/** How far past the screen things are kept drawn, as a share of the view. A wide screen's is already hundreds of pixels. */
+export const cullMargin = (view: View): number => (view.w >= 760 ? 0.3 : 0.5)
+
+/**
+ * Whether the drawn set must be refreshed now: the camera has travelled half the margin (in screen
+ * pixels, on either axis) since the view React last heard of, or the zoom has grown the view by as much.
+ */
+export function needsRefresh(told: Camera, cam: Camera, view: View, margin: number): boolean {
+  const half = margin / 2
+  if (Math.abs(cam.x - told.x) * cam.z > half * view.w) return true
+  if (Math.abs(cam.y - told.y) * cam.z > half * view.h) return true
+  const grown = Math.max(told.z / cam.z, cam.z / told.z)
+  return grown - 1 > half
+}
+
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
 
 /** What the motion needs from the page. Passed in so it can run without one. */
@@ -59,10 +74,13 @@ export function createMotion(parts: MotionParts): Motion {
   let finish: (() => void) | null = null
   let held = false
   let flying = false
+  // The camera React was last told of.
+  let told: Camera = cam
 
   const refresh = () => {
     clearTimeout(viewTimer)
     viewTimer = 0
+    told = cam
     parts.onView({ cam, ...size })
   }
   const settle = () => {
@@ -87,7 +105,11 @@ export function createMotion(parts: MotionParts): Motion {
       stage?.paint(kept)
     }
     if (quiet) refresh()
-    else if (moved) stir()
+    else if (moved) {
+      stir()
+      // Not only on the timer: a fast pan, coast or flight must not outrun what is drawn.
+      if (needsRefresh(told, cam, size, cullMargin(size))) refresh()
+    }
   }
   const stopFlying = () => {
     parts.cancelFrame(flyFrame)

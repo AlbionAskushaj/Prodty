@@ -57,16 +57,20 @@ Tapping a leaf opens its board: an endless sheet of aged parchment where the own
 
 | Run | Size | Open | Median frame | 95th percentile | Things in the page |
 |---|---|---|---|---|---|
-| 1 | wide | 390 ms | 16.7 ms | 16.8 ms | 190 |
-| 1 | phone | 387 ms | 16.7 ms | 16.8 ms | 81 |
-| 2 | wide | 400 ms | 16.7 ms | 16.8 ms | 190 |
-| 2 | phone | 307 ms | 16.7 ms | 16.8 ms | 81 |
-| 3 | wide | 404 ms | 16.7 ms | 33.3 ms | 190 |
-| 3 | phone | 327 ms | 16.7 ms | 16.7 ms | 81 |
+| 1 | wide | 360 ms | 16.7 ms | 16.8 ms | 190 |
+| 1 | phone | 311 ms | 16.7 ms | 16.7 ms | 81 |
+| 2 | wide | 392 ms | 16.7 ms | 16.8 ms | 190 |
+| 2 | phone | 319 ms | 16.7 ms | 16.8 ms | 81 |
+| 3 | wide | 389 ms | 16.7 ms | 33.3 ms | 190 |
+| 3 | phone | 325 ms | 16.7 ms | 16.8 ms | 81 |
+
+In plain words: a frame is one redraw of the screen, and about 16.7 ms a frame is smooth. The "95th percentile" means all but the slowest one frame in twenty.
 
 Two of these sit close to a limit. The wide 95th percentile in run 3 (33.3 of 34 ms) and the 190 things on a wide screen (of 200) are within 10% of their limits. A one-frame slip would break the first. Nothing was loosened to get here.
 
 Two real causes were found and fixed on the way. The camp's light eased out for nearly two seconds after a board opened, and every thing on the board was restyled on every frame of that. And a wide screen drew a whole extra screen of things on every side of the view; it now draws a little less (a phone keeps the larger margin).
+
+One trade was made here: on wide screens fewer things off the edge of the screen are kept drawn, and the board refreshes what is drawn as you move, so nothing should appear late. The heavy check now pans very fast (4,000 pixels a second) and confirms nothing on the screen is ever missing. Flying out to see the whole sheet of 500 things can still draw some of them a moment late on the slowed processor; once it is still, none is missing.
 
 **For the checks only.** With `localStorage['prodty.check']` set to `1`, the open board's document and its `addThing` and `patchThings` are reachable as `window.__board`. It is never set otherwise, and a check line confirms it is absent in a normal run.
 

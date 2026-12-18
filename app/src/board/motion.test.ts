@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createMotion } from './motion'
+import { createMotion, cullMargin, needsRefresh } from './motion'
 import type { Camera } from './camera'
 
 // A page made by hand: frames run only when the test says, and the clock moves only when the test moves it.
@@ -113,5 +113,43 @@ describe('createMotion', () => {
     tick(110)
     vi.advanceTimersByTime(200)
     expect(stills.at(-1)).toEqual(B)
+  })
+})
+
+describe('refreshing what is drawn', () => {
+  const view = { w: 1000, h: 600 }
+  const at = { x: 0, y: 0, z: 1 }
+  it('has a thinner margin on a wide screen than on a phone', () => {
+    expect(cullMargin({ w: 1440, h: 900 })).toBe(0.3)
+    expect(cullMargin({ w: 390, h: 844 })).toBe(0.5)
+  })
+  it('waits while the camera has moved less than half the margin', () => {
+    expect(needsRefresh(at, { x: 140, y: 0, z: 1 }, view, 0.3)).toBe(false)
+    expect(needsRefresh(at, { x: 0, y: 80, z: 1 }, view, 0.3)).toBe(false)
+  })
+  it('asks on either axis once half the margin is crossed, measured in screen pixels', () => {
+    expect(needsRefresh(at, { x: 160, y: 0, z: 1 }, view, 0.3)).toBe(true)
+    expect(needsRefresh(at, { x: 0, y: -100, z: 1 }, view, 0.3)).toBe(true)
+    // At half zoom the same world distance is half the screen distance.
+    const far = { x: 0, y: 0, z: 0.5 }
+    expect(needsRefresh(far, { x: 160, y: 0, z: 0.5 }, view, 0.3)).toBe(false)
+    expect(needsRefresh(far, { x: 320, y: 0, z: 0.5 }, view, 0.3)).toBe(true)
+  })
+  it('asks when a zoom grows the view by half the margin', () => {
+    expect(needsRefresh(at, { x: 0, y: 0, z: 0.9 }, view, 0.3)).toBe(false)
+    expect(needsRefresh(at, { x: 0, y: 0, z: 0.8 }, view, 0.3)).toBe(true)
+    expect(needsRefresh(at, { x: 0, y: 0, z: 1.3 }, view, 0.3)).toBe(true)
+  })
+  it('tells the page before the timer when a fast pan crosses it', () => {
+    const views: Camera[] = []
+    let clock = 0
+    const m = createMotion({ onView: (v) => views.push(v.cam), onStill: () => {}, size: { w: 1440, h: 900 }, frame: () => 1, cancelFrame: () => {}, now: () => clock, reducedMotion: () => false })
+    m.mount({ paint: () => {}, setMoving: () => {} })
+    m.set({ x: 0, y: 100, z: 1 })
+    expect(views).toHaveLength(0)
+    m.set({ x: 0, y: 200, z: 1 })
+    expect(views).toHaveLength(1)
+    expect(views[0].y).toBe(200)
+    m.stop()
   })
 })

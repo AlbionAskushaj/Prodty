@@ -19,7 +19,7 @@ import { BackIcon } from './icons'
 import { useBoardKeys } from './keys'
 import { createSizeBook } from './measure'
 import type { SizeBook } from './measure'
-import { createMotion } from './motion'
+import { createMotion, cullMargin } from './motion'
 import { caretAt, isBlank, LINK_W, newId, stepHistory, usePlacing, WRITING_W } from './placing'
 import { readPaste } from './paste'
 import { PICTURE_LINES, releasePictures } from './pictures'
@@ -600,8 +600,7 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
 
   // Only what is near the view is drawn, plus whatever is picked out or being edited. Areas lie under
   // every other thing, whatever their layer.
-  // A wide screen's margin is already hundreds of pixels, so it can be thinner; a phone's needs the room.
-  const near = viewBox(view.cam, view, wide ? 0.3 : 0.5)
+  const near = viewBox(view.cam, view, cullMargin(view))
   const shown = order.filter((t) => (t.kind !== 'string' || lines.has(t.id)) && (t.id === editing || pickedSet.has(t.id) || intersects(extent(t), near)))
   // One list, so a caret on the paper keeps its key, and its field, when it becomes a thing.
   if (draftThing) shown.push(draftThing)
