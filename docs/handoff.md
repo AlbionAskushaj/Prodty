@@ -51,22 +51,22 @@ All of this was driven in a headless browser at phone and desktop sizes with no 
 
 Tapping a leaf opens its board: an endless sheet of aged parchment where the owner can write, pin cards, checklists, pictures and links, draw, tie string, name areas and set a timer. Taper stands on it. The design is `docs/superpowers/specs/2026-12-17-leaf-board-design.md`, and the look is `docs/superpowers/specs/leaf-board-mockup.html`. The code is in `app/src/board/` (see `app/README.md`).
 
-**How it was checked.** The unit tests (`npm test` in `app/`) and the browser checks in `tools/checks/board.cjs`, at a wide screen (1440 by 900, mouse) and a phone (390 by 844, touch). Every screenshot was looked at beside the mockup. The sections are open, write, arrange, paste, ink, timer, map, taper, tree and heavy. The older four checks (walkthrough, features, capture, motion) still pass.
+**How it was checked.** The unit tests (`npm test` in `app/`) and the browser checks in `tools/checks/board.cjs`, at a wide screen (1440 by 900, mouse) and a phone (390 by 844, touch). Every screenshot was looked at beside the mockup. The sections are open, write, arrange, paste, ink, timer, map, taper, tree, heavy and safe. The older four checks (walkthrough, features, capture, motion) still pass.
 
-**A heavy board.** The `heavy` section puts 500 things on one board (300 cards and writings, 100 checklists, 50 pen strokes, 50 pictures sharing one stored picture), closes it, and opens it cold from the tree. It slows the processor four times. That is a desktop processor made slower to stand in for a mid-range phone; it was **not tried on a real phone**. The limits are: open in under 1000 ms, a two second pan with a median frame of 20 ms or less and a 95th percentile of 34 ms or less, and fewer than 200 things in the page at normal zoom. Three runs gave:
+**A heavy board.** The `heavy` section puts 500 things on one board (300 cards and writings, 100 checklists, 50 pen strokes, 50 pictures sharing one stored picture), closes it, and opens it cold from the tree. It slows the processor four times. That is a desktop processor made slower to stand in for a mid-range phone; it was **not tried on a real phone**. The limits are: open in under 1000 ms, a two second pan with a median frame of 20 ms or less and a 95th percentile of 34 ms or less, and fewer than 200 things in the page at normal zoom. Three runs after the final review's fix wave gave:
 
 | Run | Size | Open | Median frame | 95th percentile | Things in the page |
 |---|---|---|---|---|---|
-| 1 | wide | 360 ms | 16.7 ms | 16.8 ms | 190 |
-| 1 | phone | 311 ms | 16.7 ms | 16.7 ms | 81 |
-| 2 | wide | 392 ms | 16.7 ms | 16.8 ms | 190 |
-| 2 | phone | 319 ms | 16.7 ms | 16.8 ms | 81 |
-| 3 | wide | 389 ms | 16.7 ms | 33.3 ms | 190 |
-| 3 | phone | 325 ms | 16.7 ms | 16.8 ms | 81 |
+| 1 | wide | 408 ms | 16.7 ms | 16.8 ms | 187 |
+| 1 | phone | 323 ms | 16.7 ms | 16.8 ms | 82 |
+| 2 | wide | 421 ms | 16.7 ms | 33.3 ms | 187 |
+| 2 | phone | 351 ms | 16.7 ms | 16.8 ms | 82 |
+| 3 | wide | 425 ms | 16.7 ms | 16.8 ms | 187 |
+| 3 | phone | 314 ms | 16.7 ms | 16.7 ms | 82 |
 
 In plain words: a frame is one redraw of the screen, and about 16.7 ms a frame is smooth. The "95th percentile" means all but the slowest one frame in twenty.
 
-Two of these sit close to a limit. The wide 95th percentile in run 3 (33.3 of 34 ms) and the 190 things on a wide screen (of 200) are within 10% of their limits. A one-frame slip would break the first. Nothing was loosened to get here.
+Two of these sit close to a limit. The wide 95th percentile in run 2 (33.3 of 34 ms) and the 187 things on a wide screen (of 200) are within 10% of their limits. A one-frame slip would break the first. Nothing was loosened to get here. Opening takes a little longer than before (about 410 ms on wide against about 380), because the board now makes a real small test write before it opens, to know whether the device can keep it.
 
 Two real causes were found and fixed on the way. The camp's light eased out for nearly two seconds after a board opened, and every thing on the board was restyled on every frame of that. And a wide screen drew a whole extra screen of things on every side of the view; it now draws a little less (a phone keeps the larger margin).
 
@@ -84,16 +84,22 @@ None of this could be checked in the cloud container. Please try it, on the host
 - **A big photo** (about 12 MB) from the phone's camera roll. It should be shrunk and pinned. Does it take long, and does it look right?
 - **Taper's walk on the phone.** How does it look when he walks to a new thing on a small screen?
 - **A board with a lot on it** on the phone itself. The 500-thing test used a slowed desktop processor, not a real phone.
+- **What you are writing on a phone.** With the keyboard up, does the line you are writing stay between the top buttons and the keyboard, even as a card grows with more lines?
 
-## Small faults left for after the final review
+## Small faults left after the final review
 
-These are known and small. They are recorded in the final review's list (kept with the build notes for board step 1, in `.superpowers/sdd/2026-12-17-leaf-board-step-1/`), where the fixing is tracked. The ones the owner may notice:
+The faults that remain, what is simply good to know, and what to settle before board step 2 are all in `docs/board-known-faults.md`, in plain words. The final review's fix wave mended these:
 
-- Pressing Back within a moment of pressing Done can lose the Done. Waiting for the leaf to say "Finished" first avoids it.
-- On a phone, the first card can sit under the top buttons after "See it all" or Tidy.
-- Taper can end up standing on a card.
-- Tidy up makes one column on a phone and rows on a wide screen. It looks different between the two.
-- The selection handles show only when one thing is selected, not when several are.
+- Pressing Back just after Done no longer loses the Done.
+- Every framed view (opening a board, "See it all", back to the notes, flying to an area, after Tidy up) now keeps the things clear of the top buttons, the tool column, the small map and Taper's line, on a phone too. What you are writing stays between the top buttons and the keyboard, even as the card grows.
+- Taper now looks before he stands: he picks a spot beside the new thing that is on no card and in sight, and after Tidy up he steps off anything he would be standing on.
+- **Opening the same leaf in two tabs is now safe.** Both tabs share one board, and what one writes is there in the other after it reloads. Two tabs seeding a new board at once also make one pair of cards, not two.
+- **The board now tells you when the device stops keeping your work.** About a second after each pause in your changes it makes a small test write. If the device refuses it, the line under Taper says the map cannot be kept; when there is room again, the line goes. The limit: the test write is small, so on a nearly full device a small write can pass while a large one (a big picture) fails.
+- A device too slow to open a board now says the sheet is fresh and that what you saved before is safe.
+- The fallen tray, the list of area names and Taper's line scroll with a mouse wheel or trackpad.
+- Dropping a dragged link on the board pins it as a link card; dropping other words or links never takes the page away.
+- Far out, pen lines, strings and areas are easier to press.
+- Smaller things: the link card's Open button has no underline; "Name this area" is not offered for ink, string or areas alone; a let-go leaf's round button on a phone shows the falling leaf; with reduced motion a flung sheet stops where the finger lifts; the app asks the browser once to keep its boards.
 
 ## The hosted preview
 
