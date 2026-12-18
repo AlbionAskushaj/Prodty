@@ -90,10 +90,10 @@ function mapSection(h) {
 
       // A glide cut short by the hand leaves the toggle true to where the paper is.
       const toggle = wide ? page.locator('.board-bottom .pill:not(.board-zoom)') : page.locator('.board-bottom .board-round')
-      if (wide) await toggle.click()
-      else await toggle.tap()
-      await page.waitForTimeout(110)
+      // The spot is found first, so the hand is on the paper while the glide has just begun.
       const spot = await emptySpot(page, grid)
+      await toggle.evaluate((el) => el.click())
+      await page.waitForTimeout(60)
       if (spot) await dragBy(page, size, cdp, spot, -60, -40, { steps: 6 })
       await still(page)
       const cut = await camera(page)
@@ -499,6 +499,73 @@ function mapSection(h) {
           expect(tag, 'one undo puts every card back, the stretched area as it was', sameWorld(byId(await worldThings(page)), roomy))
         }
       }
+    }
+
+    expect(tag, 'no page errors', errors.length === 0, errors)
+    expect(tag, 'no request leaves the device', foreign.length === 0, foreign)
+    await context.close()
+
+    // ---- Tidy up with an area on the board: loose things keep off the area and off its things ----
+    await fresh()
+    heapAt = 0
+    {
+      const seeded = (await seen(page)).filter((t) => t.kind === 'card').map((t) => t.id)
+      await tapAt(page, size, await pointOn(page, seeded[0]))
+      const second = await pointOn(page, seeded[1])
+      if (size.hasTouch) {
+        await press(page, size, 'Select more')
+        await tapAt(page, size, second)
+      } else {
+        await page.keyboard.down('Shift')
+        await page.mouse.click(second.x, second.y)
+        await page.keyboard.up('Shift')
+        await page.waitForTimeout(200)
+      }
+      const was = await idsNow()
+      await press(page, size, 'Name this area')
+      const area = (await page.evaluate(() => [...document.querySelectorAll('.thing.area')].map((el) => el.dataset.thing))).find((id) => !was.has(id))
+      await page.keyboard.type('Reading')
+      await page.keyboard.press('Escape')
+      await page.keyboard.press('Escape')
+      await page.waitForTimeout(300)
+      // Room to the left of the loop for the loose cards: on a phone the paper is slid across first.
+      if (!wide) {
+        const r = await rectOf(page, `[data-thing="${area}"]`)
+        const spot = await emptySpot(page, grid)
+        const dx = Math.round(w / 2 + 70 - r.x)
+        if (dx > 0 && spot) await dragBy(page, size, cdp, { x: Math.min(spot.x, 40), y: spot.y }, Math.min(dx, w - 80 - Math.min(spot.x, 40)), 0, { steps: 8 })
+        await still(page)
+      }
+      const loop = await rectOf(page, `[data-thing="${area}"]`)
+      const left = (i) => (wide ? { x: Math.max(260, loop.x - 70) + i * 30, y: loop.y + loop.h / 2 + i * 40 } : null)
+      const loose = [await add('Card', ['A loose note'], left(0)), await add('Card', ['Another loose note'], left(1)), await add('Card', ['A third loose note'], left(2))]
+      expect(tag, 'three loose cards were made beside the loop', loose.every(Boolean), loose)
+      const ownCards = seeded
+      const before = byId(await worldThings(page))
+      await page.screenshot({ path: `${out}/${tag}-areas-before-tidy.png` })
+      await openFan(page, size)
+      await press(page, size, 'Tidy up')
+      await still(page)
+      await page.waitForTimeout(300)
+      const rects = await seen(page)
+      const box = await rectOf(page, `[data-thing="${area}"]`)
+      const hits = (r) => r.x < box.x + box.w && box.x < r.x + r.w && r.y < box.y + box.h && box.y < r.y + r.h
+      const moved = !sameWorld(byId(await worldThings(page)), before)
+      expect(tag, 'Tidy up moved the loose cards', moved)
+      expect(tag, 'no two tidied things overlap, across the loop and outside it', overlaps(rects).length === 0, overlaps(rects))
+      expect(tag, 'no loose card meets the area\'s box', rects.filter((r) => loose.includes(r.id)).every((r) => !hits(r)), rects.filter((r) => loose.includes(r.id) && hits(r)))
+      expect(tag, 'the cards that were in the loop are still in it', ownCards.every((id) => { const r = rects.find((x) => x.id === id); return !!r && r.x + r.w / 2 > box.x && r.x + r.w / 2 < box.x + box.w && r.y + r.h / 2 > box.y && r.y + r.h / 2 < box.y + box.h }))
+      await page.screenshot({ path: `${out}/${tag}-tidied-areas.png` })
+      const after = byId(await worldThings(page))
+      await openFan(page, size)
+      await press(page, size, 'Tidy up')
+      const again = await noticeText(page)
+      expect(tag, 'tidied twice, nothing more moves', sameWorld(byId(await worldThings(page)), after) && /already|too little room/.test(again ?? ''), again)
+      await openFan(page, size)
+      await press(page, size, 'Undo')
+      await closeFan(page, size)
+      await page.waitForTimeout(300)
+      expect(tag, 'one undo puts everything back', sameWorld(byId(await worldThings(page)), before))
     }
 
     expect(tag, 'no page errors', errors.length === 0, errors)

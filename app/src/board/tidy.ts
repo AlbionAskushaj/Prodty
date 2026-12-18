@@ -8,9 +8,10 @@ export const TIDY_GAP = 32
  * boxes whose heights overlap share a row, a row is laid left to right, rows are stacked, each
  * with `gap` between, and the group's top-left corner stays where it was. Run on its own result
  * it changes nothing. It knows nothing of what the boxes are. With `maxWidth`, a row that would run
- * wider than that from the group's left edge carries on in another row below it.
+ * wider than that from the group's left edge carries on in another row below it. `obstacles` are boxes
+ * that stay where they are: a box that would come within `gap` of one steps right, past it.
  */
-export function tidy(things: { id: string; box: Box }[], gap = TIDY_GAP, maxWidth = Infinity): Record<string, Point> {
+export function tidy(things: { id: string; box: Box }[], gap = TIDY_GAP, maxWidth = Infinity, obstacles: Box[] = []): Record<string, Point> {
   const out: Record<string, Point> = {}
   if (things.length === 0) return out
   const left = Math.min(...things.map((t) => t.box.x))
@@ -40,6 +41,8 @@ export function tidy(things: { id: string; box: Box }[], gap = TIDY_GAP, maxWidt
         x = left
         tallest = 0
       }
+      const near = (at: number) => obstacles.find((o) => at < o.x + o.w + gap && o.x < at + t.box.w + gap && y < o.y + o.h + gap && o.y < y + t.box.h + gap)
+      for (let hit = near(x); hit; hit = near(x)) x = hit.x + hit.w + gap
       out[t.id] = { x, y }
       x += t.box.w + gap
       tallest = Math.max(tallest, t.box.h)

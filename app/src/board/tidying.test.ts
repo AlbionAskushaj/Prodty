@@ -87,7 +87,7 @@ describe('planTidy', () => {
   })
 
   it('tidies a selection as one group, whatever it spans, and ignores what is not tidyable in it', () => {
-    const things = [card('a', 0, 0), card('b', 10, 10), card('c', 20, 20), ink('i', 5, 5)]
+    const things = [card('a', 0, 0), card('b', 10, 10), card('c', 2000, 2000), ink('i', 5, 5)]
     const { patches } = planTidy(things, new Set(['a', 'b', 'i']), sized(...things))
     expect(Object.keys(patches)).toEqual(['b'])
   })
@@ -104,4 +104,50 @@ describe('planTidy', () => {
     expect(canTidy([card('a', 0, 0), ink('i', 0, 0)])).toBe(false)
     expect(canTidy([card('a', 0, 0), card('b', 0, 0)])).toBe(true)
   })
+
+  /** Every standing tidyable thing as it would lie once the plan is applied, as a box. */
+  const afterBoxes = (things: Thing[], patches: Record<string, { x?: number; y?: number }>) =>
+    placed(things, patches).filter((t) => t.kind === 'card').map((t) => ({ id: t.id, x: t.x, y: t.y, w: 200, h: 100 }))
+
+  it('keeps loose things off an area and off its things, whatever lies above and to the left of it', () => {
+    const things = [area('r', 400, 0, 500, 400), card('n1', 420, 20), card('l1', 0, 0), card('l2', 10, 10), card('l3', 20, 20)]
+    const sizes = sized(...things)
+    const { patches } = planTidy(things, null, sizes)
+    const boxes = afterBoxes(things, patches)
+    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) expect(intersects(boxes[i], boxes[j]), `${boxes[i].id} on ${boxes[j].id}`).toBe(false)
+    for (const b of boxes.filter((b) => b.id.startsWith('l'))) expect(intersects(b, { x: 400, y: 0, w: 500, h: 400 }), `${b.id} in the area`).toBe(false)
+    // The gap to the area is the tidy gap at least.
+    for (const b of boxes.filter((b) => b.id.startsWith('l'))) expect(b.x + b.w + 32 <= 400 || b.x >= 900 + 32, `${b.id} at ${b.x}`).toBe(true)
+  })
+
+  it('keeps a larger area\'s things off a smaller area inside it', () => {
+    const things = [
+      area('big', 0, 0, 1000, 800), area('small', 50, 50, 300, 200), card('s1', 60, 60),
+      card('b1', 400, 20), card('b2', 30, 270),
+    ]
+    const sizes = sized(...things)
+    const { patches, crowded } = planTidy(things, null, sizes)
+    expect(crowded).toEqual([])
+    const boxes = afterBoxes(things, patches)
+    for (const b of boxes.filter((b) => b.id.startsWith('b'))) expect(intersects(b, { x: 50, y: 50, w: 300, h: 200 }), `${b.id} on the small area`).toBe(false)
+  })
+
+  it('tidying twice, with areas on the board, changes nothing more', () => {
+    for (const things of [
+      [area('r', 400, 0, 500, 400), card('n1', 420, 20), card('l1', 0, 0), card('l2', 10, 10), card('l3', 20, 20)],
+      [area('big', 0, 0, 1000, 800), area('small', 50, 50, 300, 200), card('s1', 60, 60), card('b1', 400, 20), card('b2', 30, 270), card('o1', 3000, 0), card('o2', 3010, 10)],
+    ]) {
+      const sizes = sized(...things)
+      const once = placed(things, planTidy(things, null, sizes, 1100).patches)
+      expect(planTidy(once, null, sizes, 1100).patches).toEqual({})
+    }
+  })
+
+  it('a selection steps past things that are not picked, and never moves them', () => {
+    const things = [card('a', 0, 0), card('b', 10, 10), card('c', 232, 0)]
+    const { patches } = planTidy(things, new Set(['a', 'b']), sized(...things))
+    expect(Object.keys(patches)).toEqual(['b'])
+    expect(patches.b.x).toBe(232 + 232)
+  })
 })
+

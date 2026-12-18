@@ -99,4 +99,13 @@ describe('tidy', () => {
     // A box wider than the room still stands somewhere.
     expect(tidy([{ id: 'w', box: { x: 5, y: 5, w: 900, h: 20 } }], 32, 100)).toEqual({ w: { x: 5, y: 5 } })
   })
+
+  it('steps right, past boxes that stay where they are, and keeps the gap from them', () => {
+    const two = [{ id: 'a', box: { x: 0, y: 0, w: 100, h: 50 } }, { id: 'b', box: { x: 10, y: 10, w: 100, h: 50 } }]
+    const wall: Box = { x: 200, y: -20, w: 80, h: 200 }
+    expect(tidy(two, 32, Infinity, [wall])).toEqual({ a: { x: 0, y: 0 }, b: { x: 312, y: 0 } })
+    // Obstacles are optional, and none means no change.
+    expect(tidy(two, 32, Infinity, [])).toEqual(tidy(two))
+  })
 })
+
