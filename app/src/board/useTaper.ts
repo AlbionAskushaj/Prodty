@@ -37,6 +37,8 @@ const UNDER_GAP = 60
 /** He stands with his top a little above the top of what he is beside, so his lantern is level with it. */
 const LIFT = 20
 const GLIDE_MS = 700
+/** How long after a change to the thing being written its new size is read. */
+const GROWN_AFTER_MS = 250
 /** How high each of his two small bobs lifts him, in world units. */
 const BOB = 7
 /** Under this zoom his words are too small to read on the paper, so they show above his line. */
@@ -100,6 +102,17 @@ export function freeSpot(spots: Point[], things: Box[], frame: Box): Point {
     }
   }
   return best
+}
+
+/**
+ * When the thing being written has grown: if it now meets him, the first of `spots` that is on no
+ * thing and inside `frame`; null when it does not meet him, or when no such spot is free, so he stays.
+ */
+export function stepAside(at: Point, grown: Box, spots: Point[], things: Box[], frame: Box): Point | null {
+  if (!intersects(taperBox(at), grown)) return null
+  const to = freeSpot(spots, things, frame)
+  const box = taperBox(to)
+  return to && within(box, frame) && covering(box, things) === 0 ? to : null
 }
 
 /** The clear part of the screen at a camera, in world units. */
@@ -189,6 +202,8 @@ export interface Taper {
   api: { comeIntoView(): Promise<void> }
   /** After a tidy: he steps beside what was tidied if he stands on a thing or out of sight where the camera will be. */
   tidied(bounds: Box, cam: Camera): void
+  /** The thing being written grew to `box`: he steps aside if it now meets him and a free spot exists. */
+  grew(box: Box, sheet: Box): void
   /** The two elements his glide moves: his light, and him with his scrap. */
   pools: RefObject<HTMLDivElement | null>
   body: RefObject<HTMLDivElement | null>
@@ -277,15 +292,23 @@ export function useTaper({ motion, latest, snap, sizes, view, wide }: TaperParts
   useLayoutEffect(() => {
     standing.current = things
   })
-  /** Where to stand, looking first at `spots`, then where he comes into view, then all over the clear frame. */
-  const choose = useCallback(
+  /** The places to look, in order: `spots`, then where he comes into view, then all over the clear frame. */
+  const candidates = useCallback(
     (spots: Point[], cam: Camera) => {
       const clear = clearFrame(motion.size(), isWide.current)
       const frame = worldFrame(cam, clear)
       const come = comeInSpot(cam, clear)
-      return freeSpot([...spots, come, ...spotsAcross(frame, spots[0] ?? come)], standing.current, frame)
+      return { list: [...spots, come, ...spotsAcross(frame, spots[0] ?? come)], frame }
     },
     [motion],
+  )
+  /** Where to stand, looking first at `spots`. */
+  const choose = useCallback(
+    (spots: Point[], cam: Camera) => {
+      const { list, frame } = candidates(spots, cam)
+      return freeSpot(list, standing.current, frame)
+    },
+    [candidates],
   )
   const onAThing = (p: Point) => standing.current.some((t) => intersects(taperBox(p), t))
 
@@ -322,6 +345,16 @@ export function useTaper({ motion, latest, snap, sizes, view, wide }: TaperParts
     void glide(choose(spotsBeside(was.bounds, FOLLOW_GAP, latest.current.meta.sheet), was.cam))
   }, [things, motion, glide, choose, latest])
 
+  // The card being written has grown. Its new size may not be in `standing` yet, so it is counted here.
+  const grew = useCallback(
+    (box: Box, sheet: Box) => {
+      const { list, frame } = candidates(spotsBeside(box, FOLLOW_GAP, sheet), motion.get())
+      const to = stepAside(at.current, box, list, [...standing.current, box], frame)
+      if (to) void glide(to)
+    },
+    [candidates, motion, glide],
+  )
+
   const goTo = useCallback(() => {
     const cam = motion.get()
     const size = motion.size()
@@ -335,11 +368,30 @@ export function useTaper({ motion, latest, snap, sizes, view, wide }: TaperParts
   const [scrapSize, setScrapSize] = useState(SCRAP_SIZE)
   const scrapSized = useCallback((s: { w: number; h: number }) => setScrapSize((p) => (Math.abs(p.w - s.w) < 2 && Math.abs(p.h - s.h) < 2 ? p : s)), [])
   const { place, side } = scrapPlace(spot, view.cam, view, clearFrame(view, wide), scrapSize, things)
-  return { api, tidied, pools, body, slot, setSlot, place, side, scrapSized, goTo, follow }
+  return { api, tidied, pools, body, slot, setSlot, place, side, scrapSized, goTo, follow, grew }
 }
 
-/** What the person adds, or finishes editing, is what he goes to. */
-export function useTaperFollow(follow: Taper['follow'], snap: BoardSnapshot, editing: string | null, sizes: SizeBook): void {
+/** What the person adds, or finishes editing, is what he goes to; and what they are writing, if it grows onto him. */
+export function useTaperFollow(follow: Taper['follow'], snap: BoardSnapshot, editing: string | null, sizes: SizeBook, grew: Taper['grew']): void {
+  // A card's new height is measured after it is drawn, so its growth is read a moment after typing
+  // pauses, and only a step taller than last read counts, so he does not hop on every key.
+  const lastHeight = useRef<{ id: string; h: number } | null>(null)
+  useEffect(() => {
+    if (!editing) {
+      lastHeight.current = null
+      return
+    }
+    const later = window.setTimeout(() => {
+      const thing = snap.byId.get(editing)
+      const box = thing && !thing.fallen ? extentOf(thing, snap.byId, sizes) : null
+      if (!box) return
+      const was = lastHeight.current
+      lastHeight.current = { id: editing, h: box.h }
+      if (was?.id === editing && box.h > was.h + 1) grew(box, snap.meta.sheet)
+    }, GROWN_AFTER_MS)
+    return () => clearTimeout(later)
+  }, [snap, editing, sizes, grew])
+
   const known = useRef(new Set(snap.things.map((t) => t.id)))
   const wasEditing = useRef(editing)
   useEffect(() => {

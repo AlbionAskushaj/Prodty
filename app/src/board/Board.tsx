@@ -293,7 +293,7 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
   )
   useCheckHook(doc, act)
   const { editing, edit, draft, draftThing, startDraft, place, pin, addPictures, applyTool } = usePlacing({ doc, act, camera: motion, latest, snap, setSelection, sizes, notice })
-  useTaperFollow(taper.follow, snap, editing, sizes)
+  useTaperFollow(taper.follow, snap, editing, sizes, taper.grew)
   const editingNow = useRef(editing)
   useLayoutEffect(() => {
     editingNow.current = editing

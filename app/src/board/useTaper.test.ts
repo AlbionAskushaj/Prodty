@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { comeInSpot, firstSpot, freeSpot, scrapBox, scrapPlace, scrapSide, seenIn, shouldFollow, spotsAcross, spotsBeside, TAPER_H, TAPER_W, taperBeside, taperBox, taperStart, worldFrame } from './useTaper'
+import { comeInSpot, firstSpot, freeSpot, stepAside, scrapBox, scrapPlace, scrapSide, seenIn, shouldFollow, spotsAcross, spotsBeside, TAPER_H, TAPER_W, taperBeside, taperBox, taperStart, worldFrame } from './useTaper'
 
 const SHEET = { x: -1600, y: -1600, w: 4000, h: 3200 }
 
@@ -196,5 +196,40 @@ describe('where he goes to stand', () => {
 
   it('reads the clear frame in world terms at a camera', () => {
     expect(worldFrame({ x: 100, y: 50, z: 2 }, { x: 150, y: 64, w: 1086, h: 772 })).toEqual({ x: 175, y: 82, w: 543, h: 386 })
+  })
+})
+
+describe('when the card being written grows onto him', () => {
+  const frame = { x: 0, y: 0, w: 2000, h: 1500 }
+  const grown = { x: 800, y: 400, w: 240, h: 600 }
+
+  it('stays put while the grown card does not meet him', () => {
+    const at = { x: 800 - 60 - TAPER_W, y: 380 }
+    expect(stepAside(at, grown, spotsBeside(grown, 60, SHEET), [grown], frame)).toBeNull()
+  })
+
+  it('once it meets him, picks a spot on no thing and inside the frame, beside the card first', () => {
+    const at = { x: 820, y: 700 }
+    const spots = spotsBeside(grown, 60, SHEET)
+    const to = stepAside(at, grown, spots, [grown], frame)
+    expect(to).toEqual(spots[0])
+  })
+
+  it('passes over spots on other things or outside the frame', () => {
+    const at = { x: 820, y: 700 }
+    const spots = spotsBeside(grown, 60, SHEET)
+    const onLeft = { x: 500, y: 300, w: 240, h: 300 }
+    const to = stepAside(at, grown, [...spots, ...spotsAcross(frame, spots[0])], [grown, onLeft], frame)
+    expect(to).not.toBeNull()
+    if (!to) return
+    const me = taperBox(to)
+    expect([grown, onLeft].some((t) => me.x < t.x + t.w && t.x < me.x + me.w && me.y < t.y + t.h && t.y < me.y + me.h)).toBe(false)
+    expect(me.x >= frame.x && me.y >= frame.y && me.x + me.w <= frame.x + frame.w && me.y + me.h <= frame.y + frame.h).toBe(true)
+  })
+
+  it('stays where he is when no spot is free', () => {
+    const at = { x: 820, y: 700 }
+    const everything = { x: -5000, y: -5000, w: 10000, h: 10000 }
+    expect(stepAside(at, grown, spotsBeside(grown, 60, SHEET), [grown, everything], frame)).toBeNull()
   })
 })

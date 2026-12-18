@@ -95,6 +95,21 @@ async function camera(page) {
     return { tx: n[0], ty: n[1], z: n[2], raw: t }
   })
 }
+/** What Taper's box meets: the person's things, and the controls over the paper. */
+const taperStandsOn = (page) =>
+  page.evaluate(() => {
+    const me = document.querySelector('.board-world .taper-sprite')?.getBoundingClientRect()
+    if (!me) return { things: ['no Taper'], controls: [] }
+    const meets = (r) => r.width > 0 && me.left < r.right - 0.5 && r.left < me.right - 0.5 && me.top < r.bottom - 0.5 && r.top < me.bottom - 0.5
+    const things = [...document.querySelectorAll('.board-world > .thing:is(.card, .writing, .checklist, .picture, .link, .timer)')]
+      .filter((el) => meets((el.querySelector(':scope > .thing-body') ?? el).getBoundingClientRect()))
+      .map((el) => el.dataset.thing.slice(0, 8))
+    const controls = [...document.querySelectorAll('.board-top > *, .board-tools, .board-minimap, .board-bottom > *, .taper-line')]
+      .filter((el) => meets(el.getBoundingClientRect()))
+      .map((el) => el.className)
+    return { things, controls }
+  })
+
 /** Waits until the world has stopped moving: a glide or a coast has ended. */
 async function still(page) {
   let last = ''
@@ -568,11 +583,32 @@ async function sectionWrite(browser, size) {
       grew.push(await caretLine())
     }
     const bad = grew.filter((c) => !c || c.top < topButtons || c.bottom > foot)
-    expect(tag, 'at 390x480, typing until the card grows keeps the line being written between the top buttons and the keyboard', grew[grew.length - 1]?.h > grew[0]?.h && bad.length === 0, { top: topButtons, foot, grew })
+    // Time for him to see the card has grown onto him, and to walk aside.
+    await page.waitForTimeout(1200)
+    const taperNow = await taperStandsOn(page)
+    expect(tag, 'at 390x480, typing until the card grows keeps the line being written between the top buttons and the keyboard, and Taper is left on no thing and under no control', grew[grew.length - 1]?.h > grew[0]?.h && bad.length === 0 && taperNow.things.length === 0 && taperNow.controls.length === 0, { top: topButtons, foot, grew, taper: taperNow })
     await page.screenshot({ path: `${out}/${tag}-keyboard-grown.png` })
     await page.setViewportSize(size.viewport)
     await page.waitForTimeout(300)
     await away()
+  } else {
+    // On a wide screen too: a new card he stands beside grows by twelve lines, and he is left on nothing.
+    await chooseTool(page, size, 'Card')
+    await tapAt(page, size, await spot())
+    await page.waitForTimeout(900)
+    const beside = await taperStandsOn(page)
+    await page.keyboard.type('a card to grow', { delay: 5 })
+    for (let i = 1; i <= 12; i++) {
+      await page.keyboard.press('Enter')
+      await page.keyboard.type(`another line ${i}`, { delay: 5 })
+      await page.waitForTimeout(200)
+    }
+    await page.waitForTimeout(1200)
+    const taperNow = await taperStandsOn(page)
+    expect(tag, 'typing twelve lines into a card he stands beside leaves Taper on no thing and under no control', beside.things.length === 0 && taperNow.things.length === 0 && taperNow.controls.length === 0, { beside, taper: taperNow })
+    await page.screenshot({ path: `${out}/${tag}-keyboard-grown.png` })
+    await page.keyboard.press('Escape')
+    await page.waitForTimeout(300)
   }
 
   // A very long paste stays inside its width
