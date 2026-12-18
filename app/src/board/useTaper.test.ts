@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { comeInSpot, firstSpot, scrapPlace, seenIn, shouldFollow, TAPER_H, TAPER_W, taperBeside, taperBox, taperStart } from './useTaper'
+import { comeInSpot, firstSpot, scrapBox, scrapPlace, scrapSide, seenIn, shouldFollow, TAPER_H, TAPER_W, taperBeside, taperBox, taperStart } from './useTaper'
 
 const SHEET = { x: -1600, y: -1600, w: 4000, h: 3200 }
 
@@ -82,5 +82,54 @@ describe('where his scrap goes', () => {
 
   it('flips to his right near the left edge of the view', () => {
     expect(scrapPlace({ x: 180, y: 200 }, { x: 0, y: 0, z: 1 }, view, clear).side).toBe('right')
+  })
+})
+
+describe('his scrap keeps off the person\'s things', () => {
+  const at = { x: 600, y: 200 }
+  const size = { w: 260, h: 100 }
+  const roomy = { x: -1000, y: -1000, w: 4000, h: 4000 }
+
+  it('lies to his left, level with his lantern, or to his right, or above his head', () => {
+    expect(scrapBox(at, 'left', size)).toEqual({ x: 330, y: 224, w: 260, h: 100 })
+    expect(scrapBox(at, 'right', size)).toEqual({ x: 711, y: 224, w: 260, h: 100 })
+    expect(scrapBox(at, 'above', size)).toEqual({ x: 600, y: 92, w: 260, h: 100 })
+  })
+
+  it('goes to his left when that is clear', () => {
+    expect(scrapSide(at, size, roomy, [])).toBe('left')
+  })
+
+  it('goes above him when his left is under the controls and his right is on a thing', () => {
+    const clear = { x: 400, y: -1000, w: 3000, h: 3000 }
+    expect(scrapSide(at, size, clear, [{ x: 720, y: 230, w: 100, h: 50 }])).toBe('above')
+  })
+
+  it('with every place on a thing, takes the one that covers least', () => {
+    const things = [
+      { x: 330, y: 224, w: 50, h: 50 },
+      { x: 711, y: 224, w: 100, h: 100 },
+      { x: 600, y: 92, w: 20, h: 20 },
+    ]
+    expect(scrapSide(at, size, roomy, things)).toBe('above')
+  })
+
+  it('on a tie takes the earlier of left, right, above', () => {
+    const things = [
+      { x: 330, y: 224, w: 50, h: 50 },
+      { x: 711, y: 224, w: 50, h: 50 },
+      { x: 600, y: 92, w: 50, h: 50 },
+    ]
+    expect(scrapSide(at, size, roomy, things)).toBe('left')
+  })
+
+  it('reads the clear part of the screen in world terms', () => {
+    // At zoom 2 from (100, 0) the screen's clear frame starts at world x 175: his left, from 230, is inside it.
+    // With a thing there, his right and his head both run out of the frame, and neither covers a thing.
+    const view = { w: 1440, h: 900 }
+    const clear = { x: 150, y: 64, w: 1086, h: 772 }
+    const cam = { x: 100, y: 0, z: 2 }
+    expect(scrapPlace({ x: 500, y: 100 }, cam, view, clear, size, []).side).toBe('left')
+    expect(scrapPlace({ x: 500, y: 100 }, cam, view, clear, size, [{ x: 200, y: 100, w: 290, h: 100 }]).side).toBe('right')
   })
 })

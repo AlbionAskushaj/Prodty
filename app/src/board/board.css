@@ -1644,7 +1644,7 @@
   transition: opacity 0.6s ease;
 }
 
-/* On the paper, beside his lantern: to his left, or to his right near the view's edge. */
+/* On the paper, beside his lantern: to his left, or to his right, whichever keeps off the things and the controls. */
 .taper-say > .taper-scrap {
   position: absolute;
   top: 0;
@@ -1657,6 +1657,14 @@
 
 .taper-say > .taper-scrap.right {
   left: calc(101px + 10px);
+  border-radius: 14px 14px 14px 3px;
+}
+
+/* Above his head, from his left edge, when both sides would lie on the person's things or under the controls. */
+.taper-say > .taper-scrap.above {
+  top: auto;
+  bottom: calc(34px - 10px + 8px);
+  left: 0;
   border-radius: 14px 14px 14px 3px;
 }
 

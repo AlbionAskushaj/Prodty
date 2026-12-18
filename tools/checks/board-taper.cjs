@@ -28,6 +28,16 @@ function taperSection(h) {
   /** How far apart two boxes are on the screen: 0 when they touch or overlap. */
   const gap = (a, b) => Math.hypot(Math.max(0, a.x - (b.x + b.w), b.x - (a.x + a.w)), Math.max(0, a.y - (b.y + b.h), b.y - (a.y + a.h)))
   const him = (page) => rectOf(page, '.board-world .taper-sprite')
+  /** The things on the board, as boxes on the screen. */
+  const thingRects = (page) =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('.board-world > [data-thing]')].map((el) => {
+        const r = el.getBoundingClientRect()
+        return { id: el.dataset.thing, x: r.x, y: r.y, w: r.width, h: r.height }
+      }),
+    )
+  /** Which things his scrap lies over. */
+  const under = async (page, box) => (box ? (await thingRects(page)).filter((t) => overlap(box, t)).map((t) => t.id) : ['no scrap'])
   const lineField = (page) => page.locator('.taper-line textarea')
   const lineValue = (page) => lineField(page).inputValue()
   /** What the scrap shows, and where. */
@@ -209,6 +219,8 @@ function taperSection(h) {
     const said1b = await scrap(page)
     const by = await him(page)
     expect(tag, 'at 0.5 or nearer it lies on the paper beside him', (await camera(page)).z >= 0.5 && !!said1b && said1b.inWorld && gap(said1b, by) < 40, { scrap: said1b, him: by, z: (await camera(page)).z })
+    const covered1 = await under(page, said1b)
+    expect(tag, 'in the opening view his scrap lies over none of the person\'s things', covered1.length === 0, { covered: covered1, scrap: said1b })
     await page.screenshot({ path: `${out}/${tag}-taper.png` })
 
     // He follows what is added far away
@@ -408,12 +420,18 @@ function taperSection(h) {
       const state = await savedState(page)
       const open = await page.evaluate(() => !!document.querySelector('.board[data-ready="true"]'))
       expect(tag, 'a reply that adds a task leaves the board open', open && state.tasks.some((t) => t.title === 'Buy chalk'), { open, tasks: state.tasks.map((t) => t.title) })
+      await page.waitForTimeout(300)
+      const plainSaid = await scrap(page)
+      const coveredPlain = await under(page, plainSaid)
+      expect(tag, 'in the opening view his plain words lie over none of the person\'s things', coveredPlain.length === 0, { covered: coveredPlain, scrap: plainSaid })
 
       await send(page, size, 'and an orchard')
       await wholeReply(page)
       await page.waitForTimeout(300)
       const asked = await scrap(page)
       expect(tag, 'his choices show as pills on the scrap', !!asked && asked.choices.join('|') === 'Yes, plant|Keep them together', asked)
+      const coveredAsk = await under(page, asked)
+      expect(tag, 'in the opening view his choices lie over none of the person\'s things', coveredAsk.length === 0, { covered: coveredAsk, scrap: asked })
       if (wide) await page.screenshot({ path: `${out}/${tag}-taper-choices.png` })
       await page.waitForTimeout(9000)
       expect(tag, 'with choices the scrap stays past its fading time', ((await scrap(page))?.choices.length ?? 0) === 2)
@@ -429,6 +447,18 @@ function taperSection(h) {
       const answered = await scrap(page)
       expect(tag, 'a choice is sent to him', !!answered && answered.choices.length === 0 && (answered.thinking || answered.words !== asked.words), answered)
       await wholeReply(page)
+
+      // A reply that lands while a notice shows waits for it, then shows
+      await send(page, size, 'one more thing to buy')
+      await page.waitForTimeout(100)
+      await page.evaluate(() => window.__paste({ selector: 'body', files: [{ content: 'not a picture', name: 'note.txt', type: 'text/plain' }] }))
+      await page.waitForTimeout(1500)
+      const during = await scrap(page)
+      const answeredNow = !(await lineField(page).evaluate((el) => el.readOnly))
+      expect(tag, 'his reply lands while the notice still shows', !!during && !!during.notice && answeredNow, { during, answeredNow })
+      await page.waitForTimeout(NOTICE_MS)
+      const afterNotice = await scrap(page)
+      expect(tag, 'once the notice has passed, the reply that came during it shows', !!afterNotice && !afterNotice.notice && /Buying chalk/.test(afterNotice.words ?? ''), afterNotice)
       expect(tag, 'no page errors with Claude', errors.length === 0, errors)
       await context.close()
     }

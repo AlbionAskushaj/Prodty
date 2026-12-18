@@ -19,6 +19,14 @@ export const POOLS = [240, 150]
 /** The scrap beside him, at its widest, in world units, and its gap from him. */
 export const SCRAP_W = 260
 export const SCRAP_GAP = 10
+/** Its top beside him, under his top: level with his lantern. Above him, its gap from his head. */
+const SCRAP_TOP = LANTERN.y - 10
+const ABOVE_GAP = 8
+/** Its size until it has been measured. */
+const SCRAP_SIZE = { w: SCRAP_W, h: 90 }
+/** Where his scrap lies on the paper, in the order it is tried. */
+export type ScrapSide = 'left' | 'right' | 'above'
+const SIDES: ScrapSide[] = ['left', 'right', 'above']
 
 const START_GAP = 140
 const FOLLOW_GAP = 60
@@ -79,20 +87,51 @@ export function comeInSpot(cam: Camera, clear: Box): Point {
   return { x: cam.x + (clear.x + 24) / cam.z, y: cam.y + (clear.y + clear.h / 2) / cam.z - TAPER_H / 2 }
 }
 
+/** His scrap's box on the paper, on one side of him. */
+export function scrapBox(at: Point, side: ScrapSide, size: { w: number; h: number }): Box {
+  if (side === 'left') return { x: at.x - SCRAP_GAP - size.w, y: at.y + SCRAP_TOP, ...size }
+  if (side === 'right') return { x: at.x + TAPER_W + SCRAP_GAP, y: at.y + SCRAP_TOP, ...size }
+  // Above, it starts at his left edge and reaches over his shoulder, away from the side the tools are on.
+  return { x: at.x, y: at.y - ABOVE_GAP - size.h, ...size }
+}
+
+const overlapArea = (a: Box, b: Box) =>
+  Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y))
+
+/**
+ * Which side of him his scrap lies on, all in world terms: the first of left, right and above that is
+ * inside the clear part of the view and on none of `things`. With none such, the one that covers least.
+ */
+export function scrapSide(at: Point, size: { w: number; h: number }, clear: Box, things: Box[]): ScrapSide {
+  let best: ScrapSide = SIDES[0]
+  let least = Infinity
+  for (const side of SIDES) {
+    const box = scrapBox(at, side, size)
+    const covered = things.reduce((sum, t) => sum + overlapArea(box, t), 0)
+    if (covered === 0 && within(box, clear)) return side
+    if (covered < least) {
+      best = side
+      least = covered
+    }
+  }
+  return best
+}
+
 /**
  * Where his words go: on the paper beside him while all of him is on screen and they can be read,
- * otherwise above his line. Beside him they go to his left, or his right when the left would run off
- * the clear part of the view.
+ * otherwise above his line. On the paper they keep off the person's things and the controls.
  */
-export function scrapPlace(at: Point, cam: Camera, view: View, clear: Box): { place: 'world' | 'line'; side: 'left' | 'right' } {
+export function scrapPlace(at: Point, cam: Camera, view: View, clear: Box, size = SCRAP_SIZE, things: Box[] = []): { place: 'world' | 'line'; side: ScrapSide } {
   const place = cam.z >= READABLE_ZOOM && within(taperBox(at), viewBox(cam, view)) ? 'world' : 'line'
-  const left = toScreen(cam, at).x - (SCRAP_W + SCRAP_GAP) * cam.z
-  return { place, side: left < clear.x ? 'right' : 'left' }
+  const world = { x: cam.x + clear.x / cam.z, y: cam.y + clear.y / cam.z, w: clear.w / cam.z, h: clear.h / cam.z }
+  return { place, side: scrapSide(at, size, world, things) }
 }
 
 interface TaperParts {
   motion: Motion
   latest: RefObject<BoardSnapshot>
+  /** The board now: his scrap keeps off its things. */
+  snap: BoardSnapshot
   sizes: SizeBook
   view: { cam: Camera; w: number; h: number }
   wide: boolean
@@ -107,7 +146,9 @@ export interface Taper {
   slot: HTMLDivElement | null
   setSlot(el: HTMLDivElement | null): void
   place: 'world' | 'line'
-  side: 'left' | 'right'
+  side: ScrapSide
+  /** The scrap tells him its size on the paper. */
+  scrapSized(size: { w: number; h: number }): void
   /** Flies the camera to him. */
   goTo(): void
   /** He goes beside a thing the person added or finished, when it is far from him or he is out of sight. */
@@ -119,7 +160,7 @@ export interface Taper {
  * not a thing. He is moved by transform, two elements and nothing else, so the things are never redrawn
  * for him.
  */
-export function useTaper({ motion, latest, sizes, view, wide }: TaperParts): Taper {
+export function useTaper({ motion, latest, snap, sizes, view, wide }: TaperParts): Taper {
   // Where he is drawn this frame, and where he stands or is going, for what is worked out on render.
   const [spot, setSpot] = useState<Point>(() => taperStart(contentOf(latest.current, sizes), latest.current.meta.sheet))
   const at = useRef(spot)
@@ -207,8 +248,12 @@ export function useTaper({ motion, latest, sizes, view, wide }: TaperParts): Tap
     void motion.fly({ x: c.x - (clear.x + clear.w / 2) / z, y: c.y - (clear.y + clear.h / 2) / z, z })
   }, [motion])
 
-  const { place, side } = scrapPlace(spot, view.cam, view, clearFrame(view, wide))
-  return { api, pools, body, slot, setSlot, place, side, goTo, follow }
+  // Worked out as he moves, as things change and as the camera settles: never per camera frame.
+  const [scrapSize, setScrapSize] = useState(SCRAP_SIZE)
+  const scrapSized = useCallback((s: { w: number; h: number }) => setScrapSize((p) => (Math.abs(p.w - s.w) < 2 && Math.abs(p.h - s.h) < 2 ? p : s)), [])
+  const things = useMemo(() => snap.things.flatMap((t) => (t.fallen ? [] : (extentOf(t, snap.byId, sizes) ?? []))), [snap, sizes])
+  const { place, side } = scrapPlace(spot, view.cam, view, clearFrame(view, wide), scrapSize, things)
+  return { api, pools, body, slot, setSlot, place, side, scrapSized, goTo, follow }
 }
 
 /** What the person adds, or finishes editing, is what he goes to. */

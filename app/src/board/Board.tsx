@@ -233,7 +233,7 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
     return () => watch.disconnect()
   }, [boardId, motion, home])
   // After the first view is chosen, so he can step into it.
-  const taper = useTaper({ motion, latest, sizes, view, wide })
+  const taper = useTaper({ motion, latest, snap, sizes, view, wide })
 
   // After every change: the sheet keeps its margin around the notes, and the tree view hears the progress.
   useEffect(() => {
@@ -650,7 +650,7 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
             onTidy={() => tidyThings(pickedSet)}
           />
           <div className="taper-dock">
-            <TaperScrap wizardName={props.wizardName} speech={props.speech} thinking={props.thinking} notice={line} place={taper.place} side={taper.side} slot={taper.slot} onChoice={props.onSend} onGo={taper.goTo} />
+            <TaperScrap wizardName={props.wizardName} speech={props.speech} thinking={props.thinking} notice={line} place={taper.place} side={taper.side} onSize={taper.scrapSized} slot={taper.slot} onChoice={props.onSend} onGo={taper.goTo} />
             <TaperLine wizardName={props.wizardName} thinking={props.thinking} fault={props.fault} standing={saved ? null : CANNOT_KEEP} onSend={props.onSend} />
           </div>
           <Tools
