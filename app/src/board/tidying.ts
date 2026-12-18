@@ -1,6 +1,6 @@
 import type { Patch } from './doc'
 import { boxOf, centre, contains, turnedBounds } from './geometry'
-import { round2 } from './ink'
+import { loopBounds, round2 } from './ink'
 import type { SizeBook } from './measure'
 import { tidy, TIDY_GAP } from './tidy'
 import type { Box, Thing, ThingKind } from './types'
@@ -30,6 +30,7 @@ export interface TidyPlan {
  * each area are a group of their own (the smallest area round a thing's middle is its area), and the
  * things outside every area another, so nothing is tidied out of its area sideways. An area's rows
  * wrap at its right edge, and everywhere else at `room`, so a heap spreads into rows a screen can show.
+ * Areas are kept clear of as drawn (`loopBounds`), not by their box; what counts as inside one stays the box.
  * An area that would not hold its things once tidied is left as it is, and named in `crowded`: tidying
  * never takes a thing out of its area, and a second tidy never finds more to do. Each group also keeps
  * its tidy gap from what it does not tidy: the outside group from every area and every other thing, an
@@ -75,8 +76,8 @@ export function planTidy(things: Thing[], picked: ReadonlySet<string> | null, si
       if (picked) obstacles = every.filter((t) => !ids.has(t.id)).map((t) => final.get(t.id)!)
       else if (area) {
         const inside = (o: Box) => o.x >= area.box.x && o.y >= area.box.y && o.x + o.w <= area.box.x + area.box.w && o.y + o.h <= area.box.y + area.box.h
-        obstacles = [...areas.filter((o) => o.id !== key && inside(o.box)).map((o) => o.box), ...[...settled].map((id) => final.get(id)!)]
-      } else obstacles = [...areas.map((o) => o.box), ...every.filter((t) => !ids.has(t.id)).map((t) => final.get(t.id)!)]
+        obstacles = [...areas.filter((o) => o.id !== key && inside(o.box)).map((o) => loopBounds(o.box)), ...[...settled].map((id) => final.get(id)!)]
+      } else obstacles = [...areas.map((o) => loopBounds(o.box)), ...every.filter((t) => !ids.has(t.id)).map((t) => final.get(t.id)!)]
       const spot = tidy(group.map((t) => ({ id: t.id, box: seen.get(t.id)! })), TIDY_GAP, width, obstacles)
       if (area && !group.every((t) => {
         const b = seen.get(t.id)!

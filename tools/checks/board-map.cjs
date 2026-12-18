@@ -550,11 +550,19 @@ function mapSection(h) {
       const rects = await seen(page)
       const box = await rectOf(page, `[data-thing="${area}"]`)
       const hits = (r) => r.x < box.x + box.w && box.x < r.x + r.w && r.y < box.y + box.h && box.y < r.y + r.h
+      // The outline as drawn: the box of the area's own <path>, which is bigger than the thing's box.
+      const line = await page.evaluate((id) => { const r = document.querySelector(`[data-thing="${id}"] path.area-line`).getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height } }, area)
+      const meetsLine = (r) => r.x < line.x + line.w && line.x < r.x + r.w && r.y < line.y + line.h && line.y < r.y + r.h
       const moved = !sameWorld(byId(await worldThings(page)), before)
       expect(tag, 'Tidy up moved the loose cards', moved)
       expect(tag, 'no two tidied things overlap, across the loop and outside it', overlaps(rects).length === 0, overlaps(rects))
       expect(tag, 'no loose card meets the area\'s box', rects.filter((r) => loose.includes(r.id)).every((r) => !hits(r)), rects.filter((r) => loose.includes(r.id) && hits(r)))
+      expect(tag, 'the drawn outline is bigger than the area\'s box, so this checks something', line.w > box.w + 10 && line.h > box.h + 10, { line, box })
+      expect(tag, 'no loose card meets the area\'s drawn outline', rects.filter((r) => loose.includes(r.id)).every((r) => !meetsLine(r)), rects.filter((r) => loose.includes(r.id) && meetsLine(r)))
       expect(tag, 'the cards that were in the loop are still in it', ownCards.every((id) => { const r = rects.find((x) => x.id === id); return !!r && r.x + r.w / 2 > box.x && r.x + r.w / 2 < box.x + box.w && r.y + r.h / 2 > box.y && r.y + r.h / 2 < box.y + box.h }))
+      // Put the selection away, so the bar covers nothing of the area.
+      await page.keyboard.press('Escape')
+      await page.waitForTimeout(200)
       await page.screenshot({ path: `${out}/${tag}-tidied-areas.png` })
       const after = byId(await worldThings(page))
       await openFan(page, size)

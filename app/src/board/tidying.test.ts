@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { intersects, turnedBounds } from './geometry'
+import { loopBounds } from './ink'
 import { createSizeBook } from './measure'
 import { canTidy, planTidy } from './tidying'
 import type { Thing } from './types'
@@ -118,6 +119,24 @@ describe('planTidy', () => {
     for (const b of boxes.filter((b) => b.id.startsWith('l'))) expect(intersects(b, { x: 400, y: 0, w: 500, h: 400 }), `${b.id} in the area`).toBe(false)
     // The gap to the area is the tidy gap at least.
     for (const b of boxes.filter((b) => b.id.startsWith('l'))) expect(b.x + b.w + 32 <= 400 || b.x >= 900 + 32, `${b.id} at ${b.x}`).toBe(true)
+  })
+
+  it('keeps loose things clear of the area as drawn, by the tidy gap, not only of its box', () => {
+    const things = [area('r', 400, 0, 500, 400), card('n1', 420, 20), card('l1', 0, 0), card('l2', 10, 10), card('l3', 20, 20)]
+    const { patches } = planTidy(things, null, sized(...things))
+    const drawn = loopBounds({ x: 400, y: 0, w: 500, h: 400 })
+    for (const b of afterBoxes(things, patches).filter((b) => b.id.startsWith('l'))) {
+      expect(intersects({ x: b.x - 32 + 0.01, y: b.y - 32 + 0.01, w: b.w + 64 - 0.02, h: b.h + 64 - 0.02 }, drawn), `${b.id} at ${b.x},${b.y}`).toBe(false)
+    }
+  })
+
+  it('keeps a larger area\'s things clear of the smaller area inside it as drawn', () => {
+    const things = [area('big', 0, 0, 1000, 800), area('small', 50, 50, 300, 200), card('s1', 60, 60), card('b1', 400, 20), card('b2', 30, 270)]
+    const { patches } = planTidy(things, null, sized(...things))
+    const drawn = loopBounds({ x: 50, y: 50, w: 300, h: 200 })
+    for (const b of afterBoxes(things, patches).filter((b) => b.id.startsWith('b'))) {
+      expect(intersects({ x: b.x - 32 + 0.01, y: b.y - 32 + 0.01, w: b.w + 64 - 0.02, h: b.h + 64 - 0.02 }, drawn), `${b.id} at ${b.x},${b.y}`).toBe(false)
+    }
   })
 
   it('keeps a larger area\'s things off a smaller area inside it', () => {

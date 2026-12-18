@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canFasten, loopPath, PEN, stringEnds, stringPath, strokeBox, strokeIn, strokePath, thin, turnedEdge, shiftString } from './ink'
+import { canFasten, loopBounds, loopPath, PEN, stringEnds, stringPath, strokeBox, strokeIn, strokePath, thin, turnedEdge, shiftString } from './ink'
 import type { Box, Point, Thing } from './types'
 
 /** Every number in an SVG path, in order. */
@@ -84,6 +84,24 @@ describe('ink', () => {
     const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
     expect(Math.hypot(p[1].x - mid.x, p[1].y - mid.y)).toBeCloseTo(length * 0.08, 5)
     expect(stringPath(a, a)).not.toMatch(/NaN/)
+  })
+
+  it('loopBounds holds every point of loopPath, for any seed, and is not far from tight', () => {
+    for (const b of [{ x: 100, y: 50, w: 600, h: 300 }, { x: 0, y: 0, w: 200, h: 900 }, { x: -50, y: -50, w: 120, h: 90 }, { x: 400, y: 0, w: 500, h: 400 }] as Box[]) {
+      const g = loopBounds(b)
+      let reach = 0
+      for (let seed = 0; seed < 40; seed++) {
+        for (const q of pairs(loopPath(b, seed))) {
+          expect(q.x, `x seed ${seed}`).toBeGreaterThanOrEqual(g.x - 0.01)
+          expect(q.x).toBeLessThanOrEqual(g.x + g.w + 0.01)
+          expect(q.y).toBeGreaterThanOrEqual(g.y - 0.01)
+          expect(q.y).toBeLessThanOrEqual(g.y + g.h + 0.01)
+          reach = Math.max(reach, q.x - b.x - b.w)
+        }
+      }
+      // The loop does get near the bounds, so they are not a loose guess.
+      expect(reach).toBeGreaterThan((g.x + g.w - b.x - b.w) * 0.8)
+    }
   })
 
   it('loopPath is the same for the same seed and encloses the box', () => {

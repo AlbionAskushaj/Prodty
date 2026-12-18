@@ -163,6 +163,25 @@ const LOOP_POINTS = 28
 /** How square the loop is: 2 is an ellipse; higher hugs the box's corners more closely. */
 const ROUNDNESS = 5
 
+/** The most the wobble pushes a point out: each point swells by a share of up to this much. */
+const LOOP_SWELL = 0.035
+/** How far the loop's superellipse reaches from the middle, before the wobble, as half-width and half-height. */
+function loopRadii(box: Box): { rx: number; ry: number } {
+  const reach = 2 ** (1 / ROUNDNESS)
+  return { rx: (box.w / 2) * reach + 6, ry: (box.h / 2) * reach + 6 }
+}
+
+/**
+ * The box a loop drawn round `box` stays within, whatever its seed: the largest reach the wobble can give.
+ * Anything this box does not meet is clear of the drawn line.
+ */
+export function loopBounds(box: Box): Box {
+  const { rx, ry } = loopRadii(box)
+  const c = centre(box)
+  const ex = rx * (1 + LOOP_SWELL), ey = ry * (1 + LOOP_SWELL)
+  return { x: c.x - ex, y: c.y - ey, w: ex * 2, h: ey * 2 }
+}
+
 /**
  * A slightly uneven closed loop around a box, as a pen would draw a region on a map. It passes
  * just outside the box's corners and swells and dips a little; the same seed gives the same loop.
@@ -171,15 +190,13 @@ export function loopPath(box: Box, wobbleSeed: number): string {
   const rand = seeded(wobbleSeed)
   const c = centre(box)
   // A superellipse through the box's corners, then pushed out a little more by the wobble.
-  const reach = 2 ** (1 / ROUNDNESS)
-  const rx = (box.w / 2) * reach + 6
-  const ry = (box.h / 2) * reach + 6
+  const { rx, ry } = loopRadii(box)
   const start = rand() * Math.PI * 2
   const pts: Point[] = []
   for (let i = 0; i < LOOP_POINTS; i++) {
     const t = start + (i / LOOP_POINTS) * Math.PI * 2
     const cos = Math.cos(t), sin = Math.sin(t)
-    const swell = 1 + rand() * 0.035
+    const swell = 1 + rand() * LOOP_SWELL
     pts.push({
       x: c.x + Math.sign(cos) * Math.abs(cos) ** (2 / ROUNDNESS) * rx * swell,
       y: c.y + Math.sign(sin) * Math.abs(sin) ** (2 / ROUNDNESS) * ry * swell,
