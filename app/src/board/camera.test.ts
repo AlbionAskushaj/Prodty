@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  MIN_ZOOM, MAX_ZOOM, toScreen, toWorld, panBy, zoomAt, fit, clampToSheet, keepInView, between, worldTransform, clearFrame,
+  MIN_ZOOM, MAX_ZOOM, toScreen, toWorld, panBy, zoomAt, fit, clampToSheet, keepInView, between, worldTransform, clearFrame, fitClear,
   type Camera,
 } from './camera'
 
@@ -126,5 +126,34 @@ describe('camera', () => {
     const f = clearFrame({ w: 100, h: 80 }, true)
     expect(f.w).toBe(0)
     expect(f.h).toBe(0)
+  })
+  it('fitClear centres a box in the clear frame, not the whole screen', () => {
+    const view = { w: 1440, h: 900 }
+    const box = { x: 0, y: 0, w: 520, h: 160 }
+    const cam = fitClear(box, view, true, 24, 1)
+    const f = clearFrame(view, true)
+    expect(cam.z).toBe(1)
+    const mid = toScreen(cam, { x: 260, y: 80 })
+    expect(mid.x).toBeCloseTo(f.x + f.w / 2)
+    expect(mid.y).toBeCloseTo(f.y + f.h / 2)
+  })
+
+  it('fitClear zooms so the box and its pad fit inside the clear frame', () => {
+    const view = { w: 390, h: 844 }
+    const box = { x: -100, y: 50, w: 1000, h: 400 }
+    const cam = fitClear(box, view, false, 12, 1)
+    const f = clearFrame(view, false)
+    expect(cam.z).toBeCloseTo((f.w - 24) / 1000)
+    const tl = toScreen(cam, { x: box.x, y: box.y })
+    const br = toScreen(cam, { x: box.x + box.w, y: box.y + box.h })
+    expect(tl.x).toBeCloseTo(f.x + 12)
+    expect(br.x).toBeCloseTo(f.x + f.w - 12)
+    expect(tl.y).toBeGreaterThanOrEqual(f.y + 12)
+    expect(br.y).toBeLessThanOrEqual(f.y + f.h - 12)
+  })
+
+  it('fitClear never zooms in past maxZoom', () => {
+    const cam = fitClear({ x: 0, y: 0, w: 10, h: 10 }, { w: 1440, h: 900 }, true, 24, 1)
+    expect(cam.z).toBe(1)
   })
 })

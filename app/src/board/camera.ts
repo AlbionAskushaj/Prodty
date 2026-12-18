@@ -90,6 +90,13 @@ export function clearFrame(view: View, wide: boolean): Box {
   }
 }
 
+/** As `fit`, but into the clear part of the view, so nothing framed lies under a control. */
+export function fitClear(box: Box, view: View, wide: boolean, pad: number, maxZoom: number): Camera {
+  const f = clearFrame(view, wide)
+  const cam = fit(box, { w: f.w, h: f.h }, pad, maxZoom)
+  return { ...cam, x: cam.x - f.x / cam.z, y: cam.y - f.y / cam.z }
+}
+
 /** Zoom moves on a log scale so a glide feels even. */
 export function between(a: Camera, b: Camera, t: number): Camera {
   if (t <= 0) return { ...a }

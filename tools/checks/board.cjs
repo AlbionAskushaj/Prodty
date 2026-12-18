@@ -108,6 +108,29 @@ async function still(page) {
 }
 const worldAt = (cam, sx, sy) => ({ x: (sx - cam.tx) / cam.z, y: (sy - cam.ty) / cam.z })
 
+/**
+ * The person's things that lie under a control: the top buttons, the tool column, the small map, the
+ * buttons at the foot or his line. With `ids`, only those things (areas included); else every card,
+ * writing, checklist, picture, link card and kettle.
+ */
+async function underControls(page, ids = null) {
+  return page.evaluate((ids) => {
+    const boxes = [...document.querySelectorAll('.board-top > *, .board-tools, .board-minimap, .board-bottom > *, .taper-line')]
+      .map((el) => el.getBoundingClientRect())
+      .filter((r) => r.width > 0 && r.height > 0)
+    const els = ids
+      ? [...document.querySelectorAll('.board-world > [data-thing]')].filter((el) => ids.includes(el.dataset.thing))
+      : [...document.querySelectorAll('.board-world > .thing:is(.card, .writing, .checklist, .picture, .link, .timer)')]
+    const out = []
+    for (const el of els) {
+      const r = (el.querySelector(':scope > .thing-body') ?? el).getBoundingClientRect()
+      const hit = boxes.find((b) => r.left < b.right - 0.5 && b.left < r.right - 0.5 && r.top < b.bottom - 0.5 && b.top < r.bottom - 0.5)
+      if (hit) out.push({ id: el.dataset.thing.slice(0, 8), thing: [r.left, r.top, r.right, r.bottom].map(Math.round), control: [hit.left, hit.top, hit.right, hit.bottom].map(Math.round) })
+    }
+    return out
+  }, ids)
+}
+
 async function controlOpacity(page) {
   return page.evaluate(() => Math.max(...[...document.querySelectorAll('.board-control')].map((el) => Number(getComputedStyle(el).opacity))))
 }
@@ -126,6 +149,8 @@ async function sectionOpen(browser, size) {
   await openLeaf(page, 'Study for the quiz')
   await page.waitForTimeout(400)
   await page.screenshot({ path: `${out}/${tag}-open.png` })
+  const firstView = await underControls(page)
+  expect(tag, 'the first view keeps every card clear of the controls', firstView.length === 0, firstView)
 
   const fill = await page.evaluate(() => {
     const b = document.querySelector('.board').getBoundingClientRect()
@@ -226,10 +251,14 @@ async function sectionOpen(browser, size) {
   await page.waitForFunction(() => [...document.querySelectorAll('.board-control')].every((el) => el.getAnimations().length === 0), null, { timeout: 8000 })
   await page.waitForTimeout(500)
   await page.screenshot({ path: `${out}/${tag}-far.png` })
+  const farUnder = await underControls(page)
+  expect(tag, 'seeing it all keeps every card clear of the controls', farUnder.length === 0, farUnder)
   const far = await camera(page)
   await page.getByRole('button', { name: 'Back to my notes' }).click()
   await still(page)
   const near = await camera(page)
+  const homeUnder = await underControls(page)
+  expect(tag, 'back at the notes every card is clear of the controls', homeUnder.length === 0, homeUnder)
   const again = await page.getByRole('button', { name: 'See it all' }).count()
   expect(tag, 'the toggle returns to the notes', near.z > far.z && again === 1, { far: far.z, near: near.z, again })
 
@@ -517,7 +546,30 @@ async function sectionWrite(browser, size) {
     expect(tag, 'tapping a selected card edits it', !!editingNow && editingNow.id === target.id, editingNow)
     expect(tag, 'with the keyboard up the card being edited stays fully in view', !!seen && seen.y >= 0 && seen.y + seen.h <= 480 && seen.x >= 0 && seen.x + seen.w <= 390, { before: brief([low]), after: seen && brief([seen]) })
     expect(tag, 'the page itself stays at scroll 0', scroll.x === 0 && scroll.y === 0, scroll)
+    const topButtons = await page.evaluate(() => Math.max(...[...document.querySelectorAll('.board-top > *')].map((el) => el.getBoundingClientRect().bottom)))
+    expect(tag, 'with the keyboard up the card being edited is clear of the top buttons', !!seen && seen.y >= topButtons, { top: topButtons, card: seen && brief([seen]) })
     await page.screenshot({ path: `${out}/${tag}-keyboard.png` })
+    // Typing on until the card grows: the line being written stays between the top buttons and the keyboard.
+    const caretLine = () => page.evaluate(() => {
+      const ta = document.activeElement
+      if (!ta || ta.tagName !== 'TEXTAREA') return null
+      const r = ta.getBoundingClientRect()
+      const line = parseFloat(getComputedStyle(ta).lineHeight) * (r.height / ta.offsetHeight)
+      return { top: Math.round(r.bottom - line), bottom: Math.round(r.bottom), h: Math.round(r.height) }
+    })
+    // The keyboard's top is the foot of the short screen; his line and the round buttons sit just above it.
+    const foot = await page.evaluate(() => Math.min(480, ...[...document.querySelectorAll('.taper-line, .board-bottom > *')].map((el) => el.getBoundingClientRect().top)))
+    await page.keyboard.press('Control+End')
+    const grew = [await caretLine()]
+    for (let i = 1; i <= 12; i++) {
+      await page.keyboard.press('Enter')
+      await page.keyboard.type(`another line ${i}`, { delay: 5 })
+      await page.waitForTimeout(350)
+      grew.push(await caretLine())
+    }
+    const bad = grew.filter((c) => !c || c.top < topButtons || c.bottom > foot)
+    expect(tag, 'at 390x480, typing until the card grows keeps the line being written between the top buttons and the keyboard', grew[grew.length - 1]?.h > grew[0]?.h && bad.length === 0, { top: topButtons, foot, grew })
+    await page.screenshot({ path: `${out}/${tag}-keyboard-grown.png` })
     await page.setViewportSize(size.viewport)
     await page.waitForTimeout(300)
     await away()
@@ -555,6 +607,9 @@ async function sectionWrite(browser, size) {
     return !b || Math.abs(b.x - k.x) > 1 || Math.abs(b.y - k.y) > 1
   })
   expect(tag, 'after a reload every thing is within 1 px of where it was', kept.length > 0 && moved.length === 0, { kept: kept.length, moved: brief(moved), back: brief(back) })
+  // Writing follows its end into view, so after the long paste the checklist may be off the screen: see it all first.
+  await press(page, size, 'See it all')
+  await still(page)
   const tickedBack = await page.evaluate(() => [...document.querySelectorAll('.thing.checklist [role="checkbox"]')].map((b) => b.getAttribute('aria-checked')))
   expect(tag, 'the ticks are kept', JSON.stringify(tickedBack) === '["true","true","false"]', tickedBack)
   const summary = await page.evaluate(() => {
@@ -1605,6 +1660,7 @@ async function sectionPaste(browser, size) {
   console.log(`info ${tag}: things on screen with no point to see or tap after each of the five pictures: ${JSON.stringify(buriedAfter)}; things standing: ${(await thingsOnScreen(page)).length}`)
   expect(tag, 'pasted writing is wholly on the screen too', !!writingNow && writingNow.ok, writingNow)
   const buried = await buriedNow()
+  await page.screenshot({ path: `${out}/${tag}-placed-many.png` })
   // A 390 px screen holds about twenty 320 px pictures; past that something must lie under another, so
   // the phone is held to the first extra picture, and the wide screen to all of them.
   expect(tag, 'with about twenty things standing, each still has a point that can be seen and tapped after the next picture', buriedAfter[0] === 0, buriedAfter)
@@ -1714,7 +1770,7 @@ const SECTIONS = { open: sectionOpen, write: sectionWrite, arrange: sectionArran
     await sectionLink(browser, size)
   }, ink: inkSection({ newPage, openTree, openLeaf, camera, still, touch, expect, out, thingsOnScreen, worldThings, pointOn, emptySpot, tapAt, dragBy, chooseTool, press, openFan, closeFan, rectOf, topAt }),
   timer: timerSection({ newPage, openTree, openLeaf, expect, out, emptySpot, tapAt, dragBy, chooseTool, rectOf, worldThings, pointOn, savedState, touch }),
-  map: mapSection({ newPage, openTree, openLeaf, camera, still, touch, expect, out, worldThings, pointOn, emptySpot, tapAt, dragBy, chooseTool, press, openFan, closeFan, rectOf, handleAt, pngBytes }),
+  map: mapSection({ newPage, openTree, openLeaf, camera, still, touch, expect, out, worldThings, pointOn, emptySpot, tapAt, dragBy, chooseTool, press, openFan, closeFan, rectOf, handleAt, pngBytes, underControls }),
   taper: taperSection({ newPage, openTree, openLeaf, camera, still, touch, expect, out, savedState, emptySpot, tapAt, dragBy, chooseTool, press, openFan, closeFan, rectOf, worldThings, pointOn, pasteTools }),
   tree: treeSection({ newPage, openTree, openLeaf, expect, out, emptySpot, tapAt, doubleTap, chooseTool, thingsOnScreen, savedState }),
   heavy: heavySection({ newPage, openTree, openLeaf, camera, still, expect, out, savedState }),

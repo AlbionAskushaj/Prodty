@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import type { JSX, ReactNode, RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import type { Task, Tree } from '../state/types'
-import { fit, toWorld, worldTransform, zoomAt } from './camera'
+import { clearFrame, fitClear, toWorld, worldTransform, zoomAt } from './camera'
 import type { Camera, View } from './camera'
 import { BoardContext, BoardRefContext } from './context'
 import type { BoardApi, ToolId } from './context'
@@ -91,8 +91,6 @@ const AREA_MARGIN = 48
 const FLY_TO_AREA_BELOW = 0.4
 /** The toggle reads as zoomed out as far as seeing it all when the zoom is within this much of it. */
 const FAR_TOLERANCE = 1.02
-/** The tool column's width and its margin: what a wide screen's left edge keeps for it. */
-const TOOLS_ROOM = 150
 
 /** Opens the leaf's board from the device. Bare parchment shows until it is ready. */
 export function Board(props: BoardProps): JSX.Element {
@@ -151,10 +149,13 @@ export function Board(props: BoardProps): JSX.Element {
 /** Your notes, or the middle of the sheet at full size when there are none yet. */
 function homeFor(snap: BoardSnapshot, sizes: SizeBook, view: View): Camera {
   const notes = contentOf(snap, sizes)
-  return notes ? fit(notes, view, padFor(view), 1) : { x: -view.w / 2, y: -view.h / 2, z: 1 }
+  return notes ? frame(notes, view, 1) : { x: -view.w / 2, y: -view.h / 2, z: 1 }
 }
 
-const padFor = (view: View) => (view.w >= 760 ? 80 : 24)
+/** A screen this wide has the tool column and the small map, as WIDE says. */
+const wideFor = (view: View) => view.w >= 760
+/** Fits a box into the part of the view the controls leave clear, with a little paper round it. */
+const frame = (box: Box, view: View, maxZoom: number) => fitClear(box, view, wideFor(view), wideFor(view) ? 24 : 12, maxZoom)
 
 function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: string; props: BoardProps }) {
   const { doc } = board
@@ -560,22 +561,23 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
   // The toggle always says what pressing it does next. Zoomed out as far as seeing it all, it takes you back
   // to your notes; anywhere else, to the whole sheet. It follows the camera, so panning or zooming by hand,
   // or a glide cut short, can never leave it saying the wrong thing.
-  const far = view.cam.z <= fit(snap.meta.sheet, view, padFor(view), 1).z * FAR_TOLERANCE
+  const far = view.cam.z <= frame(snap.meta.sheet, view, 1).z * FAR_TOLERANCE
   const toggle = () => {
-    void motion.fly(far ? home() : fit(latest.current.meta.sheet, motion.size(), padFor(motion.size()), 1))
+    void motion.fly(far ? home() : frame(latest.current.meta.sheet, motion.size(), 1))
   }
   const flyToArea = (id: string) => {
     const area = latest.current.byId.get(id)
-    if (area) void motion.fly(fit(boxOf(area, sizes), motion.size(), padFor(motion.size()), 1))
+    if (area) void motion.fly(frame(boxOf(area, sizes), motion.size(), 1))
   }
   // Tidy is only ever done when asked. One act, so one undo puts every thing back exactly.
   const tidyThings = (ids: ReadonlySet<string> | null) => {
     const size = motion.size()
     const now = motion.get()
-    // Rows run no wider than the screen at full size, so a heap spreads into rows that can be read, and on a
-    // phone into a column, instead of one long line. It does not depend on the zoom, so tidying twice is the same.
-    const inset = wide ? TOOLS_ROOM : 0
-    const room = size.w - inset - padFor(size) * 2
+    // Rows run no wider than the clear part of the screen at full size, so a heap spreads into rows that can
+    // be read, and on a phone into a column, instead of one long line. It does not depend on the zoom, so
+    // tidying twice is the same.
+    const clear = clearFrame(size, wideFor(size))
+    const room = clear.w - (wideFor(size) ? 24 : 12) * 2
     const { patches, crowded } = planTidy(latest.current.things, ids, sizes, room)
     const moved = Object.keys(patches)
     if (moved.length === 0) {
@@ -585,16 +587,15 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
     edit(null)
     act(() => patchThings(doc, patches))
     notice(crowded.length > 0 ? TIDIED_CROWDED : TIDIED)
-    // If the result reaches beyond the screen, the view widens to show it, never closer than it was, and
-    // never under the tools.
+    // If the result reaches beyond the part of the screen the controls leave clear, the view widens to show
+    // it there, never closer than it was.
     const after = bounds(moved.flatMap((id) => {
       const t = latest.current.byId.get(id)
       return t ? [turnedBounds({ ...boxOf(t, sizes), ...patches[id] }, t.turn)] : []
     }))
-    if (after && !within(after, viewBox(now, size))) {
-      const cam = fit(after, { w: size.w - inset, h: size.h }, padFor(size), now.z)
-      void motion.fly({ ...cam, x: cam.x - inset / cam.z })
-    }
+    const seen = { x: now.x + clear.x / now.z, y: now.y + clear.y / now.z, w: clear.w / now.z, h: clear.h / now.z }
+    const to = after && !within(after, seen) ? frame(after, size, now.z) : now
+    if (to !== now) void motion.fly(to)
   }
   const zoom = (factor: number) => {
     const { w, h } = motion.size()

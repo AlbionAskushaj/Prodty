@@ -1,6 +1,6 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import type { CSSProperties, JSX } from 'react'
-import { keepInView } from '../camera'
+import { clearFrame, keepInView } from '../camera'
 import { useBoardRef } from '../context'
 import { setTimer } from '../doc'
 import { boiled, clampMinutes, label, MAX_MINUTES, MIN_MINUTES, minutesWords, PRESETS, remaining, timeNow } from '../timer'
@@ -115,7 +115,7 @@ export function Timer({ thing, selected }: { thing: TimerThing; selected: boolea
   const state = endsAt === null ? 'resting' : boiled(endsAt, now) ? 'boiled' : 'going'
   useSyncExternalStore(state === 'going' ? subscribe : idle, readTicks)
 
-  // Opening the setter brings the whole slip into view, clear of the buttons at the foot of a phone.
+  // Opening the setter brings the whole slip into view, in the part of the screen the controls leave clear.
   const root = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (state !== 'resting' || !selected) return
@@ -127,9 +127,9 @@ export function Timer({ thing, selected }: { thing: TimerThing; selected: boolea
     const r = slip.getBoundingClientRect()
     const from = b.toWorld(Math.min(a.left, r.left), Math.min(a.top, r.top))
     const to = b.toWorld(Math.max(a.right, r.right), Math.max(a.bottom, r.bottom))
-    const margin = 12
-    const feet = b.wide ? margin : 72
-    const visible = { x: area.left + margin, y: area.top + margin, w: area.width - 2 * margin, h: area.height - margin - feet }
+    // Clear of the top buttons, the tools, the small map and the buttons at the foot.
+    const f = clearFrame({ w: area.width, h: area.height }, b.wide)
+    const visible = { x: area.left + f.x, y: area.top + f.y, w: f.w, h: f.h }
     const cam = b.camera.get()
     const next = keepInView(cam, { x: from.x, y: from.y, w: to.x - from.x, h: to.y - from.y }, visible)
     if (next !== cam) void b.camera.fly(next)

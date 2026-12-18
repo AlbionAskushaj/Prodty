@@ -5,7 +5,7 @@ const TIDYABLE = '.board-world > .thing:is(.card, .writing, .checklist, .picture
 const NOTICE_GOOD = /^[^!]*$/
 
 function mapSection(h) {
-  const { newPage, openTree, openLeaf, camera, still, touch, expect, out, worldThings, pointOn, emptySpot, tapAt, dragBy, chooseTool, press, openFan, closeFan, rectOf, handleAt, pngBytes } = h
+  const { newPage, openTree, openLeaf, camera, still, touch, expect, out, worldThings, pointOn, emptySpot, tapAt, dragBy, chooseTool, press, openFan, closeFan, rectOf, handleAt, pngBytes, underControls } = h
 
   /** Where each tidyable thing is on the screen, as the person sees it (turned things as turned). */
   const seen = (page) =>
@@ -195,7 +195,8 @@ function mapSection(h) {
       if (wide && id) {
         const r = await rectOf(page, `[data-thing="${id}"]`)
         const on = await pointOn(page, id)
-        const to = onto ?? { x: w * 0.5 + heapAt * 36, y: hgt * 0.36 + heapAt * 30 }
+        // A spot given as a function is read after typing, since keeping the card clear of the controls may have moved the camera.
+        const to = (typeof onto === 'function' ? await onto() : onto) ?? { x: w * 0.5 + heapAt * 36, y: hgt * 0.36 + heapAt * 30 }
         if (on && r) await dragBy(page, size, cdp, on, to.x - (r.x + r.w / 2), to.y - (r.y + r.h / 2), { steps: 12 })
         await page.keyboard.press('Escape')
         heapAt++
@@ -272,6 +273,8 @@ function mapSection(h) {
       const note = await noticeText(page)
       expect(tag, 'a plain line says it was tidied and that undo returns it', !!note && /tidied/i.test(note) && /undo/i.test(note) && NOTICE_GOOD.test(note), note)
       await page.screenshot({ path: `${out}/${tag}-tidied.png` })
+      const tidiedUnder = await underControls(page, newCards)
+      expect(tag, 'what was tidied is framed clear of the controls', tidiedUnder.length === 0, tidiedUnder)
 
       // One undo puts every thing back exactly where it was.
       await openFan(page, size)
@@ -305,10 +308,12 @@ function mapSection(h) {
         chosen = await selectedIds(page)
       } else {
         // The ones lying on top first, since a heap hides the rest.
+        let more = false
         for (const id of [...newCards].reverse()) {
           const on = await pointOn(page, id)
           if (!on) continue
-          if (chosen.length > 0) await press(page, size, 'Select more')
+          // Select more stays on once pressed; pressing it again would turn it off.
+          if (chosen.length > 0 && !more) { await press(page, size, 'Select more'); more = true }
           await tapAt(page, size, on)
           chosen = await selectedIds(page)
           if (chosen.length >= 3) break
@@ -385,6 +390,8 @@ function mapSection(h) {
         await still(page)
         const area = await rectOf(page, `[data-thing="${areaId}"]`)
         expect(tag, 'pressing the area\'s name puts the whole area inside the viewport', !!area && area.x >= -1 && area.y >= -1 && area.x + area.w <= w + 1 && area.y + area.h <= hgt + 1, area)
+        const areaUnder = await underControls(page, [areaId])
+        expect(tag, 'and frames it clear of the controls', areaUnder.length === 0, areaUnder)
 
         // Many areas: the list scrolls inside a few rows and never climbs the screen. (Names added to the page for the look of it.)
         await page.evaluate(() => {
@@ -437,10 +444,9 @@ function mapSection(h) {
     {
       const area = (await page.evaluate(() => [...document.querySelectorAll('.thing.area')].map((el) => el.dataset.thing)))[0]
       // Two more cards, in the loop with the two the camp has.
-      const loopAt = await rectOf(page, `[data-thing="${area}"]`)
-      const middle = { x: loopAt.x + loopAt.w / 2, y: loopAt.y + loopAt.h / 2 }
-      await add('Card', ['A third note'], { x: middle.x - 30, y: middle.y - 30 })
-      await add('Card', ['A fourth note'], { x: middle.x + 20, y: middle.y + 10 })
+      const middle = async () => { const r = await rectOf(page, `[data-thing="${area}"]`); return { x: r.x + r.w / 2, y: r.y + r.h / 2 } }
+      await add('Card', ['A third note'], async () => { const m = await middle(); return { x: m.x - 30, y: m.y - 30 } })
+      await add('Card', ['A fourth note'], async () => { const m = await middle(); return { x: m.x + 20, y: m.y + 10 } })
       const loop0 = await rectOf(page, `[data-thing="${area}"]`)
       const inLoop = (rects, loop) => rects.filter((t) => t.kind === 'card' && t.x + t.w / 2 > loop.x && t.x + t.w / 2 < loop.x + loop.w && t.y + t.h / 2 > loop.y && t.y + t.h / 2 < loop.y + loop.h).map((t) => t.id).sort()
       const inside = inLoop(await seen(page), loop0)
@@ -458,6 +464,15 @@ function mapSection(h) {
 
       if (wide) {
         // Stretched, it holds them: they are tidied in rows that stop at its edge.
+        // Its lower right corner is brought clear of the controls first, wherever the framing left it, so the
+        // stretch reaches the card left near the map.
+        {
+          const r = await rectOf(page, `[data-thing="${area}"]`)
+          const spot = await emptySpot(page, grid)
+          await page.mouse.move(spot.x, spot.y)
+          await page.mouse.wheel(r.x + r.w - (w - 420), r.y + r.h - (hgt - 380))
+          await page.waitForTimeout(300)
+        }
         const name = await rectOf(page, `[data-thing="${area}"] .area-name`)
         await tapAt(page, size, { x: name.x + name.w / 2, y: name.y + name.h / 2 })
         let corner = null
@@ -564,6 +579,8 @@ function mapSection(h) {
       await page.keyboard.press('Escape')
       await page.waitForTimeout(200)
       await page.screenshot({ path: `${out}/${tag}-tidied-areas.png` })
+      const areasUnder = await underControls(page, rects.map((r) => r.id))
+      expect(tag, 'what was tidied round the area is framed clear of the controls', areasUnder.length === 0, areasUnder)
       const after = byId(await worldThings(page))
       await openFan(page, size)
       await press(page, size, 'Tidy up')

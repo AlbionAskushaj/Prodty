@@ -1,6 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useRef } from 'react'
 import type { JSX, MouseEvent, RefObject } from 'react'
-import { keepInView } from '../camera'
+import { clearFrame, keepInView } from '../camera'
 import { useBoardRef } from '../context'
 import type { BoardApi } from '../context'
 import { boxOf } from '../geometry'
@@ -17,6 +17,8 @@ import { Writing } from './Writing'
 
 /** How far a carried thing leans, in degrees. */
 const LEAN = 1.5
+/** How far inside the clear part of the screen a thing being edited is kept, in screen pixels. */
+const MARGIN = 24
 
 interface ThingViewProps {
   thing: Thing
@@ -30,7 +32,10 @@ interface ThingViewProps {
   ends?: { a: Point; b: Point }
 }
 
-/** While it is being edited, the camera keeps the thing above a phone's keyboard, and the page itself stays put. */
+/**
+ * While it is being edited, the camera keeps the thing in the part of the screen the controls leave
+ * clear and above a phone's keyboard, and the page itself stays put. It follows the thing as it grows too.
+ */
 function useKeptInView(editing: boolean, thing: Thing, el: RefObject<HTMLDivElement | null>, board: RefObject<BoardApi>) {
   const latest = useRef(thing)
   useLayoutEffect(() => {
@@ -42,7 +47,13 @@ function useKeptInView(editing: boolean, thing: Thing, el: RefObject<HTMLDivElem
     const follow = () => {
       if (window.scrollX !== 0 || window.scrollY !== 0) window.scrollTo(0, 0)
       const b = board.current
-      const visible = vv ? { x: vv.offsetLeft, y: vv.offsetTop, w: vv.width, h: vv.height } : { x: 0, y: 0, w: innerWidth, h: innerHeight }
+      const root = el.current?.closest('.board')?.getBoundingClientRect()
+      const page = vv ? { x: vv.offsetLeft, y: vv.offsetTop, w: vv.width, h: vv.height } : { x: 0, y: 0, w: innerWidth, h: innerHeight }
+      // Under the top buttons, beside the tools, under his line or under the keyboard: none of it counts as seen.
+      const f = clearFrame({ w: root?.width ?? innerWidth, h: root?.height ?? innerHeight }, b.wide)
+      const top = Math.max(page.y, (root?.top ?? 0) + f.y)
+      const bottom = Math.min(page.y + page.h, (root?.top ?? 0) + f.y + f.h)
+      const visible = { x: (root?.left ?? 0) + f.x, y: top, w: f.w, h: Math.max(0, bottom - top) }
       const cam = b.camera.get()
       // An area can be far bigger than the screen: what has to stay in sight is its name being typed.
       const name = latest.current.kind === 'area' ? el.current?.querySelector('.area-name') : null
@@ -53,19 +64,33 @@ function useKeptInView(editing: boolean, thing: Thing, el: RefObject<HTMLDivElem
         const z = b.toWorld(r.right, r.bottom)
         box = { x: a.x, y: a.y, w: z.x - a.x, h: z.y - a.y }
       }
-      const next = keepInView(cam, box, visible)
+      // Too tall to see whole while the words are being added at its end: the end is what stays in sight.
+      const room = (visible.h - 2 * MARGIN) / cam.z
+      const field = document.activeElement
+      const atEnd = field instanceof HTMLTextAreaElement && el.current?.contains(field) && field.selectionEnd === field.value.length
+      if (atEnd && box.h > room && room > 0) box = { ...box, y: box.y + box.h - room, h: room }
+      const next = keepInView(cam, box, visible, MARGIN)
       if (next !== cam) b.camera.set(next)
     }
-    vv?.addEventListener('resize', follow)
-    vv?.addEventListener('scroll', follow)
+    // A frame later, so the size book has heard of the thing's new size.
+    let frame = 0
+    const soon = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(follow)
+    }
+    vv?.addEventListener('resize', soon)
+    vv?.addEventListener('scroll', soon)
     // The board's own resize keeps the middle of the screen steady. This one is made later, so it answers
-    // after that one, and once at the start, so a thing begun off screen comes into view.
+    // after that one, and once at the start, so a thing begun off screen comes into view. It watches the
+    // thing too, so a card that grows as it is written in is followed.
     const root = el.current?.closest('.board')
-    const watch = new ResizeObserver(follow)
+    const watch = new ResizeObserver(soon)
     if (root) watch.observe(root)
+    if (el.current) watch.observe(el.current)
     return () => {
-      vv?.removeEventListener('resize', follow)
-      vv?.removeEventListener('scroll', follow)
+      cancelAnimationFrame(frame)
+      vv?.removeEventListener('resize', soon)
+      vv?.removeEventListener('scroll', soon)
       watch.disconnect()
     }
   }, [editing, el, board])
