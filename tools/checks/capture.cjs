@@ -21,13 +21,20 @@ async function run(tag, fake) {
   await page.click('.choices .pill.solid'); await settle(1500);
   await page.screenshot({ path: `${out}/${tag}-2-camp.png` });
   await page.click('button.tree >> nth=0'); await page.waitForTimeout(700);
-  await page.click('.leaf-tag >> nth=0'); await page.waitForTimeout(350);
+  // The wizard's note about answering by rules is drawn on the tree screen, not on the board, so read it first.
+  const fault = await page.evaluate(() => document.querySelector('.fault')?.textContent ?? null);
+  // The note and the original words now sit on the board as its seeded cards.
+  await page.click('.leaf-tag >> nth=0'); await page.waitForSelector('.board[data-ready="true"]'); await page.waitForTimeout(700);
   await page.screenshot({ path: `${out}/${tag}-3-details.png` });
+  const cards = await page.evaluate(() => [...document.querySelectorAll('.board-world [data-thing]')].map((el) => el.innerText));
   const info = await page.evaluate(() => ({
     task: JSON.parse(localStorage.getItem('prodty.state.v1')).tasks.map((t) => ({ title: t.title, due: t.due, note: (t.note || '').slice(0, 40), said: !!t.said })),
     replies: JSON.parse(localStorage.getItem('prodty.log.v1')).filter((e) => e.type === 'reply').map((e) => `${e.via}${e.fault ? ' (' + e.fault + ')' : ''}`),
-    fault: document.querySelector('.fault')?.textContent ?? null, bibleHasNote: (window.__prompt || '').includes('Keep the detail'),
+    bibleHasNote: (window.__prompt || '').includes('Keep the detail'),
   }));
+  info.fault = fault;
+  info.cardsHoldNote = cards.some((t) => t.includes('two pasta specials'));
+  info.cardsHoldWords = cards.some((t) => /menu for toscana italian grill/i.test(t));
   console.log(tag, JSON.stringify(info), 'errors:', errors.length ? errors : 'none');
   await browser.close();
 }

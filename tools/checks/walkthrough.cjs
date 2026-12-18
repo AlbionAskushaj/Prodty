@@ -34,8 +34,11 @@ async function run(tag, viewport, fakeClaude) {
   await page.click('.choices .pill.solid'); await settle(1300); await shot('4-forest');
   if (fakeClaude) { await say('also email the supplier about the produce order, print table cards, and my stats pset is due friday'); await settle(1500); await shot('5-forest-more'); }
   await page.click('button.tree >> nth=0'); await page.waitForTimeout(700); await shot('6-tree');
-  await page.click('.leaf-tag >> nth=0'); await page.waitForTimeout(350); await shot('7-sheet');
-  await page.click('.sheet .pill.solid'); await page.waitForTimeout(800); await shot('8-bloom');
+  // The leaf opens its board; the old sheet is gone, so Done is on the leaf's own button there.
+  await page.click('.leaf-tag >> nth=0'); await page.waitForSelector('.board[data-ready="true"]'); await page.waitForTimeout(500); await shot('7-sheet');
+  await page.click('.board-leaf button'); await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await page.waitForFunction(() => /Finished/.test(document.querySelector('.board-leaf button').getAttribute('aria-label') || document.querySelector('.board-leaf button').textContent), null, { timeout: 8000 });
+  await page.getByRole('button', { name: /^Back to/ }).click(); await page.waitForSelector('.tree-view'); await page.waitForTimeout(800); await shot('8-bloom');
   const overflowX = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
   const font = await page.evaluate(() => getComputedStyle(document.querySelector('.dialogue p')).fontFamily + ' | loaded=' + document.fonts.check('500 20px "EB Garamond"'));
   console.log(tag, 'errors:', errors.length ? errors : 'none', '| sideways scroll:', overflowX, '| font:', font, fakeClaude ? '| turns sent: ' + (await page.evaluate(() => window.__turns)) : '');

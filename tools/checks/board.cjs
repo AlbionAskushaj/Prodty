@@ -5,6 +5,7 @@ const { inkSection } = require('./board-ink.cjs')
 const { timerSection } = require('./board-timer.cjs')
 const { mapSection } = require('./board-map.cjs')
 const { taperSection } = require('./board-taper.cjs')
+const { treeSection } = require('./board-tree.cjs')
 
 const out = process.argv[2]
 const only = process.argv[3]
@@ -78,7 +79,6 @@ async function openTree(page) {
 
 async function openLeaf(page, title) {
   await page.click(`.leaf-tag:has-text("${title}")`)
-  await page.click('button:has-text("Open the board")', { timeout: 3000 })
   await page.waitForSelector('.board[data-ready="true"]', { timeout: 5000 })
   await page.waitForTimeout(500)
 }
@@ -1684,7 +1684,8 @@ const SECTIONS = { open: sectionOpen, write: sectionWrite, arrange: sectionArran
   }, ink: inkSection({ newPage, openTree, openLeaf, camera, still, touch, expect, out, thingsOnScreen, worldThings, pointOn, emptySpot, tapAt, dragBy, chooseTool, press, openFan, closeFan, rectOf, topAt }),
   timer: timerSection({ newPage, openTree, openLeaf, expect, out, emptySpot, tapAt, dragBy, chooseTool, rectOf, worldThings, pointOn, savedState, touch }),
   map: mapSection({ newPage, openTree, openLeaf, camera, still, touch, expect, out, worldThings, pointOn, emptySpot, tapAt, dragBy, chooseTool, press, openFan, closeFan, rectOf, handleAt, pngBytes }),
-  taper: taperSection({ newPage, openTree, openLeaf, camera, still, touch, expect, out, savedState, emptySpot, tapAt, dragBy, chooseTool, press, openFan, closeFan, rectOf, worldThings, pointOn, pasteTools }) }
+  taper: taperSection({ newPage, openTree, openLeaf, camera, still, touch, expect, out, savedState, emptySpot, tapAt, dragBy, chooseTool, press, openFan, closeFan, rectOf, worldThings, pointOn, pasteTools }),
+  tree: treeSection({ newPage, openTree, openLeaf, expect, out, emptySpot, tapAt, doubleTap, chooseTool, thingsOnScreen, savedState }) }
 
 ;(async () => {
   const browser = await chromium.launch()

@@ -1,5 +1,6 @@
-import { useState } from 'react'
 import art from '../data/art.json'
+import { FallIcon } from '../board/icons'
+import { readSummary } from '../board/storage'
 import { FLAT_EMBERS } from '../state/store'
 import type { Task, Tree } from '../state/types'
 import { EmberIcon } from './Icons'
@@ -9,9 +10,9 @@ interface TreeViewProps {
   tree: Tree
   /** Open tasks and those finished today, oldest first. */
   tasks: Task[]
+  /** Finished and let-go tasks, the most recently closed first. */
+  closed: Task[]
   onBack: () => void
-  onDone: (taskId: string) => void
-  onDrop: (taskId: string) => void
   onOpenLeaf: (taskId: string) => void
 }
 
@@ -19,11 +20,16 @@ function isFresh(iso: string | undefined): boolean {
   return !!iso && Date.now() - Date.parse(iso) < 2500
 }
 
-export function TreeView({ tree, tasks, onBack, onDone, onDrop, onOpenLeaf }: TreeViewProps) {
-  const [selected, setSelected] = useState<string | null>(null)
+/** The board's checklist progress, read when the tree shows. Nothing is said until a list has a line. */
+function Progress({ task }: { task: Task }) {
+  const summary = task.boardId ? readSummary(task.boardId) : null
+  if (!summary || summary.total <= 0) return null
+  return <span className="tag-progress">{`${summary.done} of ${summary.total}`}</span>
+}
+
+export function TreeView({ tree, tasks, closed, onBack, onOpenLeaf }: TreeViewProps) {
   const onTree = tasks.slice(0, TASK_SLOTS)
   const overflow = tasks.slice(TASK_SLOTS).filter((t) => t.status === 'open')
-  const chosen = tasks.find((t) => t.id === selected && t.status === 'open')
 
   return (
     <div className="tree-view">
@@ -58,19 +64,19 @@ export function TreeView({ tree, tasks, onBack, onDone, onDrop, onOpenLeaf }: Tr
                   fresh={done ? isFresh(task.closedAt) : isFresh(task.createdAt)}
                 >
                   {done ? (
-                    isFresh(task.closedAt) && (
-                      <span className="ember-rise">
-                        <EmberIcon size={18} /> +{FLAT_EMBERS}
-                      </span>
-                    )
+                    <>
+                      <button type="button" className="blossom-press" aria-label={`${task.title}, finished`} onClick={() => onOpenLeaf(task.id)} />
+                      {isFresh(task.closedAt) && (
+                        <span className="ember-rise">
+                          <EmberIcon size={18} /> +{FLAT_EMBERS}
+                        </span>
+                      )}
+                    </>
                   ) : (
-                    <button
-                      type="button"
-                      className={`leaf-tag ${selected === task.id ? 'selected' : ''}`}
-                      onClick={() => setSelected(selected === task.id ? null : task.id)}
-                    >
+                    <button type="button" className="leaf-tag" onClick={() => onOpenLeaf(task.id)}>
                       {task.title}
                       {task.due && <span className="tag-due">{task.due}</span>}
+                      <Progress task={task} />
                     </button>
                   )}
                 </TreeItem>
@@ -89,8 +95,9 @@ export function TreeView({ tree, tasks, onBack, onDone, onDrop, onOpenLeaf }: Tr
         <div className="overflow">
           <p>{overflow.length} more on this tree</p>
           {overflow.map((task) => (
-            <button key={task.id} type="button" className={`leaf-tag ${selected === task.id ? 'selected' : ''}`} onClick={() => setSelected(task.id)}>
+            <button key={task.id} type="button" className="leaf-tag" onClick={() => onOpenLeaf(task.id)}>
               {task.title}
+              <Progress task={task} />
             </button>
           ))}
         </div>
@@ -98,47 +105,22 @@ export function TreeView({ tree, tasks, onBack, onDone, onDrop, onOpenLeaf }: Tr
 
       {tasks.length === 0 && <p className="hint">Nothing on this tree yet. Tell the wizard what belongs here.</p>}
 
-      {chosen && (
-        <div className="sheet" role="dialog" aria-label={chosen.title}>
-          <p className="sheet-title">{chosen.title}</p>
-          {chosen.due && <p className="sheet-due">By {chosen.due}</p>}
-          {chosen.note && <p className="sheet-note">{chosen.note}</p>}
-          {chosen.said && chosen.said !== chosen.title && (
-            <details className="sheet-said">
-              <summary>What you said</summary>
-              <p>{chosen.said}</p>
-            </details>
-          )}
-          <div className="sheet-actions">
-            <button
-              type="button"
-              className="pill solid"
-              onClick={() => {
-                onDone(chosen.id)
-                setSelected(null)
-              }}
-            >
-              Done
-            </button>
-            <button
-              type="button"
-              className="pill"
-              onClick={() => {
-                onDrop(chosen.id)
-                setSelected(null)
-              }}
-            >
-              Let it go
-            </button>
-            <button type="button" className="pill ghost" onClick={() => setSelected(null)}>
-              Not yet
-            </button>
-            <button type="button" className="pill" onClick={() => onOpenLeaf(chosen.id)}>
-              Open the board
-            </button>
-          </div>
-        </div>
+      {closed.length > 0 && (
+        <details className="old-boards">
+          <summary>Finished and let go</summary>
+          <ul>
+            {closed.map((task) => (
+              <li key={task.id}>
+                <button type="button" onClick={() => onOpenLeaf(task.id)}>
+                  {task.status === 'done' ? <img className="old-mark" src="art/blossom.webp" alt="" draggable={false} /> : <span className="old-mark"><FallIcon /></span>}
+                  <span>{task.title}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
+
     </div>
   )
 }

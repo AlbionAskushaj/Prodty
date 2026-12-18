@@ -16,11 +16,17 @@ const out = process.argv[2];
   await say('call grandma, book dentist, water the plants'); await settle(1100);
   await page.click('.choices .pill.solid'); await settle(1500);
   await page.click('button.tree >> nth=0'); await page.waitForTimeout(700);
-  await page.click('.leaf-tag >> nth=0'); await page.waitForTimeout(300);
-  await page.click('.sheet .pill.solid'); await page.waitForTimeout(450);
-  const mid = await page.evaluate(() => ({ flying: document.querySelectorAll('.flying-ember').length, count: document.querySelector('.ember-count').textContent.trim() }));
+  // Done is on the leaf's board now, where the ember count is not drawn. So the count the person last saw is
+  // read before the press and stands for "mid-flight"; the landed count is read at the tree once Finished shows.
+  const seen = await page.evaluate(() => document.querySelector('.ember-count').textContent.trim());
+  await page.click('.leaf-tag >> nth=0'); await page.waitForSelector('.board[data-ready="true"]'); await page.waitForTimeout(500);
+  await page.click('.board-leaf button'); await page.getByRole('button', { name: 'Done', exact: true }).click();
+  // Taper walks into view first, so wait for the ember to be in the air.
+  await page.waitForSelector('.flying-ember', { state: 'attached', timeout: 5000 }); await page.waitForTimeout(100);
+  const mid = await page.evaluate((count) => ({ flying: document.querySelectorAll('.flying-ember').length, count }), seen);
   await page.screenshot({ path: `${out}/1-ember-in-flight.png` });
-  await page.waitForTimeout(1500);
+  await page.waitForFunction(() => /Finished/.test(document.querySelector('.board-leaf button').getAttribute('aria-label') || document.querySelector('.board-leaf button').textContent), null, { timeout: 8000 });
+  await page.getByRole('button', { name: /^Back to/ }).click(); await page.waitForSelector('.tree-view'); await page.waitForTimeout(1500);
   const after = await page.evaluate(() => ({ flying: document.querySelectorAll('.flying-ember').length, count: document.querySelector('.ember-count').textContent.trim() }));
   console.log('tap in tree view  | mid-flight:', JSON.stringify(mid), '| landed:', JSON.stringify(after));
 

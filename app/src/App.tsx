@@ -12,7 +12,7 @@ import { Board } from './board/Board'
 import art from './data/art.json'
 import { flyEmber } from './lib/ember'
 import { chime, setSoundEnabled, startMusic, swell } from './lib/sound'
-import { applyActions, daysLit, daysQuiet, ensureBoard, loadState, logEvent, resetAll, saveState, visibleTasks } from './state/store'
+import { applyActions, closedTasks, daysLit, daysQuiet, ensureBoard, loadState, logEvent, resetAll, saveState, visibleTasks } from './state/store'
 import type { AppState } from './state/types'
 
 interface Speech {
@@ -289,9 +289,8 @@ export default function App() {
           <TreeView
             tree={tree}
             tasks={visibleTasks(state, tree.id)}
+            closed={closedTasks(state, tree.id)}
             onBack={() => setOpenTree(null)}
-            onDone={(id) => finishTask(id, true)}
-            onDrop={(id) => finishTask(id, false)}
             onOpenLeaf={openLeaf}
           />
         ) : (

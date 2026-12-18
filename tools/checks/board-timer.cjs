@@ -50,7 +50,6 @@ function timerSection(h) {
   /** Opens the leaf by its own element: on a short screen its tag can sit under a neighbour's row. */
   async function openByElement(page) {
     await page.locator('.leaf-tag:has-text("Study for the quiz")').dispatchEvent('click')
-    await page.click('button:has-text("Open the board")', { timeout: 3000 })
     await page.waitForSelector('.board[data-ready="true"]', { timeout: 5000 })
     await page.waitForTimeout(500)
   }

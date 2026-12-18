@@ -380,12 +380,6 @@ button.tree:active {
   left: 76%;
 }
 
-.leaf-tag.selected {
-  background: var(--ink);
-  color: var(--paper);
-  z-index: 4;
-}
-
 .lantern {
   animation: nudge 2.6s ease-in-out infinite;
 }
@@ -531,30 +525,6 @@ button.tree:active {
   pointer-events: none;
 }
 
-.sheet {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 3000;
-  padding: 16px 14px 16px;
-  background: var(--paper);
-  border: 1.5px solid var(--ink);
-  border-radius: 6px;
-  box-shadow: 3px 3px 0 var(--ink);
-  animation: lift 0.2s ease-out both;
-}
-
-.sheet-title {
-  margin: 0 0 12px;
-  font-size: 1.4rem;
-  font-weight: 500;
-  line-height: 1.2;
-  text-align: center;
-  text-wrap: balance;
-}
-
-.sheet-actions,
 .choices {
   display: flex;
   gap: 8px;
@@ -1226,7 +1196,6 @@ body {
   color: var(--ink);
 }
 
-.sheet,
 .pill,
 .tree-tag,
 .leaf-tag {
@@ -1234,10 +1203,6 @@ body {
 }
 
 .pill.solid {
-  color: var(--paper);
-}
-
-.leaf-tag.selected {
   color: var(--paper);
 }
 
@@ -1662,47 +1627,69 @@ body {
   color: var(--rust);
 }
 
-.leaf-tag.selected .tag-due {
-  color: var(--amber);
+/* Checklist progress on a tag: plain words in the tag's own ink, never a warning. */
+.tag-progress {
+  display: block;
+  margin-top: 1px;
+  font-size: 0.82em;
+  font-variant-numeric: lining-nums;
+  color: inherit;
 }
 
-.sheet-title {
-  margin-bottom: 6px;
-}
-
-.sheet-due {
-  margin: 0 0 8px;
-  text-align: center;
-  font-style: italic;
-  color: var(--rust);
-}
-
-.sheet-note {
-  margin: 0 0 10px;
-  font-size: 1.02rem;
-  line-height: 1.35;
-  white-space: pre-line;
-}
-
-.sheet-said {
-  margin: 0 0 12px;
-  font-size: 0.92rem;
-  color: var(--ink-soft);
-}
-
-.sheet-said summary {
+/* A finished leaf is pressed where its blossom is. */
+.blossom-press {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 50%;
   cursor: pointer;
+}
+
+/* The quiet list under the tree: what has been finished or let go. */
+.old-boards {
+  margin: 6px 0 4px;
+  color: var(--moon-soft);
+}
+
+.old-boards summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   font-style: italic;
+  font-size: 0.95rem;
+  cursor: pointer;
 }
 
-.sheet-said p {
-  margin: 6px 0 0;
-  padding-left: 10px;
-  border-left: 2px solid var(--gold);
-  white-space: pre-line;
+.old-boards ul {
+  margin: 0;
+  padding: 0 0 8px;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
-.sheet {
-  max-height: 78%;
-  overflow-y: auto;
+.old-boards li button {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 14px;
+  font-size: 1rem;
+  color: var(--moon-soft);
+  text-align: left;
+}
+
+.old-mark {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  object-fit: contain;
 }
