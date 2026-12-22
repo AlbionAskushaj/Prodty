@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { brain } from './brain'
+import { askedNight, nightNumber, tonight } from './camp/night'
 import { Valley, windowsLit } from './camp/Valley'
 import { Dialogue } from './components/Dialogue'
 import { BrassSound, SignBoard } from './components/Icons'
@@ -9,7 +10,7 @@ import { TreeView } from './components/TreeView'
 import { Board } from './board/Board'
 import { flyEmber } from './lib/ember'
 import { chime, setSoundEnabled, startMusic, swell } from './lib/sound'
-import { applyActions, closedTasks, daysLit, daysQuiet, ensureBoard, loadState, logEvent, resetAll, saveState, visibleTasks } from './state/store'
+import { applyActions, closedTasks, cupSetOut, daysLit, daysQuiet, ensureBoard, loadState, logEvent, resetAll, saveState, visibleTasks, wokenAt } from './state/store'
 import type { AppState } from './state/types'
 import './chrome.css'
 
@@ -34,10 +35,12 @@ function pick(lines: string[]): string {
   return lines[Math.floor(Math.random() * lines.length)]
 }
 
-function greeting(state: AppState): string {
+function greeting(state: AppState, cupIsTaken: boolean): string {
   if (state.phase === 'asleep') return ''
   if (state.phase === 'naming') return 'Oh. Hello. It has been dark here a long while. What shall I answer to?'
   const open = state.tasks.filter((t) => t.status === 'open').length
+  // Once on a visitor's night. He does not explain it.
+  if (cupIsTaken) return 'Welcome back. Sit anywhere but there. That cup is spoken for.'
   if (state.trees.length === 0) return 'Now then. What is on your mind? Tell me all of it, in any order.'
   if (open > 0 && daysQuiet() >= QUIET_DAYS) return 'The ember has not been fed in a while. No matter. One small thing would warm it.'
   if (open === 0) return 'The camp is quiet tonight. Tell me what is on your mind, or simply sit a while.'
@@ -58,8 +61,10 @@ export default function App() {
   const [state, setState] = useState<AppState>(loadState)
   // What the camp shows. It trails the real count while an ember is still on its way to the lantern.
   const [shownEmbers, setShownEmbers] = useState(state.embers)
-  const [speech, setSpeech] = useState<Speech>(() => ({ text: greeting(loadState()), turn: 0 }))
   const [openTree, setOpenTree] = useState<string | null>(null)
+  // Looked up again whenever the camp comes back into view, so a page left open overnight finds the new night.
+  const night = useMemo(() => tonight(new Date(), wokenAt(), location), [openTree, shownEmbers, state.phase])
+  const [speech, setSpeech] = useState<Speech>(() => ({ text: greeting(state, night === 'visitor' && !cupSetOut(nightNumber(new Date()))), turn: 0 }))
   // The task whose board is showing. It sits over the tree, which stays open beneath it.
   const [openBoard, setOpenBoardState] = useState<string | null>(null)
   const openBoardRef = useRef(openBoard)
@@ -83,6 +88,11 @@ export default function App() {
   useEffect(() => saveState(state), [state])
   useEffect(() => setSoundEnabled(state.soundOn), [state.soundOn])
   useEffect(() => logEvent('app_opened'), [])
+  useEffect(() => {
+    const number = nightNumber(new Date())
+    // A night asked for in the address leaves no trace.
+    if (night === 'visitor' && !askedNight(location) && !cupSetOut(number)) logEvent('cup_set_out', { night: number })
+  }, [night])
 
   const tree = state.trees.find((t) => t.id === openTree)
   const asleep = state.phase === 'asleep'
@@ -247,7 +257,7 @@ export default function App() {
         </div>
       ) : (
         <div className={`stage camp-stage ${leap}`} key="camp">
-          <Valley state={state} embers={shownEmbers} days={days} speaking={typing || thinking} low={low} onOpenTree={setOpenTree} onWake={wake} arrived={arrived} onArrivalsShown={arrivalsShown} />
+          <Valley state={state} embers={shownEmbers} days={days} speaking={typing || thinking} low={low} night={night} onOpenTree={setOpenTree} onWake={wake} arrived={arrived} onArrivalsShown={arrivalsShown} />
         </div>
       )}
 

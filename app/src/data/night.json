@@ -1,0 +1,112 @@
+{
+ "wide": {
+  "box": {
+   "x": -76,
+   "y": 0,
+   "w": 1592,
+   "h": 527
+  },
+  "mask": "wide-mask",
+  "mist": {
+   "src": "wide-mist",
+   "x": -100,
+   "y": 0,
+   "w": 1640,
+   "h": 527
+  },
+  "giant": {
+   "resting": {
+    "src": "wide-taper-resting",
+    "x": 119.3,
+    "y": 39.0,
+    "w": 794.0,
+    "h": 488.0
+   },
+   "sipping": {
+    "src": "wide-taper-sipping",
+    "x": 119.3,
+    "y": 39.0,
+    "w": 794.0,
+    "h": 488.0
+   },
+   "speaking": {
+    "src": "wide-taper-speaking",
+    "x": 119.3,
+    "y": 39.0,
+    "w": 794.0,
+    "h": 488.0
+   }
+  },
+  "visitor": {
+   "src": "wide-visitor",
+   "x": 948.9,
+   "y": 77.0,
+   "w": 272.0,
+   "h": 400.0
+  },
+  "flame": {
+   "x": 470,
+   "y": 180.9,
+   "r": 121.6
+  },
+  "foot": {
+   "x": 470,
+   "y": 497.4
+  }
+ },
+ "phone": {
+  "box": {
+   "x": -200,
+   "y": 0,
+   "w": 800,
+   "h": 450
+  },
+  "mask": "phone-mask",
+  "mist": {
+   "src": "phone-mist",
+   "x": -224,
+   "y": 0,
+   "w": 848,
+   "h": 450
+  },
+  "giant": {
+   "resting": {
+    "src": "phone-taper-resting",
+    "x": -55.8,
+    "y": 67.6,
+    "w": 457.1,
+    "h": 280.6
+   },
+   "sipping": {
+    "src": "phone-taper-sipping",
+    "x": -55.8,
+    "y": 67.6,
+    "w": 457.1,
+    "h": 280.6
+   },
+   "speaking": {
+    "src": "phone-taper-speaking",
+    "x": -55.8,
+    "y": 67.6,
+    "w": 457.1,
+    "h": 280.6
+   }
+  },
+  "visitor": {
+   "src": "phone-visitor",
+   "x": 213.1,
+   "y": 91.8,
+   "w": 161.8,
+   "h": 238.2
+  },
+  "flame": {
+   "x": 146,
+   "y": 148.7,
+   "r": 70.3
+  },
+  "foot": {
+   "x": 146,
+   "y": 420.0
+  }
+ }
+}

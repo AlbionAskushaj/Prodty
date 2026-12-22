@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
+import type { Night } from './night'
+import { Shadow } from './Shadow'
 import { Beacon, Constellations, Fireflies, Flame, Sparks, Stars } from '../components/Night'
 import camp from '../data/camp.json'
 import { lingeringCount } from '../state/store'
@@ -93,6 +95,7 @@ export interface ValleyProps {
   speaking: boolean
   /** True when nothing has been finished for a few days: the flame burns low, but the light never shrinks. */
   low: boolean
+  night: Night
   onOpenTree: (treeId: string) => void
   onWake: () => void
   /** Tasks whose ember has just landed: whoever carries them comes in now, once. */
@@ -146,7 +149,7 @@ function useSipping(asleep: boolean): boolean {
   return sipping
 }
 
-export function Valley({ state, embers, days, speaking, low, onOpenTree, onWake, arrived, onArrivalsShown }: ValleyProps) {
+export function Valley({ state, embers, days, speaking, low, night, onOpenTree, onWake, arrived, onArrivalsShown }: ValleyProps) {
   const [ref, { width, height }] = useSize()
   const gust = useGust()
   const asleep = state.phase === 'asleep'
@@ -219,6 +222,7 @@ export function Valley({ state, embers, days, speaking, low, onOpenTree, onWake,
           />
         )}
 
+        {!asleep && night !== 'clear' && <Shadow night={night} layout={layout} pose={pose} speaking={speaking} low={low} />}
         <div className="v-beacon" style={{ left: BEACON[layout][0], top: BEACON[layout][1], width: BEACON[layout][2] }}>
           <Beacon />
         </div>

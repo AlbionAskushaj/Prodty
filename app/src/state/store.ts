@@ -172,6 +172,11 @@ export function daysQuiet(): number {
   return last ? Math.floor((Date.now() - Date.parse(last.at)) / 86_400_000) : 0
 }
 
+/** Whether he has already set out the second cup on this night (see camp/night.ts for how nights are numbered). */
+export function cupSetOut(night: number): boolean {
+  return readLog().some((e) => e.type === 'cup_set_out' && e.night === night)
+}
+
 /** When the wizard was woken, or as far back as the log still reaches. */
 export function wokenAt(): Date {
   const log = readLog()

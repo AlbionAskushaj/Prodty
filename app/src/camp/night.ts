@@ -25,6 +25,11 @@ function chance(night: number, salt: number): number {
   return ((h ^ (h >>> 15)) >>> 0) / 2 ** 32
 }
 
+/** Tonight, for somebody who woke him then. */
+export function tonight(now: Date, woken: Date, address: { search: string; hash: string }): Night {
+  return askedNight(address) ?? nightKind(now, nightNumber(now) - nightNumber(woken))
+}
+
 export function nightKind(date: Date, nightsAwake: number): Night {
   if (nightsAwake < SETTLING_IN) return 'clear'
   const night = nightNumber(date)
@@ -32,8 +37,8 @@ export function nightKind(date: Date, nightsAwake: number): Night {
   return chance(night, 2) < VISITED ? 'visitor' : 'shadow'
 }
 
-/** `?night=shadow` or `?night=visitor` in the address shows one at once, for trying it. Nothing is saved by it. */
-export function askedNight(search: string): Night | null {
-  const asked = new URLSearchParams(search).get('night')
+/** `?night=shadow` or `#night=visitor` in the address shows one at once, for trying it. Nothing is saved by it. */
+export function askedNight(address: { search: string; hash: string }): Night | null {
+  const asked = new URLSearchParams(address.search).get('night') ?? new URLSearchParams(address.hash.slice(1)).get('night')
   return asked === 'shadow' || asked === 'visitor' || asked === 'clear' ? asked : null
 }

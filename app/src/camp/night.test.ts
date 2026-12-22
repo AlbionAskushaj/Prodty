@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { askedNight, nightKind, nightNumber } from './night'
+import { askedNight, nightKind, nightNumber, tonight } from './night'
 
 const evening = (n: number, hour = 21) => new Date(2026, 0, 1 + n, hour)
 const many = Array.from({ length: 4000 }, (_, n) => nightKind(evening(n), 99))
@@ -41,9 +41,18 @@ describe('the kind of night', () => {
   })
 
   it('can be asked for in the address', () => {
-    expect(askedNight('?night=visitor')).toBe('visitor')
-    expect(askedNight('?a=1&night=shadow')).toBe('shadow')
-    expect(askedNight('?night=party')).toBe(null)
-    expect(askedNight('')).toBe(null)
+    expect(askedNight({ search: '?night=visitor', hash: '' })).toBe('visitor')
+    expect(askedNight({ search: '?a=1&night=shadow', hash: '' })).toBe('shadow')
+    expect(askedNight({ search: '', hash: '#night=visitor' })).toBe('visitor')
+    expect(askedNight({ search: '?night=party', hash: '' })).toBe(null)
+    expect(askedNight({ search: '', hash: '' })).toBe(null)
+  })
+
+  it('counts the nights since he was woken', () => {
+    const odd = many.findIndex((k, n) => n > 5 && k !== 'clear')
+    const plain = { search: '', hash: '' }
+    expect(tonight(evening(odd), evening(odd - 1), plain)).toBe('clear')
+    expect(tonight(evening(odd), evening(odd - 2), plain)).not.toBe('clear')
+    expect(tonight(evening(odd), evening(odd), { search: '?night=visitor', hash: '' })).toBe('visitor')
   })
 })
