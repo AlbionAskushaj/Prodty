@@ -544,5 +544,8 @@ html:has(.app.in-camp) {
     /* The room left between the sign and the button, shared out over a long word. */
     font-size: clamp(1.2rem, (100vw - 216px) / 6.2, 2rem);
     line-height: 1.15;
+    /* A smaller title keeps the old height, so the picture still starts below the back arrow. */
+    min-height: 2.75rem;
+    align-content: center;
   }
 }
