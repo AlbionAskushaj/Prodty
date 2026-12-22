@@ -6,7 +6,7 @@ Written at the end of the first working session, for whoever picks this up next.
 
 Prodty is a productivity app for someone who cannot follow a schedule. They type whatever is on their mind to a lantern-headed wizard, and he sorts it onto trees at his camp.
 
-Stage 1 of `plan.md` is built as a hosted preview. The owner's verdict: the look is right, but stage 1 is not complete, because the wizard does not yet understand them reliably. The board (step 1) has since been built and merged. **What comes next is under "Next: the owner's order" below.**
+Stage 1 of `plan.md` is built as a hosted preview. The owner's verdict: the look is right, but stage 1 is not complete, because the wizard does not yet understand them reliably. The board (step 1) has since been built and merged. The camp has been rebuilt as one living valley. **What comes next is under "Next: the owner's order" below.**
 
 ## The order the owner chose
 
@@ -34,18 +34,35 @@ Until step 2, a board lives only in the browser it was made in. Another browser,
 All of this was driven in a headless browser at phone and desktop sizes with no errors. See `tools/checks/`.
 
 - The dark opening: tap the lantern, the light blooms, name the wizard.
-- The camp: a night clearing, a pool of light that grows with embers, animated flames, sparks, steam, fireflies, stars.
+- The camp: one valley at night, whole on a wide screen and a phone. See "The living camp" below.
 - Brain dump to trees, with the wizard asking before planting.
 - A tree up close: tap a leaf for its deadline, details and original words; Done, Let it go, Not yet.
 - Finishing sends an ember from the blossom to the lantern; the count and light grow when it lands.
 - His three seated poses: resting, sipping, speaking.
-- Travellers arriving at 40, 100, 200, 350, 550 and 800 embers.
+- A cottage window across the valley lighting at 40, 100, 200, 350, 550 and 800 embers.
 - Constellations: one bright star per day anything is finished, seven to a shape.
 - Music, campfire and cricket loops, with a mute button.
 - His words as subtitles, letter by letter with blips.
 - A history log of every event, kept from day one for the network to learn from.
 
 **Not checked:** how real Claude performs. In the preview it runs only on the owner's account in their browser, so every Claude test so far used a simulated reply. Sounds were never heard, only confirmed to load.
+
+## The living camp
+
+Built in the sprint of 22 December 2026. Its notes, pitches and the three mockups are in `docs/sprints/2026-12-22-living-camp/`. The owner said "Build your mix": the valley as the place, separately moving tree crowns, and a giant shadow as a rare night. The code is in `app/src/camp/`.
+
+- **The valley and its trees.** Six kinds of tree, told apart by the tree's colour: oak, willow, birch, pine, cherry, wisteria. A gust crosses from left to right about every 8 seconds. Each open task is a glowing leaf, and the number on the sign is the true count. The light is painted into the pictures for where the fire stands, by `tools/prepare_camp.py`; only position, size and opacity move.
+- **Somebody moves in.** Finish something and an animal hops in with a paper tag saying what it was and the date. Twelve animals, each once, holding everything it brought (`app/src/state/neighbours.ts` decides who from the words). Nothing extra is saved. A deer comes when the app is left alone for 25 seconds.
+- **The wrong shadow.** About one night in six, mist stands behind the trees with Taper's shadow on it. On about one in four of those a second one sits beside it, holding the cup, and he says one line about it. The calendar decides (`app/src/camp/night.ts`), never two nights in a row, never the first two nights. Add `#shadow` or `#visitor` to the address to see one. Pictures come from `tools/prepare_night.py`.
+
+Limits it was built to: about 45 moving layers on a phone and 70 wide, and under 2.5 MB of pictures for one layout.
+
+Known weak spots:
+
+- The wide view drew about 30 frames a second in the cloud container, which has no graphics card. **Not tried on a real laptop or phone.**
+- The gust is gentler on a phone. Phone signs shorten tree names over about 11 letters.
+- On a phone held sideways, long titles on tags are cut short, and little of the shadow shows.
+- `components/Forest.tsx` is the old camp. Nothing uses it.
 
 ## The leaf board (step 1)
 
@@ -105,7 +122,7 @@ The faults that remain, what is simply good to know, and what to settle before b
 
 - Address: https://claude.ai/artifact/FY3VB23PG6byPQkGSv9Di7 (private to the owner).
 - It is the built app published as a page with the `sample` capability, which lets the page ask Claude on the viewer's account.
-- Adding `#reset` to the address starts over from the dark opening.
+- Adding `#reset` to the address starts over from the dark opening. `#shadow` and `#visitor` show the strange nights.
 
 To republish after a change:
 
@@ -140,13 +157,12 @@ Every reply records which one answered (`via`) and why the stand-in took over (`
 
 ## Next: the owner's order
 
-Work goes through our own shortcuts now (see `CLAUDE.md`): `/sprint`, `/polish`, `/taper-test`, `/ship`. The owner chose the living camp as the first sprint.
+Work goes through our own shortcuts now (see `CLAUDE.md`): `/sprint`, `/polish`, `/taper-test`, `/ship`. The living camp was the first sprint and is built, the bottom bar with it.
 
-1. **The living camp.** The camp feels like flat pictures on a background. Seen in the app: every leaf on a tree is the same picture in one flat colour; neither the campfire nor Taper's lantern lights the trees; nothing casts a shadow; on a wide screen the camp is a phone-sized strip with empty dark on both sides. The owner has removed the "matte" rule: glow, gradients and inked light all come in (`art-direction.md`).
-2. **The tree up close.** Its notes are the board's paper cards laid over the leaves, and the tree stands on an empty cream circle that is cut off at the sides.
-3. **The bottom bar.** A plain text box that belongs to no place in the story.
-4. **Taper's sorting,** below.
-5. **Server and login** (board step 2, on Render), then sharing.
+1. **Whatever the owner says after trying the living camp.**
+2. **The tree up close.** Its notes are the board's paper cards laid over the leaves, and the tree stands on an empty cream circle that is cut off at the sides. After the valley it looks like another app. Suggested as the next sprint.
+3. **Taper's sorting,** below.
+4. **Server and login** (board step 2, on Render), then sharing.
 
 ### Taper's sorting
 
@@ -181,9 +197,8 @@ Test runs spend the owner's money. Tell them the estimate before each run.
 ## Known gaps
 
 - Saving is in the browser only. The preview can forget.
-- Eyes at the edge of the light appear only for tasks two days old, so a fresh preview shows none.
+- Eyes in the dark plants appear only for tasks two days old, so a fresh preview shows none.
 - The beacon is always dark until keepers exist.
-- With five or six trees on day one, the outer ones start beyond the light and stay dark until it grows.
 - A tree up close has no scenery, only an arch of light.
 - Finishing a task in the tree view has no animated flame on the standing wizard, only a small pulse.
 - The campfire and cricket recordings have an unchecked licence for shipping in a released app.

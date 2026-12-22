@@ -43,8 +43,9 @@ describe('the kind of night', () => {
   it('can be asked for in the address', () => {
     expect(askedNight({ search: '?night=visitor', hash: '' })).toBe('visitor')
     expect(askedNight({ search: '?a=1&night=shadow', hash: '' })).toBe('shadow')
-    expect(askedNight({ search: '', hash: '#night=visitor' })).toBe('visitor')
+    expect(askedNight({ search: '', hash: '#visitor' })).toBe('visitor')
     expect(askedNight({ search: '?night=party', hash: '' })).toBe(null)
+    expect(askedNight({ search: '', hash: '#reset' })).toBe(null)
     expect(askedNight({ search: '', hash: '' })).toBe(null)
   })
 

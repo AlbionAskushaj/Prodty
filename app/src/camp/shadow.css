@@ -11,7 +11,7 @@
   mask-size: 100% 100%;
   -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
-  animation: n-come 6s ease-in-out 2.5s both;
+  animation: n-come 6s ease-in-out calc(2.5s - var(--since, 0ms)) both;
 }
 
 .n-night img {
@@ -59,12 +59,7 @@
 
 /* Arrives after his, without a word. */
 .n-visitor {
-  animation: n-come 7s ease-in-out 6s both;
-}
-
-.n-standing,
-.n-standing .n-visitor {
-  animation: none;
+  animation: n-come 7s ease-in-out calc(6s - var(--since, 0ms)) both;
 }
 
 .n-flame {
@@ -148,5 +143,19 @@
   .n-night * {
     animation: none !important;
     transition: none !important;
+  }
+
+  /* Present and still: he may move, the hill of him does not. */
+  .n-giant {
+    rotate: none !important;
+    scale: none !important;
+  }
+
+  .n-pose {
+    opacity: 0 !important;
+  }
+
+  .n-pose:first-child {
+    opacity: 1 !important;
   }
 }

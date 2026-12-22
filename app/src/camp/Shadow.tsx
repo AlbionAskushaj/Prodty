@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { CSSProperties } from 'react'
 import data from '../data/night.json'
 import type { LayoutName } from './light'
@@ -29,17 +29,13 @@ interface Piece {
   h: number
 }
 
-/** The mist comes up once. Step out of a tree later the same evening and it is already standing there. */
-let risen = false
+/** When the mist began to rise. Step into a tree and back, and it is as far up as it would have been. */
+let began: number | null = null
 
 const picture = (src: string) => `art/night/${src}.webp`
 
 export function Shadow({ night, layout, pose, speaking, low }: ShadowProps) {
-  const [standing] = useState(risen)
-  useEffect(() => {
-    const up = setTimeout(() => (risen = true), 9000)
-    return () => clearTimeout(up)
-  }, [])
+  const [since] = useState(() => performance.now() - (began ??= performance.now()))
   const plan = data[layout]
   const { box, flame, foot } = plan
   const put = (p: Piece): CSSProperties => ({ left: p.x - box.x, top: p.y - box.y, width: p.w, height: p.h })
@@ -47,8 +43,8 @@ export function Shadow({ night, layout, pose, speaking, low }: ShadowProps) {
 
   return (
     <div
-      className={`n-night n-${layout} n-is-${pose} ${speaking ? 'n-talking' : ''} ${low ? 'n-low' : ''} ${standing ? 'n-standing' : ''}`}
-      style={{ left: box.x, top: box.y, width: box.w, height: box.h, WebkitMaskImage: mask, maskImage: mask }}
+      className={`n-night n-${layout} n-is-${pose} ${speaking ? 'n-talking' : ''} ${low ? 'n-low' : ''}`}
+      style={{ left: box.x, top: box.y, width: box.w, height: box.h, WebkitMaskImage: mask, maskImage: mask, '--since': `${Math.round(since)}ms` } as CSSProperties}
       aria-hidden="true"
     >
       <img className="n-mist" style={put(plan.mist)} src={picture(plan.mist.src)} alt="" draggable={false} />

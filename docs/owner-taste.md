@@ -17,6 +17,7 @@ What the owner has told us about how Prodty should look, feel and behave. Every 
 
 ## How it behaves
 
+- Rare, unexplained things are welcome: they chose the giant shadow that only comes on some nights.
 - Freedom over structure. Lucidchart is "too restrictive". Write anywhere, on cards or straight on the background.
 - Things that are obvious elsewhere must simply work, like pasting a picture with Cmd+V.
 - Links should show what they lead to.

@@ -37,8 +37,8 @@ export function nightKind(date: Date, nightsAwake: number): Night {
   return chance(night, 2) < VISITED ? 'visitor' : 'shadow'
 }
 
-/** `?night=shadow` or `#night=visitor` in the address shows one at once, for trying it. Nothing is saved by it. */
+/** `?night=visitor`, or plain `#visitor` where only that much reaches the page, shows one at once. Nothing is saved by it. */
 export function askedNight(address: { search: string; hash: string }): Night | null {
-  const asked = new URLSearchParams(address.search).get('night') ?? new URLSearchParams(address.hash.slice(1)).get('night')
+  const asked = new URLSearchParams(address.search).get('night') ?? address.hash.slice(1)
   return asked === 'shadow' || asked === 'visitor' || asked === 'clear' ? asked : null
 }
