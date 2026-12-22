@@ -218,6 +218,20 @@ html:has(.app.in-camp) {
   pointer-events: auto;
 }
 
+/* With choices under them his words climb over his feet and the fire. The dark follows the letters themselves, so the
+   words stand clear and the fire beside them stays lit. */
+.in-camp .dialogue-wrap:has(.choices) .dialogue p {
+  text-shadow:
+    0 0 3px #0a0a20,
+    0 0 5px #0a0a20,
+    0 0 8px #0a0a20,
+    0 0 8px #0a0a20,
+    0 0 12px #0a0a20,
+    0 0 12px #0a0a20,
+    0 0 16px #0a0a20,
+    0 0 22px #0a0a20;
+}
+
 .dialogue .unseen {
   visibility: hidden;
 }

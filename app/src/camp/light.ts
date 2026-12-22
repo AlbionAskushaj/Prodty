@@ -46,7 +46,7 @@ export function pickLayout(width: number, height: number): LayoutName {
 }
 
 /** How much of the bottom the bar and his words sit over, in screen pixels. */
-function chromeHeight(name: LayoutName, height: number): number {
+export function chromeHeight(name: LayoutName, height: number): number {
   return Math.min(name === 'wide' ? 150 : 170, height * 0.3)
 }
 

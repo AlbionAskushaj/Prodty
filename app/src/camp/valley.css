@@ -7,6 +7,8 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
+  /* Not even a focused control may scroll the valley sideways. */
+  overflow: clip;
   isolation: isolate;
   background: #0b0b20;
 }
@@ -875,6 +877,247 @@
 }
 
 /* Still, fully lit and complete. */
+/* ---- the neighbours ---- */
+
+.scene.camp .v-animal {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: none;
+  pointer-events: none;
+}
+
+.v-breath,
+.v-stand,
+.v-hop {
+  position: absolute;
+  inset: 0;
+}
+
+.v-breath {
+  transform-origin: 50% 100%;
+  animation: v-breath 5.5s ease-in-out infinite;
+}
+
+.scene.camp .v-breath img {
+  width: 100%;
+  height: 100%;
+  filter: brightness(var(--bright));
+}
+
+.scene.camp .v-neighbour {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+/* A fingertip's worth of room round a small animal. */
+.v-neighbour::before {
+  content: '';
+  position: absolute;
+  inset: var(--py) var(--px);
+}
+
+.scene.camp .v-neighbour:focus-visible {
+  outline: 3px solid #ffd070;
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+
+.v-eye {
+  position: absolute;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 56% 50%, #17122a 0 32%, #ffd06a 40% 100%);
+  box-shadow: 0 0 0 0.8px #17122a;
+}
+
+/* In from the dark in two small hops, and still. */
+.v-hop {
+  animation: v-hop 0.95s linear both;
+}
+
+.v-deer {
+  transition:
+    opacity 2.4s ease,
+    transform 0.7s ease;
+  transform-origin: 50% 100%;
+}
+
+.v-shadow {
+  transition: opacity 2.4s ease;
+}
+
+.scene.camp .v-away {
+  opacity: 0;
+}
+
+.v-come.v-looking {
+  transform: scale(0.99, 1.035) rotate(-1.2deg);
+}
+
+/* What they brought, on a luggage tag: the pointed end is the end by the animal. */
+.v-tag {
+  position: absolute;
+  pointer-events: none;
+  z-index: 1520;
+  isolation: isolate;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.35em;
+  padding: 0.42em 0.85em 0.5em;
+  color: #2b1a10;
+  line-height: 1.18;
+  filter: drop-shadow(0 3px 2px rgba(6, 6, 22, 0.55));
+  animation: v-tag 0.35s ease-out both;
+}
+
+.v-tag::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(95deg, #fff3cf, #f2d9a0);
+  clip-path: polygon(0 0, 99% 2%, 100% 97%, 1% 100%);
+}
+
+/* The hole the string goes through, and the string to whoever brought it. */
+.v-hole {
+  position: absolute;
+  width: 0.36em;
+  height: 0.36em;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: #4a2f1c;
+  box-shadow: 0 0 0 0.12em #c98f4a;
+}
+
+.v-string {
+  position: absolute;
+  pointer-events: none;
+  z-index: 1521;
+  height: 1.8px;
+  margin-top: -0.9px;
+  border-radius: 1px;
+  background: #e9c987;
+  box-shadow: 0 0 0 0.6px #2b1a10;
+  transform-origin: 0 50%;
+  animation: v-string 0.35s ease-out both;
+}
+
+.v-tag-right {
+  padding-left: 1.45em;
+}
+
+.v-tag-right::before {
+  clip-path: polygon(0 50%, 0.8em 0, 99% 2%, 100% 97%, 0.8em 100%);
+}
+
+.v-tag-left {
+  padding-right: 1.45em;
+}
+
+.v-tag-left::before {
+  clip-path: polygon(100% 50%, calc(100% - 0.8em) 0, 1% 2%, 0 97%, calc(100% - 0.8em) 100%);
+}
+
+.v-tag-above {
+  justify-content: flex-start;
+}
+
+.v-tag-below {
+  justify-content: flex-end;
+}
+
+.v-errand {
+  display: block;
+}
+
+.v-errand b {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--rows, 2);
+}
+
+.v-tag em {
+  display: block;
+  color: #7a3a1c;
+}
+
+/* With the valley full, the smallest movements on a phone stand still so the animals can have them. */
+.v-phone.v-full .v-smoke,
+.v-phone.v-full .v-eyes,
+.scene.v-phone.v-full .stars i,
+.v-phone.v-full .sparks i,
+.scene.v-wide.v-full .stars i {
+  animation: none;
+}
+
+@keyframes v-breath {
+  0%,
+  100% {
+    transform: none;
+  }
+  30% {
+    transform: scale(1.012, 1.03);
+  }
+  52% {
+    transform: scale(1, 1.004);
+  }
+  70% {
+    transform: scale(1.01, 1.026) rotate(1.8deg);
+  }
+  84% {
+    transform: scale(1.004, 1.012) rotate(1.8deg);
+  }
+}
+
+@keyframes v-hop {
+  0% {
+    transform: translate(var(--from), 0) scale(0.94);
+    opacity: 0;
+    animation-timing-function: ease-out;
+  }
+  26% {
+    transform: translate(calc(var(--from) * 0.62), -16px) scale(0.97, 1.05);
+    opacity: 1;
+    animation-timing-function: ease-in;
+  }
+  48% {
+    transform: translate(calc(var(--from) * 0.36), 0) scale(1.05, 0.93);
+    animation-timing-function: ease-out;
+  }
+  68% {
+    transform: translate(calc(var(--from) * 0.12), -9px) scale(0.98, 1.04);
+    animation-timing-function: ease-in;
+  }
+  86% {
+    transform: scale(1.05, 0.93);
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes v-string {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes v-tag {
+  from {
+    opacity: 0;
+    transform: translateY(6px) rotate(-2deg);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .scene.camp,
   .scene.camp *,

@@ -74,9 +74,6 @@ export default function App() {
   // is open, so they wait here until it is next seen.
   const [arrived, setArrived] = useState<string[]>([])
   const arrivalsShown = useCallback(() => setArrived([]), [])
-  // For the camp: <Valley arrived={arrived} onArrivalsShown={arrivalsShown} />
-  void arrived
-  void arrivalsShown
   // Set when the stand-in had to answer instead of Claude, with the reason, so it is never a silent downgrade.
   const [fault, setFault] = useState<string | null>(null)
   const stateRef = useRef(state)
@@ -247,7 +244,7 @@ export default function App() {
         </div>
       ) : (
         <div className={`stage camp-stage ${leap}`} key="camp">
-          <Valley state={state} embers={shownEmbers} days={days} speaking={typing || thinking} low={low} onOpenTree={setOpenTree} onWake={wake} />
+          <Valley state={state} embers={shownEmbers} days={days} speaking={typing || thinking} low={low} onOpenTree={setOpenTree} onWake={wake} arrived={arrived} onArrivalsShown={arrivalsShown} />
         </div>
       )}
 

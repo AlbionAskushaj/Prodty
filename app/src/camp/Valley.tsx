@@ -4,8 +4,9 @@ import { Beacon, Constellations, Fireflies, Flame, Sparks, Stars } from '../comp
 import camp from '../data/camp.json'
 import { lingeringCount } from '../state/store'
 import type { AppState } from '../state/types'
-import { darkness, frame, hangSigns, kindOf, pickLayout, reachOf, windowsLit } from './light'
+import { darkness, frame, hangSigns, kindOf, onTheTree, pickLayout, reachOf, windowsLit } from './light'
 import type { Kind, LayoutName } from './light'
+import { Neighbours } from './Neighbours'
 import { Sign } from './Sign'
 import { ValleyTree, picture, put, shapeOf, useGust } from './Tree'
 import type { Piece } from './Tree'
@@ -75,6 +76,9 @@ export interface ValleyProps {
   low: boolean
   onOpenTree: (treeId: string) => void
   onWake: () => void
+  /** Tasks whose ember has just landed: whoever carries them comes in now, once. */
+  arrived?: string[]
+  onArrivalsShown?: () => void
 }
 
 /** Whatever stands on the ground is in front of what stands behind it. */
@@ -123,7 +127,7 @@ function useSipping(asleep: boolean): boolean {
   return sipping
 }
 
-export function Valley({ state, embers, days, speaking, low, onOpenTree, onWake }: ValleyProps) {
+export function Valley({ state, embers, days, speaking, low, onOpenTree, onWake, arrived, onArrivalsShown }: ValleyProps) {
   const [ref, { width, height }] = useSize()
   const gust = useGust()
   const asleep = state.phase === 'asleep'
@@ -149,10 +153,23 @@ export function Valley({ state, embers, days, speaking, low, onOpenTree, onWake 
     layout,
   )
   const eyes = asleep ? [] : plan.eyes.slice(0, lingeringCount(state))
+  const him = plan.taper.resting
+  const keepClear = [
+    // Above all his face, which is where anyone looks.
+    { x: him.x + him.w * 0.2, y: him.y, w: him.w * 0.45, h: him.h * 0.45, matters: 8 },
+    { x: him.x, y: him.y, w: him.w, h: him.h, matters: 0.6 },
+    ...boards.map((b) => ({ x: b.x - b.width / 2, y: b.y, w: b.width, h: b.size * 2.4, matters: 3 })),
+    ...shapes.flatMap(({ kind, tasks }) => {
+      const { leaves } = planOf(kind)
+      return onTheTree(tasks, leaves.length).map((_, i) => ({ x: leaves[i].x - plan.leaf / 2, y: leaves[i].y, w: plan.leaf, h: plan.leaf }))
+    }),
+  ]
+  // A phone has fewer things to spare: once the valley is full, the smallest movements in it stand still.
+  const full = state.tasks.filter((t) => t.status === 'done').length > 7
   const skyline = plan.focus[1] - view.top
 
   return (
-    <div ref={ref} className={`scene camp ${speaking ? 'speaking' : ''} ${low ? 'low' : ''} ${asleep ? 'v-asleep' : ''} v-${layout}`}>
+    <div ref={ref} className={`scene camp ${speaking ? 'speaking' : ''} ${low ? 'low' : ''} ${asleep ? 'v-asleep' : ''} ${full ? 'v-full' : ''} v-${layout}`}>
       <div className="v-sky" style={{ height: (plan.horizon - view.top) * view.scale + 60 }} />
       <div className="v-stars" style={{ height: Math.max(skyline * view.scale + 80, height * 0.34) }}>
         <Stars count={Math.min(16 + days * 3, 80)} />
@@ -251,6 +268,20 @@ export function Valley({ state, embers, days, speaking, low, onOpenTree, onWake 
               <Sparks x={0.5} y={0.62} count={wide ? 4 : 1} />
             </div>
           </>
+        )}
+
+        {!asleep && (
+          <Neighbours
+            state={state}
+            embers={embers}
+            layout={layout}
+            view={view}
+            height={height}
+            darkAt={darkAt}
+            keepClear={keepClear}
+            arrived={arrived}
+            onArrivalsShown={onArrivalsShown}
+          />
         )}
 
         {!asleep &&
