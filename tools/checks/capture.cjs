@@ -13,7 +13,7 @@ async function run(tag, fake) {
   });
   const say = async (t) => { await page.fill('textarea', t); await page.keyboard.press('Enter'); };
   const settle = async (ms = 900) => { await page.waitForTimeout(ms); await page.locator('.dialogue').click(); await page.waitForTimeout(350); };
-  await page.goto('http://localhost:4173/#reset'); await page.waitForTimeout(900);
+  await page.goto(`${process.env.PRODTY_URL || 'http://localhost:4173/'}#reset`); await page.waitForTimeout(900);
   await page.click('.lantern'); await settle(2200);
   await say('Bill'); await settle();
   await say('RIght now i have to make a menu for toscana italian grill by friday, the owner wants two pasta specials and prices under $24, needs printing on the cream card stock, i have so much work to do'); await settle(1200);

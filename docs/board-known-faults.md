@@ -122,6 +122,7 @@ These are small, known, and left on purpose. Each is one line; the reference aft
 - The tree screen's top padding applies to every tree; the list's height cap was judged at the two check sizes only; with a long list open the scene shrinks on wide (also above); the blossom and tag checks press centres only. (119)
 
 **A heavy board**
+- The wide 500-thing pan sits right at its limit: in five runs on unchanged code its 95th percentile was 16.8, 33.3, 33.3, 49.9 and 50 ms against 34. The limit was kept; making the pan lighter is the real answer.
 - On a 500-thing board with the processor slowed, "See it all" fills in during the flight (see "Good to know"). (124)
 - The fast-pan check gives text things low heights, so a thing barely on screen could be late without being counted; pans are made with the wheel, not a finger; the standard pan's frame numbers join two halves around a screenshot. (125)
 - The board's refresh while moving has no minimum gap, so above about 8,000 px a second React can render every frame; it also refreshes when zooming in, where nothing new shows. (127)

@@ -2,7 +2,7 @@ const { chromium } = require('playwright');
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
-  await page.goto('http://localhost:4173/#reset'); await page.waitForTimeout(900);
+  await page.goto(`${process.env.PRODTY_URL || 'http://localhost:4173/'}#reset`); await page.waitForTimeout(900);
   await page.click('.lantern'); await page.waitForTimeout(2600);
   await page.fill('textarea', 'Bill'); await page.keyboard.press('Enter'); await page.waitForTimeout(600);
   await page.locator('.dialogue').click(); await page.waitForTimeout(400);

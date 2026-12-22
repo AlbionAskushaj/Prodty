@@ -10,7 +10,7 @@ const out = process.argv[2];
   const settle = async (ms = 900) => { await page.waitForTimeout(ms); await page.locator('.dialogue').click(); await page.waitForTimeout(350); };
 
   // 1. Fresh start, plant a tree, finish a task by tapping its leaf: the ember should fly, then the count rise.
-  await page.goto('http://localhost:4173/#reset'); await page.waitForTimeout(900);
+  await page.goto(`${process.env.PRODTY_URL || 'http://localhost:4173/'}#reset`); await page.waitForTimeout(900);
   await page.click('.lantern'); await settle(2200);
   await say('Bill'); await settle();
   await say('call grandma, book dentist, water the plants'); await settle(1100);

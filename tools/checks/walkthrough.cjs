@@ -25,7 +25,7 @@ async function run(tag, viewport, fakeClaude) {
   const say = async (t) => { await page.fill('textarea', t); await page.keyboard.press('Enter'); };
   const settle = async (ms = 900) => { await page.waitForTimeout(ms); await page.locator('.dialogue').click(); await page.waitForTimeout(350); };
 
-  await page.goto('http://localhost:4173/#reset');
+  await page.goto(`${process.env.PRODTY_URL || 'http://localhost:4173/'}#reset`);
   await page.waitForTimeout(1300); await shot('1-asleep');
   await page.click('.lantern'); await settle(); await shot('2-woken');
   await say('Bill'); await settle();

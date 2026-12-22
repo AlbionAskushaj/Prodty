@@ -1,5 +1,6 @@
 // Browser checks for a leaf's board, at wide-screen and phone size.
-// usage: node board.cjs <screenshot folder> [section]; exits 1 if any expectation fails
+// usage: node board.cjs <screenshot folder> [section] [wide|phone]; exits 1 if any expectation fails
+// PRODTY_URL says where the app is served; run.cjs sets it.
 const { chromium } = require('playwright')
 const { inkSection } = require('./board-ink.cjs')
 const { timerSection } = require('./board-timer.cjs')
@@ -11,11 +12,12 @@ const { safeSection } = require('./board-safe.cjs')
 
 const out = process.argv[2]
 const only = process.argv[3]
+const onlySize = process.argv[4]
 if (!out) {
-  console.error('usage: node board.cjs <screenshot folder> [section]')
+  console.error('usage: node board.cjs <screenshot folder> [section] [wide|phone]')
   process.exit(2)
 }
-const BASE = 'http://localhost:4173/'
+const BASE = process.env.PRODTY_URL || 'http://localhost:4173/'
 const SIZES = [
   { tag: 'wide', viewport: { width: 1440, height: 900 } },
   { tag: 'phone', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true },
@@ -1881,10 +1883,15 @@ const SECTIONS = { open: sectionOpen, write: sectionWrite, arrange: sectionArran
   safe: safeSection({ newPage, openTree, openLeaf, expect, out, emptySpot, doubleTap, tapAt, chooseTool, thingsOnScreen, touch, camera, still }) }
 
 ;(async () => {
+  if ((only && !SECTIONS[only]) || (onlySize && !SIZES.some((s) => s.tag === onlySize))) {
+    console.error(`no such section or size. Sections: ${Object.keys(SECTIONS).join(', ')}. Sizes: wide, phone`)
+    process.exit(2)
+  }
   const browser = await chromium.launch()
   for (const [name, run] of Object.entries(SECTIONS)) {
     if (only && only !== name) continue
     for (const size of SIZES) {
+      if (onlySize && onlySize !== size.tag) continue
       console.log(`-- ${name} at ${size.tag}`)
       try {
         await run(browser, size)

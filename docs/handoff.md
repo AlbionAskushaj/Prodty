@@ -6,7 +6,7 @@ Written at the end of the first working session, for whoever picks this up next.
 
 Prodty is a productivity app for someone who cannot follow a schedule. They type whatever is on their mind to a lantern-headed wizard, and he sorts it onto trees at his camp.
 
-Stage 1 of `plan.md` is built as a hosted preview. The owner's verdict: the look is right, but stage 1 is not complete, because the wizard does not yet understand them reliably. **The agreed next focus is the AI, before stage 2 or loot.**
+Stage 1 of `plan.md` is built as a hosted preview. The owner's verdict: the look is right, but stage 1 is not complete, because the wizard does not yet understand them reliably. The board (step 1) has since been built and merged. **What comes next is under "Next: the owner's order" below.**
 
 ## The order the owner chose
 
@@ -138,14 +138,34 @@ Things that broke the hosted page before, now handled:
 
 Every reply records which one answered (`via`) and why the stand-in took over (`fault`). The app shows a line on screen when the stand-in answers.
 
-## Next: make the AI solid
+## Next: the owner's order
 
-The owner chose this over stage 2. In order:
+Work goes through our own shortcuts now (see `CLAUDE.md`): `/sprint`, `/polish`, `/taper-test`, `/ship`. The owner chose the living camp as the first sprint.
+
+1. **The living camp.** The camp feels like flat pictures on a background. Seen in the app: every leaf on a tree is the same picture in one flat colour; neither the campfire nor Taper's lantern lights the trees; nothing casts a shadow; on a wide screen the camp is a phone-sized strip with empty dark on both sides. `art-direction.md` says "matte, no glow, no gradients", which pulls against light and depth: ask the owner before bending it.
+2. **The tree up close.** Its notes are the board's paper cards laid over the leaves, and the tree stands on an empty cream circle that is cut off at the sides.
+3. **The bottom bar.** A plain text box that belongs to no place in the story.
+4. **Taper's sorting,** below.
+5. **Server and login** (board step 2, on Render), then sharing.
+
+### Taper's sorting
+
+What the owner asked for:
+
+- Something new about an exam already in the forest goes onto that exam's board, not onto a new leaf.
+- Taper chooses what each part becomes on the board: a checklist, a note, a picture they added in his bar, or several of these at once.
+- One message about two things is split properly.
+
+Why the last one goes wrong today: every task from a message keeps the whole message as `said` (`toReply` in `app/src/brain/hosted.ts`), and `seed.ts` pins `said` as a card on each new board. So two leaves from one message open with the same card. The reply format can only add, finish or drop tasks (`app/src/brain/types.ts`); it cannot yet put anything on a board, and he is shown only task titles, not what is on their boards.
+
+### The AI underneath
+
+In order:
 
 1. **Confirm the key is present** with `echo ${PRODTY_CLAUDE_KEY:+set}`. Never print its value. The owner added it to this cloud environment's variables at the end of the first session; it was not visible in that session because variables are read at start.
 2. **Pull the shell into one shared module.** Move `describe`, `toReply` and the turn-building out of `hosted.ts` so the preview, the server and the tests all use the same code.
 3. **Build a small server** that calls Claude Sonnet 5.5 with the official TypeScript SDK and a reply format the API enforces. Load the `claude-api` skill before writing any of it; the request rules for this model changed recently.
-4. **Build the test set.** Forty to sixty brain dumps with expected results (tasks, notes, deadlines, trees, things marked done or dropped, when to ask a question, when to add nothing), a scorer, and voice checks: under about 220 characters, no exclamation marks, no guilt. Re-score after every prompt change.
+4. **Build the test runner.** The 82 messages with expected results are written (`docs/test-set/`). Still missing: the script that runs them through Taper (`tools/taper/`), a scorer, and voice checks: under about 220 characters, no exclamation marks, no guilt. It also needs cases for adding to an existing board. `/taper-test` uses it.
 5. **Memory.** People, places and habits he has learned, kept by the app and given back to him. "What do you know about me?" and forgetting.
 6. **Task ratings:** effort, dread and stakes, pulled forward from stage 2 because the network needs them.
 7. **The PyTorch network** in a new `brain/` folder: trained first on Claude's ratings, then on logged history, compared honestly against a plain baseline, plus the "Taper's mind" screen. PyTorch is not installed in the cloud container.

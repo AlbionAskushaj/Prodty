@@ -2,24 +2,19 @@
 
 Scripts that drive the built app in a headless browser and save screenshots. They are how the app was checked during the first session.
 
-Build and serve the app first, from `app/`:
+From the repository root, giving a folder for screenshots and the checks to run:
 
 ```bash
-npm run build
+node tools/checks/run.cjs /path/to/shots open tree
 ```
 
-```bash
-npx vite preview --port 4173 --strictPort
-```
+It builds the app, serves it, runs the checks side by side (three at a time), and stops its own server. Each board section runs at both sizes as two separate jobs. With no names, or `all`, it runs everything. `heavy` and `motion` measure time, so they run alone at the end; one that fails is measured twice more and passes only if both of those pass. A job that fails beside others is run again by itself; that second result decides, and both are reported. Each job's full output is saved beside the screenshots. Options: `--lanes 3`, `--port 4173`, `--no-build`.
 
-Then run a check from this folder, giving it a folder for screenshots:
-
-```bash
-node walkthrough.cjs /path/to/shots
-```
+To run one script by hand, build and serve the app from `app/` (`npm run build`, then `npx vite preview --port 4173 --strictPort`) and run, from this folder, `node walkthrough.cjs /path/to/shots` or `node board.cjs /path/to/shots open phone`. `PRODTY_URL` points a script at another address.
 
 | Script | What it checks |
 |---|---|
+| `run.cjs` | Runs any of the checks below, side by side |
 | `walkthrough.cjs` | The whole first-use flow at phone size with the stand-in, then at desktop size with a simulated Claude reply. Reports errors, sideways scrolling and whether the font loaded |
 | `features.cjs` | The flying ember (count waits until it lands), his poses, travellers, constellations, sound files loading. The count is watched mid-flight in the camp scenario (told at camp) and on return from a board by board-taper's "+10" line; on the board itself it is not drawn |
 | `capture.cjs` | That a task keeps its note, deadline and original words, and that the stand-in notice shows |
