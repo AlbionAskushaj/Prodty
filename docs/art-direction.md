@@ -12,7 +12,17 @@ Flat cel-shaded illustration that looks printed on heavy cream paper.
 - Fine, subtle paper grain.
 - Refined serif type, thin hand-inked hairline frames, sparing gold accents.
 - Generous empty space.
-- Matte. No glow, bloom, gradients, lens effects, 3D rendering or photorealism.
+- No 3D rendering or photorealism.
+
+## Light (changed 22 December 2026)
+
+The owner removed the old rule "matte, no glow, no gradients". Scenes are now properly lit, using all three together:
+
+- **Inked light.** Warm lit sides, dark sides and cast shadows in hard-edged steps, still drawn in ink.
+- **Glow.** Fire, lantern, embers and fireflies glow and spill onto what is near them.
+- **Gradients.** Sky, haze, distance and the falling-off of light.
+
+New art is made without baked-in light or glow, so the app can light it. The prompts below were written under the old rule; they made the art we have.
 
 Dark scenes use deep charcoal paper where things show only as thin faint grey outlines. Light reveals cream paper and full colour.
 

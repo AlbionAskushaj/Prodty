@@ -142,7 +142,7 @@ Every reply records which one answered (`via`) and why the stand-in took over (`
 
 Work goes through our own shortcuts now (see `CLAUDE.md`): `/sprint`, `/polish`, `/taper-test`, `/ship`. The owner chose the living camp as the first sprint.
 
-1. **The living camp.** The camp feels like flat pictures on a background. Seen in the app: every leaf on a tree is the same picture in one flat colour; neither the campfire nor Taper's lantern lights the trees; nothing casts a shadow; on a wide screen the camp is a phone-sized strip with empty dark on both sides. `art-direction.md` says "matte, no glow, no gradients", which pulls against light and depth: ask the owner before bending it.
+1. **The living camp.** The camp feels like flat pictures on a background. Seen in the app: every leaf on a tree is the same picture in one flat colour; neither the campfire nor Taper's lantern lights the trees; nothing casts a shadow; on a wide screen the camp is a phone-sized strip with empty dark on both sides. The owner has removed the "matte" rule: glow, gradients and inked light all come in (`art-direction.md`).
 2. **The tree up close.** Its notes are the board's paper cards laid over the leaves, and the tree stands on an empty cream circle that is cut off at the sides.
 3. **The bottom bar.** A plain text box that belongs to no place in the story.
 4. **Taper's sorting,** below.

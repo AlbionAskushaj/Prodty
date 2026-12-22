@@ -5,7 +5,9 @@ What the owner has told us about how Prodty should look, feel and behave. Every 
 ## Look and feel
 
 - It must not feel "static and weird", "like static pngs on a background". They want the "fully immersive premium feel" of the best apps and games.
-- The trees "just dont feel right", and the notes on them "look weird in the trees".
+- The trees "just dont feel right": they look copied, barely move, look stuck on, and are the wrong kind of tree. The notes on them "look weird in the trees".
+- Scenes are really lit: glow, gradients and inked light and shadow, all of them. The old "matte" rule is gone.
+- On a wide screen the camp is one wide place filling the window. "I just dont want it to feel empty": lots to do and see, filled with life.
 - The bar at the bottom looks unpolished.
 - They love the pinboard and how the board looks: aged parchment, a fantasy map, drawn in ink.
 - An empty background is "too blank". A place always has something in it.
