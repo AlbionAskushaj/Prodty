@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import camp from '../data/camp.json'
 import type { Task } from '../state/types'
 import { chromeHeight, frame } from './light'
-import { dayOf, lineUp, pinTag, settled, spokenName, tagLines, tagRoom, tagSize } from './visits'
+import { dayOf, lineUp, pinTag, settled, spokenName, tagLines, tagPapers, tagRoom } from './visits'
 import type { Box } from './visits'
 
 const done = (id: string, closedAt: string, title = id): Task => ({ id, title, treeId: 't', createdAt: closedAt, closedAt, status: 'done' })
@@ -84,6 +84,37 @@ describe('where they are', () => {
   })
 
   it.each([
+    ['wide', 1],
+    ['wide', 2],
+    ['wide', 6],
+    ['phone', 1],
+    ['phone', 2],
+    ['phone', 6],
+  ] as const)('in the %s camp with %i trees every animal can be seen and pressed', (name, count) => {
+    const { trees, nearOak, animals } = camp.layouts[name]
+    const planted = count === 6 ? Object.values(trees) : [nearOak, ...(count === 2 ? [trees.willow] : [])]
+    const wrong = Object.entries(animals).flatMap(([animal, a]) => {
+      const x = a.x + a.w / 2
+      const y = a.y + a.h / 2
+      // The same box and rounded shape a tree is pressed by (.v-touch).
+      const under = planted.some((t) => {
+        if (Math.round(t.y) < a.z) return false
+        const parts = [t.still, ...t.crowns]
+        const left = Math.min(...parts.map((p) => p.x))
+        const right = Math.max(...parts.map((p) => p.x + p.w))
+        const top = Math.min(...parts.map((p) => p.y))
+        const w = (right - left) * 0.8
+        const h = (t.still.y + t.still.h - top) * 0.95
+        const across = Math.abs(x - (left + right) / 2) / (w / 2)
+        const middle = top + (t.still.y + t.still.h - top) * 0.03 + h * 0.5
+        return across < 1 && Math.abs(y - middle) < h / 2 && across ** 2 + (Math.min(y - middle, 0) / (h / 2)) ** 2 < 1
+      })
+      return [...(under ? [`${animal} is under a tree`] : []), ...(a.hidden > 0.25 ? [`${animal} is ${a.hidden} hidden`] : [])]
+    })
+    expect(wrong).toEqual([])
+  })
+
+  it.each([
     [1440, 900, 'wide'],
     [1920, 1080, 'wide'],
     [2560, 1080, 'wide'],
@@ -101,7 +132,7 @@ describe('where they are', () => {
       expect(a.x).toBeGreaterThanOrEqual(view.left)
       expect(a.x + a.w).toBeLessThanOrEqual(view.left + view.width)
       expect(a.y).toBeGreaterThanOrEqual(view.top)
-      const tag = pinTag(a, tagSize(long, size, tagSize(long, size).h > room.h ? 1 : 2), room, [])
+      const tag = pinTag(a, tagPapers(long, size), room, [])
       expect(tag.x).toBeGreaterThanOrEqual(room.x)
       expect(tag.x + tag.w).toBeLessThanOrEqual(room.x + room.w + 0.01)
       expect(tag.y).toBeGreaterThanOrEqual(room.y)
@@ -110,9 +141,20 @@ describe('where they are', () => {
     }
   })
 
+  it('covers neither Taper nor two signs when there is anywhere else', () => {
+    const room = { x: 0, y: 0, w: 390, h: 600 }
+    const papers = tagPapers(days, 16)
+    const animal = { x: 210, y: 480, w: 40, h: 50 }
+    const taper = { x: 120, y: 500, w: 90, h: 100, is: 'taper' as const }
+    const signs = [270, 350, 420, 540].map((y) => ({ x: 290, y, w: 90, h: 35, is: 'sign' as const }))
+    const tag = pinTag(animal, papers, room, [taper, ...signs])
+    expect(hit(tag, taper)).toBe(false)
+    expect(signs.filter((s) => hit(tag, s)).length).toBeLessThan(2)
+  })
+
   it('flips a tag to the side with room', () => {
     const room = { x: 0, y: 0, w: 390, h: 600 }
-    const tag = { w: 150, h: 60 }
+    const tag = [{ w: 150, h: 60, rows: 2, cut: 0 }]
     expect(pinTag({ x: 10, y: 300, w: 40, h: 40 }, tag, room, []).side).toBe('right')
     expect(pinTag({ x: 340, y: 300, w: 40, h: 40 }, tag, room, []).side).toBe('left')
   })

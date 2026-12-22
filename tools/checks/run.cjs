@@ -1,8 +1,8 @@
 // Builds the app, serves it, runs browser checks side by side, and stops its own server.
 // usage: node tools/checks/run.cjs <screenshot folder> [names...] [--lanes 3] [--port 4173] [--no-build]
 //   names: any board section (open, write, arrange, paste, ink, timer, map, taper, tree, heavy, safe),
-//          any older check (walkthrough, features, capture, motion), or "all". With none: all.
-// Each board section runs at both sizes as two jobs. heavy and motion measure time, so they run alone, last.
+//          the camp's own check (neighbours), any older check (walkthrough, features, capture, motion), or "all". With none: all.
+// Each board section, and neighbours, runs at both sizes as two jobs. heavy and motion measure time, so they run alone, last.
 // A job that fails beside others is run again by itself: only the second result decides, and both are reported.
 // A timing job that fails is measured twice more and passes only if both of those pass; that is reported too.
 const { spawn, spawnSync } = require('node:child_process')
@@ -12,6 +12,7 @@ const path = require('node:path')
 
 const APP = path.join(__dirname, '../../app')
 const BOARD = ['open', 'write', 'arrange', 'paste', 'ink', 'timer', 'map', 'taper', 'tree', 'heavy', 'safe']
+const CAMP = ['neighbours']
 const OLDER = ['walkthrough', 'features', 'capture', 'motion']
 const ALONE = new Set(['heavy', 'motion'])
 
@@ -25,8 +26,8 @@ const port = option('port', 4173)
 const skipBuild = args.includes('--no-build') && !!args.splice(args.indexOf('--no-build'), 1)
 const out = args[0] && path.resolve(args[0])
 const asked = args.slice(1)
-const names = !asked.length || asked.includes('all') ? [...BOARD, ...OLDER] : asked
-const unknown = names.filter((n) => !BOARD.includes(n) && !OLDER.includes(n))
+const names = !asked.length || asked.includes('all') ? [...BOARD, ...CAMP, ...OLDER] : asked
+const unknown = names.filter((n) => !BOARD.includes(n) && !CAMP.includes(n) && !OLDER.includes(n))
 if (!out || unknown.length || !(lanes > 0) || !(port > 0)) {
   console.error(unknown.length ? `unknown check: ${unknown.join(', ')}` : 'usage: node run.cjs <screenshot folder> [names...] [--lanes 3] [--port 4173] [--no-build]')
   process.exit(2)
@@ -37,13 +38,15 @@ const url = `http://localhost:${port}/`
 const jobs = names.flatMap((name) =>
   BOARD.includes(name)
     ? ['wide', 'phone'].map((size) => ({ id: `${name}-${size}`, name, argv: ['board.cjs', out, name, size] }))
+    : CAMP.includes(name)
+    ? ['wide', 'phone'].map((size) => ({ id: `${name}-${size}`, name, argv: [`${name}.cjs`, out, size] }))
     : [{ id: name, name, argv: [`${name}.cjs`, path.join(out, name)] }],
 )
 
 /** The older checks print "errors: none" and always exit 0, so their own lines have to be read. */
 function passed(job, code, text) {
   if (code !== 0) return false
-  if (BOARD.includes(job.name)) return text.includes('all expectations passed')
+  if (!OLDER.includes(job.name)) return text.includes('all expectations passed')
   return !/errors: \[|sideways scroll: true|differ: .*false/.test(text)
 }
 

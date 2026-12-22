@@ -187,7 +187,6 @@ LAYOUTS = {
                   "pine": (492, 594, 452), "cherry": (1190, 580, 322), "wisteria": (1330, 716, 372)},
         "signs": {"oak": (848, 442), "willow": (330, 520), "birch": (1052, 400), "pine": (500, 396), "cherry": (1150, 474), "wisteria": (1300, 566)},
         "near_oak": ((776, 616, 510), (884, 424)), "leaf": 28, "places": 9, "tree_light": 1.5,
-        "eyes": [(1414, 352), (30, 312), (1352, 344), (36, 540), (1296, 300)],
         "animals": {"heron": (112, 690, 130, 0), "frog": (285, 714, 44, 0), "fox": (908, 712, 54, 0), "deer": (1012, 690, 116, 1),
                     "owl": (752, 607, 76, 0), "badger": (1106, 708, 96, 1), "mouse": (930, 606, 56, 1), "raccoon": (235, 655, 78, 0),
                     "mole": (1184, 640, 80, 1), "squirrel": (882, 622, 62, 1), "otter": (432, 624, 78, 0), "bear": (1402, 694, 100, 1),
@@ -202,11 +201,10 @@ LAYOUTS = {
                   "pine": (62, 388, 240), "cherry": (350, 612, 170), "wisteria": (364, 498, 176)},
         "signs": {"oak": (178, 452), "willow": (52, 536), "birch": (252, 266), "pine": (70, 272), "cherry": (346, 534), "wisteria": (330, 410)},
         "near_oak": ((204, 556, 360), (232, 420)), "leaf": 19, "places": 7, "tree_light": 1.9,
-        "eyes": [(166, 352), (352, 322), (112, 394), (372, 300), (204, 326)],
-        "animals": {"heron": (24, 676, 72, 0), "frog": (66, 694, 24, 0), "fox": (62, 656, 29, 0), "deer": (222, 690, 56, 0),
-                    "owl": (248, 593, 36, 0), "badger": (237, 536, 46, 0), "mouse": (262, 677, 32, 0), "raccoon": (116, 690, 46, 0),
-                    "mole": (306, 696, 44, 1), "squirrel": (290, 493, 32, 1), "otter": (24, 409, 40, 0), "bear": (267, 566, 52, 0),
-                    "magpie": (131, 209, 27, 0), "goose": (180, 681, 44, 0), "rabbit": (355, 680, 44, 1), "hedgehog": (256, 490, 27, 0)},
+        "animals": {"heron": (27, 676, 80, 0), "frog": (66, 694, 29, 0), "fox": (70, 654, 33, 0), "deer": (227, 693, 57, 0),
+                    "owl": (243, 594, 44, 0), "badger": (238, 540, 50, 0), "mouse": (267, 686, 39, 0), "raccoon": (115, 690, 55, 0),
+                    "mole": (308, 697, 53, 1), "squirrel": (292, 494, 39, 1), "otter": (23, 400, 47, 0), "bear": (266, 568, 58, 0),
+                    "magpie": (131, 210, 37, 0), "goose": (180, 689, 54, 0), "rabbit": (357, 688, 54, 1), "hedgehog": (257, 490, 31, 0)},
     },
 }
 
@@ -225,8 +223,11 @@ EYES = {
     "mole": [(0.552, 0.105, 0.055)], "squirrel": [(0.651, 0.208, 0.055)], "otter": [(0.493, 0.081, 0.05)],
     "bear": [(0.485, 0.405, 0.055)], "magpie": [(0.632, 0.1, 0.05)], "goose": [(0.535, 0.069, 0.05)],
 }
-# These stand among the wisteria's roots, and in front of them.
-IN_FRONT = {"wide": ("mole", "rabbit", "bear", "hedgehog"), "phone": ()}
+# These stand among a tree's roots, and in front of them: the wisteria's, and the big oak's (its foot is at 616 and 556).
+IN_FRONT = {"wide": {"mole": 760, "rabbit": 760, "bear": 760, "hedgehog": 760, "owl": 620, "mouse": 620},
+            "phone": {"badger": 560, "hedgehog": 560, "squirrel": 560}}
+# Far from the fire and small: more of its light is let reach these, so each can be told from the hill behind it.
+LIFTED = {"wide": {}, "phone": {"magpie": 4.2, "otter": 2.9, "hedgehog": 1.9, "squirrel": 1.9}}
 # Up on a roof, a rail or a log there is no grass to throw a shadow on, and the frog brings its own stone.
 PERCHED = {"wide": ("owl", "frog"), "phone": ("owl", "frog", "magpie", "otter")}
 
@@ -552,14 +553,31 @@ def animal_pieces() -> dict[str, Image.Image]:
     return found
 
 
-def bake_animal(animal: str, im: Image.Image, name: str, plan: dict) -> dict:
+def bake_animal(animal: str, im: Image.Image, name: str, plan: dict, woods: list) -> dict:
     """One animal in its own place, lit from the fire's side, with where its eyes open and the shadow it throws."""
     x, y, tall, mirrored = plan["animals"][animal]
+    lift = LIFTED[name].get(animal)
     if mirrored:
         im = im.transpose(Image.FLIP_LEFT_RIGHT)
-    entry, alpha, (origin, k) = bake_thing(im, (x, y, tall), plan, f"{name}-{animal}", rim=1.2, strength=0.8, bright=1.06, near=1.45)
+    entry, alpha, (origin, k) = bake_thing(im, (x, y, tall), plan, f"{name}-{animal}", rim=2.4 if lift else 1.2,
+                                             strength=1.0 if lift else 0.8, bright=1.18 if lift else 1.06, near=lift or 1.45)
+    entry["lifted"] = bool(lift)
     entry["eyes"] = [[round(1 - ex if mirrored else ex, 3), ey, ew] for ex, ey, ew in EYES.get(animal, [])]
-    entry["z"] = 760 if animal in IN_FRONT[name] else round(y)
+    entry["z"] = IN_FRONT[name].get(animal, round(y))
+    # How much of it the trees in front would cover, at worst: among all six, or beside the big oak and the willow.
+    ys, xs = np.nonzero(alpha > 0.5)
+    at_x, at_y = origin[0] + xs / k, origin[1] + ys / k
+    entry["hidden"] = 0.0
+    for wood in woods:
+        covered = np.zeros(len(xs), bool)
+        for tree in wood:
+            if round(tree["y"]) < entry["z"]:
+                continue
+            col = np.round((at_x - tree["origin"][0]) * tree["k"]).astype(int)
+            row = np.round((at_y - tree["origin"][1]) * tree["k"]).astype(int)
+            inside = (row >= 0) & (row < tree["whole"].shape[0]) & (col >= 0) & (col < tree["whole"].shape[1])
+            covered[inside] |= tree["whole"][row[inside], col[inside]]
+        entry["hidden"] = max(entry["hidden"], round(float(covered.mean()), 2))
     if animal not in PERCHED[name]:
         dark, corner = ground_shadow(alpha, k, origin, (x, y - 1), entry["w"] * 0.44, plan["fire"], 0.7, max(tall * 0.05, 2))
         entry["shadow"] = save(dark, f"{name}-{animal}-shadow", corner, 1.0, 70)
@@ -590,7 +608,6 @@ def bake_layout(name: str, trees: dict, poses: dict, campfire: Image.Image, lant
     near["leaves"] = hang_leaves("oak", {"oak": near_shape, "willow": standing["willow"]}, big,
                                  [(sx - letter * 2.6, sy, sx + letter * 2.6, sy + letter * 2.2), his])
     out["nearOak"] = near
-    out["eyes"] = [dict(zip("xy", at)) for at in plan["eyes"]]
     print(name, {kind: len(t["leaves"]) for kind, t in {**out["trees"], "near": near}.items()})
     out["taper"] = {}
     for pose, im in poses.items():
@@ -599,7 +616,8 @@ def bake_layout(name: str, trees: dict, poses: dict, campfire: Image.Image, lant
             x, y, tall = plan["taper"]
             dark, corner = ground_shadow(alpha, k, origin, (x, y - 3), tall * 0.62, plan["fire"], 0.8, tall * 0.05)
             out["taperShadow"] = save(dark, f"{name}-taper-shadow", corner, 1.0, 70)
-    out["animals"] = {animal: bake_animal(animal, im, name, plan) for animal, im in animals.items()}
+    woods = [list(standing.values()), [near_shape, standing["willow"]]]
+    out["animals"] = {animal: bake_animal(animal, im, name, plan, woods) for animal, im in animals.items()}
     out["campfire"], _, _ = bake_thing(campfire, plan["campfire"], plan, f"{name}-campfire", strength=0.35, bright=0.82, near=0.8)
     # Nobody has lit it yet, so the lantern has only the moon on it, but enough to be found.
     far = {**plan, "fire": (plan["fire"][0], -4000)}

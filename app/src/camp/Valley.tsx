@@ -39,6 +39,25 @@ const NEAR: Record<LayoutName, NearPlant[]> = {
   phone: [
     ['fern', 'left', -66, 160, -30, false],
     ['curl', 'right', -34, 122, -26, true],
+    ['bush', 'left', -40, 92, 62, false],
+    ['bush', 'right', -42, 92, 58, true],
+  ],
+}
+
+/**
+ * Where somebody looks out from, deep among the plants right in front of us, which are dark at every hour and belong to
+ * nobody's tree: [edge, x from it, height from the bottom].
+ */
+const EYES: Record<LayoutName, ['left' | 'right', number, number][]> = {
+  wide: [
+    ['left', 80, 108],
+    ['right', 66, 84],
+    ['left', 176, 66],
+    ['right', 150, 50],
+  ],
+  phone: [
+    ['left', 22, 98],
+    ['right', 20, 92],
   ],
 }
 
@@ -152,13 +171,12 @@ export function Valley({ state, embers, days, speaking, low, onOpenTree, onWake,
     view,
     layout,
   )
-  const eyes = asleep ? [] : plan.eyes.slice(0, lingeringCount(state))
+  const eyes = asleep ? [] : EYES[layout].slice(0, lingeringCount(state))
   const him = plan.taper.resting
   const keepClear = [
-    // Above all his face, which is where anyone looks.
-    { x: him.x + him.w * 0.2, y: him.y, w: him.w * 0.45, h: him.h * 0.45, matters: 8 },
-    { x: him.x, y: him.y, w: him.w, h: him.h, matters: 0.6 },
-    ...boards.map((b) => ({ x: b.x - b.width / 2, y: b.y, w: b.width, h: b.size * 2.4, matters: 3 })),
+    // Taper himself, without his staff and the end of his log.
+    { x: him.x + him.w * 0.24, y: him.y, w: him.w * 0.42, h: him.h * 0.92, is: 'taper' as const },
+    ...boards.map((b) => ({ x: b.x - b.width / 2, y: b.y, w: b.width, h: b.size * 2.4, matters: 3, is: 'sign' as const })),
     ...shapes.flatMap(({ kind, tasks }) => {
       const { leaves } = planOf(kind)
       return onTheTree(tasks, leaves.length).map((_, i) => ({ x: leaves[i].x - plan.leaf / 2, y: leaves[i].y, w: plan.leaf, h: plan.leaf }))
@@ -300,18 +318,6 @@ export function Valley({ state, embers, days, speaking, low, onOpenTree, onWake,
             </span>
           ))}
 
-        {/* Things left a while have somebody looking in on them from the dark. Two sets, blinking in turn. */}
-        {[0, 1].map((half) => {
-          const pairs = eyes.filter((_, i) => i % 2 === half)
-          return pairs.length === 0 ? null : (
-            <span key={half} className="v-eyes" style={{ animationDelay: `${-half * 2.9}s` }} aria-hidden="true">
-              {pairs.map(({ x, y }) => (
-                <i key={x} style={{ left: x, top: y }} />
-              ))}
-            </span>
-          )
-        })}
-
         <div className="v-flies">
           <Fireflies />
         </div>
@@ -353,6 +359,14 @@ export function Valley({ state, embers, days, speaking, low, onOpenTree, onWake,
             draggable={false}
           />
         ))}
+        {/* Things left a while have somebody looking in on them from the undergrowth, blinking now and then. */}
+        {eyes.length > 0 && (
+          <span className="v-eyes" aria-hidden="true">
+            {eyes.map(([side, x, y]) => (
+              <i key={`${side}${x}`} style={{ [side]: `calc(${x} * var(--u))`, bottom: `calc(${y} * var(--u))` }} />
+            ))}
+          </span>
+        )}
       </div>
     </div>
   )

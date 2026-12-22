@@ -98,13 +98,15 @@ export default function App() {
    * Something was finished: send an ember from each blossom to the lantern, and only when it lands
    * let the count rise and the light reach further.
    */
-  async function celebrate(taskIds: string[], line: string) {
+  async function celebrate(taskIds: string[], gained: number, line: string) {
     chime()
-    const before = shownEmbersRef.current
     await nextFrame()
     const app = appRef.current
     if (app) await Promise.all(taskIds.map((id, i) => flyEmber(app, id, i * 160)))
-    const now = stateRef.current.embers
+    // Only what has landed: another ember may still be on its way, and whoever comes with it waits for it.
+    const before = shownEmbersRef.current
+    const now = Math.min(before + gained, stateRef.current.embers)
+    shownEmbersRef.current = now
     setShownEmbers(now)
     setFed((n) => n + 1)
     setArrived((waiting) => [...waiting, ...taskIds])
@@ -141,14 +143,15 @@ export default function App() {
       logEvent('reply', { via: reply.via ?? 'unknown', fault: reply.fault ?? null, actions: reply.actions.length })
       if (reply.via === 'claude') setFault(null)
       else if (reply.fault) setFault(reply.fault)
+      const open = new Set(stateRef.current.tasks.filter((t) => t.status === 'open').map((t) => t.id))
       const applied = applyActions(stateRef.current, reply.actions)
       setState({ ...applied.state, pending: reply.pending === undefined ? applied.state.pending : reply.pending })
       // New things land in the camp, so step back out of a tree to show them arriving. Not from a board, though.
       if (!openBoardRef.current && reply.actions.some((a) => a.type === 'plant_tree' || a.type === 'add_task')) setOpenTree(null)
-      const finished = reply.actions.flatMap((a) => (a.type === 'complete_task' ? [a.taskId] : []))
+      const finished = reply.actions.flatMap((a) => (a.type === 'complete_task' && open.has(a.taskId) ? [a.taskId] : []))
       if (applied.embersGained > 0 && finished.length > 0) {
         setThinking(false)
-        await celebrate(finished, reply.speech)
+        await celebrate([...new Set(finished)], applied.embersGained, reply.speech)
       } else {
         say(reply.speech, reply.choices)
       }
@@ -164,7 +167,7 @@ export default function App() {
     const applied = applyActions(stateRef.current, [{ type: done ? 'complete_task' : 'drop_task', taskId }])
     setState({ ...applied.state, pending: null })
     if (done) {
-      return celebrate([taskId], pick(['Well done. The ember liked that one.', 'There it goes. One less thing to carry, and a little more light.', 'Finished. The tree is glad of it, and so am I.']))
+      return celebrate([taskId], applied.embersGained, pick(['Well done. The ember liked that one.', 'There it goes. One less thing to carry, and a little more light.', 'Finished. The tree is glad of it, and so am I.']))
     }
     say(pick(['Let go. The branch is lighter for it.', 'Gone, and nothing lost by it.']))
     return Promise.resolve()

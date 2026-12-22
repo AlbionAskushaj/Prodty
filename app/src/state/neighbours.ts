@@ -23,14 +23,14 @@ const CARRIES: [Animal, RegExp][] = [
   ['owl', /\b(dentists?|dental|teeth|tooth\w*|orthodont\w*|braces|doctors?|gp|clinic|hospital|pharmacy|prescriptions?|medicines?|meds|pills?|vaccin\w*|therap\w*|check-?up|optician|blood test)\b/],
   ['raccoon', /\b(laundry|washing(?! up)|clothes|shirts?|socks|iron(ing)?|dry[- ]?clean\w*|sheets|towels)\b/],
   ['mouse', /\b(grocer\w*|supermarket|food|cook\w*|bak(e|ing)|dinner|lunch|breakfast|meals?|milk|bread|eggs|recipe)\b/],
-  ['bear', /\b(gym|work ?out|exercis\w*|run|running|jog\w*|swim\w*|yoga|lift\w*|training|football|soccer|basketball|tennis|stretch\w*|walk)\b/],
+  ['bear', /\b(gym|work ?out|exercis\w*|run(?! (errands?|by|the|to|out|an?|some|into|through))|running|jog\w*|swim\w*|yoga|lift\w*|training|football|soccer|basketball|tennis|stretch\w*|walk)\b/],
   ['goose', /\b(music|guitar|piano|violin|drums?|sing\w*|songs?|band|choir|concert|instrument|chords?)\b/],
-  ['mole', /\b(exams?|stud(y|ying)|homework|assignments?|essays?|chapters?|read(ing)?|books?|revis\w*|lectures?|class(es)?|courses?|thesis|quiz\w*|tests?|math\w*|learn\w*|library|flash ?cards?)\b/],
-  ['badger', /\b(tax\w*|bills?|invoices?|receipts?|forms?|paperwork|insurance|contracts?|appl(y|ication)|budget|passport|visa|licen[cs]e|reports?|documents?|sign|renew\w*)\b/],
+  ['mole', /\b(exams?|stud(y|ying)|homework|assignments?|essays?|chapters?|read(ing)?|books|(a|the|my|this) book|revis\w*|lectures?|class(es)?|courses?|thesis|quiz\w*|tests?|math\w*|learn\w*|library|flash ?cards?)\b/],
+  ['badger', /\b(tax\w*|bills?|invoices?|receipts?|forms?|paperwork|insurance|contracts?|appl(y|ications?)|budget|passport|visa|licen[cs]e|reports?|documents?|sign|renew\w*)\b/],
   ['rabbit', /\b(trip|travel\w*|pack|packing|flights?|train|tickets?|hotel|holiday|vacation|airport|luggage|suitcase|camping)\b/],
   ['squirrel', /\b(e-?mails?|letters?|call|phone|text|messages?|reply|write to|post|send|birthday|invit\w*|thank)\b/],
   ['otter', /\b(clean\w*|tidy\w*|vacuum\w*|hoover\w*|dust\w*|mop\w*|sweep\w*|dish(es)?|washing up|trash|rubbish|bins?|bathroom|kitchen|bedroom|room|declutter\w*)\b/],
-  ['magpie', /\b(keys?|rent|landlord|flat|apartment|house|move|moving|locks?|bank|money|pay|fix\w*|repair\w*|plumber|car|garage)\b/],
+  ['magpie', /\b(keys?|rent|landlord|flat|apartment|house|mov(e|ing) (house|home|in|out)|locks?|bank|money|pay|fix\w*|repair\w*|plumber|car|garage)\b/],
 ]
 
 /** Which animal brings this errand. The task's own words decide; its tree's name only when they say nothing. */

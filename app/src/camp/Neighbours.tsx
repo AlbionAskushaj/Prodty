@@ -9,19 +9,25 @@ import { chromeHeight } from './light'
 import type { Camera, LayoutName } from './light'
 import { picture, put } from './Tree'
 import type { Piece } from './Tree'
-import { APART, lineUp, pinTag, settled, spokenName, stringTo, tagLines, tagRoom, tagSize } from './visits'
-import type { Box, Placed } from './visits'
+import { APART, apart, lineUp, pinTag, settled, spokenName, stringTo, tagLines, tagPapers, tagRoom } from './visits'
+import type { Box, Pinned, Placed } from './visits'
 
 /** How long a new arrival's tag stays up, and how long the camp is left alone before the deer comes. */
 const TAG_FOR = 7000
+/** And how long when another is waiting for its turn. */
+const TAG_BRIEFLY = 3500
 const QUIET_FOR = 25000
 const REGULARS: Placed[] = ['heron', 'frog', 'fox']
 
 interface Drawn extends Piece {
   z: number
   eyes: number[][]
+  lifted: boolean
   shadow?: Piece
 }
+
+/** Whoever has made an entrance since the page was opened. It outlives the camp, which goes away while a tree is open. */
+const came = new Set<string>()
 
 const animalsOf = (layout: LayoutName) => camp.layouts[layout].animals as Record<Placed, Drawn>
 
@@ -32,20 +38,21 @@ interface NewTag {
 
 /** Everyone who has moved in, holding back whoever comes with an ember still in flight, and letting them in one by one. */
 function useArrivals(state: AppState, embers: number, arrived: string[] | undefined, onShown: (() => void) | undefined) {
-  const [here, setHere] = useState(() => settled(state.tasks, Math.round((state.embers - embers) / FLAT_EMBERS), arrived ?? []))
+  const [here, setHere] = useState(() => settled(state.tasks, Math.round((state.embers - embers) / FLAT_EMBERS), (arrived ?? []).filter((id) => !came.has(id))))
   const [waiting, setWaiting] = useState<string[]>([])
   const [hops, setHops] = useState<Partial<Record<Animal, string>>>({})
   const [tags, setTags] = useState<NewTag[]>([])
-  /** Whoever has already made an entrance. Two embers can land as one, so being here is not the same thing. */
-  const came = useRef(new Set<string>())
   const last = useRef(-Infinity)
-  const timers = useRef(new Set<ReturnType<typeof setTimeout>>())
 
   useEffect(() => {
     if (!arrived?.length) return
-    setWaiting((line) => lineUp(line, arrived, came.current))
-    onShown?.()
-  }, [arrived, onShown])
+    setWaiting((line) => lineUp(line, arrived, came))
+  }, [arrived])
+
+  // Only when all of them have come in: open a tree halfway, and the rest wait until the camp is seen again.
+  useEffect(() => {
+    if (arrived?.length && arrived.every((id) => came.has(id))) onShown?.()
+  }, [arrived, waiting, onShown])
 
   const all = useMemo(() => neighbours(state), [state])
   const allRef = useRef(all)
@@ -57,35 +64,24 @@ function useArrivals(state: AppState, embers: number, arrived: string[] | undefi
     const timer = setTimeout(
       () => {
         last.current = performance.now()
-        came.current.add(taskId)
+        came.add(taskId)
         setWaiting((line) => line.filter((id) => id !== taskId))
         setHere((ids) => new Set(ids).add(taskId))
         const animal = allRef.current.find((n) => n.brought.some((t) => t.id === taskId))?.animal
         if (!animal) return
         setHops((h) => ({ ...h, [animal]: taskId }))
-        // Three at a time is as many as anyone can read, and as many as a phone has room for.
-        setTags((t) => [...t.filter((tag) => tag.animal !== animal), { animal, taskId }].slice(-3))
-        const down = setTimeout(() => {
-          timers.current.delete(down)
-          setTags((t) => t.filter((tag) => tag.taskId !== taskId))
-        }, TAG_FOR)
-        timers.current.add(down)
+        setTags((t) => [...t, { animal, taskId }])
       },
       Math.max(120, last.current + APART - performance.now()),
     )
     return () => clearTimeout(timer)
   }, [waiting])
 
-  useEffect(() => {
-    const running = timers.current
-    return () => running.forEach(clearTimeout)
-  }, [])
-
   const present = useMemo(
     () => neighbours({ trees: state.trees, tasks: state.tasks.filter((t) => t.status === 'done' && here.has(t.id)) }),
     [state, here],
   )
-  return { present, hops, tags, setTags }
+  return { present, hops, tags, setTags, more: waiting.length > 0 }
 }
 
 /** The deer comes when the camp has been left alone for a while. Touch the screen and it only looks up. */
@@ -164,7 +160,7 @@ export interface NeighboursProps {
 }
 
 export function Neighbours({ state, embers, layout, view, height, darkAt, keepClear, arrived, onArrivalsShown }: NeighboursProps) {
-  const { present, hops, tags, setTags } = useArrivals(state, embers, arrived, onArrivalsShown)
+  const { present, hops, tags, setTags, more } = useArrivals(state, embers, arrived, onArrivalsShown)
   const [opened, setOpened] = useState<Animal | null>(null)
   const deer = useDeer()
   const animals = animalsOf(layout)
@@ -174,9 +170,19 @@ export function Neighbours({ state, embers, layout, view, height, darkAt, keepCl
 
   // A tag somebody asked for stays until they touch something else.
   useEffect(() => {
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setOpened(null)
+      setTags([])
+    }
+    window.addEventListener('keydown', escape)
+    return () => window.removeEventListener('keydown', escape)
+  }, [setTags])
+
+  useEffect(() => {
     if (!opened) return
     const away = (e: PointerEvent) => {
-      if (!(e.target as Element).closest?.('.v-neighbour')) setOpened(null)
+      if (!(e.target as Element).closest?.('.v-neighbour, .v-tag')) setOpened(null)
     }
     window.addEventListener('pointerdown', away)
     return () => window.removeEventListener('pointerdown', away)
@@ -185,15 +191,38 @@ export function Neighbours({ state, embers, layout, view, height, darkAt, keepCl
   const size = Math.max(16 / view.scale, layout === 'wide' ? 19 : 16)
   const press = 44 / view.scale
   const room = tagRoom(view, chromeHeight(layout, height))
-  const shown: { neighbour: Neighbour; key: string }[] = []
-  for (const { animal, taskId } of tags) {
-    const neighbour = present.find((n) => n.animal === animal)
-    const task = neighbour?.brought.find((t) => t.id === taskId)
-    if (task && animal !== opened) shown.push({ neighbour: { animal, brought: [task] }, key: taskId })
-  }
+  const clear = [...keepClear, ...present.map((n) => ({ ...animals[n.animal], matters: 0.3 }))]
+  const shown: { neighbour: Neighbour; key: string; box: Pinned }[] = []
   const asked = present.find((n) => n.animal === opened)
-  if (asked) shown.push({ neighbour: asked, key: 'asked' })
-  const taken: Box[] = []
+  if (asked) shown.push({ neighbour: asked, key: 'asked', box: pinTag(animals[asked.animal], tagPapers(asked.brought, size), room, clear) })
+  // New arrivals show their tags in turn: one at a time on a phone, up to three on a wide screen if they are clear of
+  // each other.
+  for (const { animal, taskId } of tags) {
+    if (shown.length >= (layout === 'wide' ? 3 : 1)) break
+    const task = present.find((n) => n.animal === animal)?.brought.find((t) => t.id === taskId)
+    if (!task) continue
+    const taken = shown.map(({ box }) => ({ ...box, matters: 40 }))
+    const box = pinTag(animals[animal], tagPapers([task], size), room, [...clear, ...taken])
+    if (taken.every((other) => apart(box, other))) shown.push({ neighbour: { animal, brought: [task] }, key: taskId, box })
+  }
+  const upNow = shown.flatMap(({ key }) => (key === 'asked' ? [] : [key])).join(' ')
+  const waitingTurn = more || tags.length > shown.filter(({ key }) => key !== 'asked').length
+  const upSince = useRef(new Map<string, number>())
+  useEffect(() => {
+    const now = performance.now()
+    const ids = upNow ? upNow.split(' ') : []
+    const since = new Map(ids.map((id) => [id, upSince.current.get(id) ?? now]))
+    upSince.current = since
+    const timers = ids.map((id) =>
+      setTimeout(
+        () => setTags((t) => t.filter((tag) => tag.taskId !== id)),
+        Math.max(since.get(id)! + (waitingTurn ? TAG_BRIEFLY : TAG_FOR) - now, 0),
+      ),
+    )
+    return () => timers.forEach(clearTimeout)
+  }, [upNow, waitingTurn, setTags])
+
+  const close = (key: string) => (key === 'asked' ? setOpened(null) : setTags((t) => t.filter((tag) => tag.taskId !== key)))
 
   const look = (piece: Drawn): CSSProperties => {
     const dark = darkAt(piece.x + piece.w / 2, piece.y + piece.h)
@@ -201,7 +230,7 @@ export function Neighbours({ state, embers, layout, view, height, darkAt, keepCl
       ...put(piece),
       zIndex: piece.z,
       '--from': piece.x > camp.layouts[layout].fire[0] ? '30px' : '-30px',
-      '--bright': (1 - dark * 1.1).toFixed(2),
+      '--bright': (1 - dark * (piece.lifted ? 0.4 : 1.1)).toFixed(2),
     } as CSSProperties
   }
   const shadow = (animal: Placed, away = false) => {
@@ -249,19 +278,15 @@ export function Neighbours({ state, embers, layout, view, height, darkAt, keepCl
         )
       })}
 
-      {shown.map(({ neighbour, key }) => {
-        const roomy = tagSize(neighbour.brought, size)
-        const rows = roomy.h > room.h ? 1 : 2
-        const box = pinTag(animals[neighbour.animal], tagSize(neighbour.brought, size, rows), room, [...keepClear, ...present.map((n) => ({ ...animals[n.animal], matters: 0.3 })), ...taken])
-        taken.push({ ...box, matters: 4 })
+      {shown.map(({ neighbour, key, box }) => {
         const string = stringTo(animals[neighbour.animal], box, size)
         const { lines, more } = tagLines(neighbour.brought)
-        const { side, x, y, w } = box
+        const { side, x, y, w, rows } = box
         const style = { left: x, top: y, width: w, height: box.h, fontSize: size, '--rows': rows } as CSSProperties
         return (
           <Fragment key={`${neighbour.animal}-${key}`}>
           <i className="v-string" style={{ left: string.x, top: string.y, width: string.length, rotate: `${string.turn}deg` }} />
-          <span className={`v-tag v-tag-${side}`} style={style} role="status">
+          <span className={`v-tag v-tag-${side}`} style={style} role="status" onClick={() => close(key)}>
             <i className="v-hole" style={{ left: string.x - x, top: string.y - y }} />
             {lines.map(({ id, title, day }) => (
               <span key={id} className="v-errand">

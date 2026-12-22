@@ -542,26 +542,25 @@
 .v-eyes {
   position: absolute;
   inset: 0;
-  z-index: 1410;
-  pointer-events: none;
-  animation: v-blink 6.4s linear infinite;
+  opacity: 0.85;
+  animation: v-blink 5.6s linear infinite;
 }
 
-/* Two round eyes with a dark middle: whoever it is, they are only curious. */
+/* A small pair, close together, half closed against the firelight: amber with a dark slit. */
 .v-eyes i {
   position: absolute;
-  width: 32px;
-  height: 14px;
-  translate: -50% -50%;
+  width: calc(21 * var(--u));
+  height: calc(9.4 * var(--u));
   background:
-    radial-gradient(circle at 7.6px 7px, #17122a 0 2.4px, transparent 3px),
-    radial-gradient(circle at 24.4px 7px, #17122a 0 2.4px, transparent 3px),
-    radial-gradient(circle at 7px 7px, #f0c765 0 5px, transparent 5.8px),
-    radial-gradient(circle at 25px 7px, #f0c765 0 5px, transparent 5.8px);
+    radial-gradient(ellipse 7% 40% at 24% 50%, #17122a 0 80%, transparent),
+    radial-gradient(ellipse 7% 40% at 76% 50%, #17122a 0 80%, transparent),
+    radial-gradient(ellipse 20% 42% at 24% 50%, #d9993c 0 82%, transparent),
+    radial-gradient(ellipse 20% 42% at 76% 50%, #d9993c 0 82%, transparent);
 }
 
 .v-phone .v-eyes i {
-  scale: 0.66;
+  width: calc(14 * var(--u));
+  height: calc(6.4 * var(--u));
 }
 
 .v-flies {
@@ -959,17 +958,17 @@
 /* What they brought, on a luggage tag: the pointed end is the end by the animal. */
 .v-tag {
   position: absolute;
-  pointer-events: none;
+  cursor: pointer;
   z-index: 1520;
   isolation: isolate;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 0.35em;
-  padding: 0.42em 0.85em 0.5em;
+  gap: 0.2em;
+  padding: 0.42em 0.8em 0.5em;
   color: #2b1a10;
-  line-height: 1.18;
+  line-height: 1.14;
   filter: drop-shadow(0 3px 2px rgba(6, 6, 22, 0.55));
   animation: v-tag 0.35s ease-out both;
 }
@@ -1008,7 +1007,7 @@
 }
 
 .v-tag-right {
-  padding-left: 1.45em;
+  padding-left: 1.3em;
 }
 
 .v-tag-right::before {
@@ -1016,7 +1015,7 @@
 }
 
 .v-tag-left {
-  padding-right: 1.45em;
+  padding-right: 1.3em;
 }
 
 .v-tag-left::before {
@@ -1051,7 +1050,6 @@
 
 /* With the valley full, the smallest movements on a phone stand still so the animals can have them. */
 .v-phone.v-full .v-smoke,
-.v-phone.v-full .v-eyes,
 .scene.v-phone.v-full .stars i,
 .v-phone.v-full .sparks i,
 .scene.v-wide.v-full .stars i {

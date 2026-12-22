@@ -172,6 +172,13 @@ export function daysQuiet(): number {
   return last ? Math.floor((Date.now() - Date.parse(last.at)) / 86_400_000) : 0
 }
 
+/** When the wizard was woken, or as far back as the log still reaches. */
+export function wokenAt(): Date {
+  const log = readLog()
+  const first = log.find((e) => e.type === 'wizard_woken') ?? log[0]
+  return first ? new Date(first.at) : new Date()
+}
+
 /** Open tasks that have sat for two days or more. Each one is a pair of eyes at the edge of the light. */
 export function lingeringCount(state: AppState): number {
   const cutoff = Date.now() - 2 * 86_400_000

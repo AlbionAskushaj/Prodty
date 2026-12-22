@@ -323,10 +323,16 @@ html:has(.app.in-camp) {
   z-index: 10;
   margin: 4px 12px 0;
   text-align: center;
-  font-size: 0.82rem;
+  font-size: 15px;
+  line-height: 1.2;
   font-style: italic;
-  color: var(--moon-soft);
-  text-shadow: 0 1px 2px #0a0a20;
+  color: var(--moon);
+  text-wrap: balance;
+  text-shadow:
+    0 0 3px #0a0a20,
+    0 0 5px #0a0a20,
+    0 0 8px #0a0a20,
+    0 0 12px #0a0a20;
 }
 
 /* ---- the split log ---- */

@@ -29,6 +29,14 @@ describe('which animal brings an errand', () => {
     ['Pay rent', 'magpie'],
     ['Pack for the trip', 'rabbit'],
     ['Ask Sam about the thing', 'hedgehog'],
+    ['Book flights', 'rabbit'],
+    ['Book a haircut', 'hedgehog'],
+    ['Finish the book', 'mole'],
+    ['Run errands', 'hedgehog'],
+    ['Run 5k', 'bear'],
+    ['Move the meeting', 'hedgehog'],
+    ['Move out of the flat', 'magpie'],
+    ['Job applications', 'badger'],
   ])('%s: %s', (title, animal) => expect(animalFor(title)).toBe(animal))
 
   it('looks at whole words only', () => {
