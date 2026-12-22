@@ -9,6 +9,7 @@ const { taperSection } = require('./board-taper.cjs')
 const { treeSection } = require('./board-tree.cjs')
 const { heavySection } = require('./board-heavy.cjs')
 const { safeSection } = require('./board-safe.cjs')
+const { pressSign } = require('./press.cjs')
 
 const out = process.argv[2]
 const only = process.argv[3]
@@ -76,7 +77,7 @@ async function newPage(browser, size, extra = []) {
 async function openTree(page) {
   await page.goto(BASE)
   await page.waitForTimeout(800)
-  await page.click('.tree-tag >> nth=0')
+  await pressSign(page)
   await page.waitForSelector('.tree-view')
   await page.waitForTimeout(400)
 }
@@ -330,7 +331,7 @@ async function sectionOpen(browser, size) {
   const kept = await camera(page)
   await page.reload()
   await page.waitForTimeout(800)
-  await page.click('.tree-tag >> nth=0')
+  await pressSign(page)
   await page.waitForSelector('.tree-view')
   await page.waitForTimeout(300)
   await openLeaf(page, 'Study for the quiz')
@@ -672,7 +673,7 @@ async function sectionWrite(browser, size) {
   const kept = await thingsOnScreen(page)
   await page.reload()
   await page.waitForTimeout(800)
-  await page.click('.tree-tag >> nth=0')
+  await pressSign(page)
   await page.waitForSelector('.tree-view')
   await page.waitForTimeout(300)
   await openLeaf(page, 'Study for the quiz')
@@ -1673,7 +1674,7 @@ async function sectionPaste(browser, size) {
   const keptPics = (await pictures()).length
   await page.reload()
   await page.waitForTimeout(800)
-  await page.click('.tree-tag >> nth=0')
+  await pressSign(page)
   await page.waitForSelector('.tree-view')
   await page.waitForTimeout(300)
   await openLeaf(page, 'Study for the quiz')

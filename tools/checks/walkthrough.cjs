@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const { pressSign } = require('./press.cjs');
 const out = process.argv[2];
 async function run(tag, viewport, fakeClaude) {
   const browser = await chromium.launch();
@@ -33,7 +34,7 @@ async function run(tag, viewport, fakeClaude) {
   await settle(1100); await shot('3-proposal');
   await page.click('.choices .pill.solid'); await settle(1300); await shot('4-forest');
   if (fakeClaude) { await say('also email the supplier about the produce order, print table cards, and my stats pset is due friday'); await settle(1500); await shot('5-forest-more'); }
-  await page.click('button.tree >> nth=0'); await page.waitForTimeout(700); await shot('6-tree');
+  await pressSign(page); await page.waitForTimeout(700); await shot('6-tree');
   // The leaf opens its board; the old sheet is gone, so Done is on the leaf's own button there.
   await page.click('.leaf-tag >> nth=0'); await page.waitForSelector('.board[data-ready="true"]'); await page.waitForTimeout(500); await shot('7-sheet');
   await page.click('.board-leaf button'); await page.getByRole('button', { name: 'Done', exact: true }).click();

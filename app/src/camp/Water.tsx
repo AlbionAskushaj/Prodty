@@ -58,17 +58,17 @@ export function Falls() {
   const [s, ox, oy] = camp.layouts.wide.world
   return (
     <>
-      {[0, 1, 2].map((turn) => (
+      {[0, 1].map((turn) => (
         <svg
           key={turn}
           className="v-falls"
-          style={{ left: ox, top: 590 * s + oy, width: 340 * s, height: 200 * s, animationDelay: `${-turn * 0.42}s` }}
+          style={{ left: ox, top: 590 * s + oy, width: 340 * s, height: 200 * s, animationDelay: `${-turn * 0.63}s` }}
           viewBox="0 590 340 200"
           aria-hidden="true"
         >
           {FALLS.flatMap(([x, y, w, h, slope], f) =>
             Array.from({ length: 5 }, (_, i) => {
-              const px = x + ((i * 3 + turn) / 15) * w + 2
+              const px = x + ((i * 2 + turn) / 10) * w + 2
               const py = y + (px - x) * slope + seeded(i + turn * 5, f) * h * 0.5
               return <path key={`${f}-${i}`} d={`M${px} ${py}v${h * 0.6}`} />
             }),

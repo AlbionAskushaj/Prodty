@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const { pressSign } = require('./press.cjs');
 const out = process.argv[2];
 async function run(tag, fake) {
   const browser = await chromium.launch();
@@ -20,7 +21,7 @@ async function run(tag, fake) {
   await page.screenshot({ path: `${out}/${tag}-1-asks.png` });
   await page.click('.choices .pill.solid'); await settle(1500);
   await page.screenshot({ path: `${out}/${tag}-2-camp.png` });
-  await page.click('button.tree >> nth=0'); await page.waitForTimeout(700);
+  await pressSign(page); await page.waitForTimeout(700);
   // The wizard's note about answering by rules is drawn on the tree screen, not on the board, so read it first.
   const fault = await page.evaluate(() => document.querySelector('.fault')?.textContent ?? null);
   // The note and the original words now sit on the board as its seeded cards.

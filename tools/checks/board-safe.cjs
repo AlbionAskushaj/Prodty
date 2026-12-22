@@ -1,6 +1,8 @@
 // The board's `safe` section: nothing the person makes is lost to a second tab, a full device or a
 // drop, at wide-screen and phone size. Kept beside board.cjs, which passes in its own helpers.
 
+const { pressSign } = require('./press.cjs')
+
 const CANNOT_KEEP = 'This map cannot be kept on this device just now. It will last until you close the page.'
 const TOO_SLOW = 'This is a fresh sheet and will not be kept. What you saved before is safe. Go back and open the leaf again.'
 const NO_ROOM = 'This device has no room just now, so new changes here will not be kept. What you saved before is safe.'
@@ -109,7 +111,7 @@ function safeSection(h) {
       await page.waitForTimeout(500)
       await other.reload()
       await other.waitForTimeout(800)
-      await other.click('.tree-tag >> nth=0')
+      await pressSign(other)
       await other.waitForSelector('.tree-view')
       await other.waitForTimeout(400)
       await openLeaf(other, 'Study for the quiz')
@@ -224,7 +226,7 @@ function safeSection(h) {
       expect(tag, 'a card added while full: with room again the line goes', full === NO_ROOM && gone[gone.length - 1] === null, { full, last: gone[gone.length - 1] })
       await page.reload()
       await page.waitForTimeout(800)
-      await page.click('.tree-tag >> nth=0')
+      await pressSign(page)
       await page.waitForSelector('.tree-view')
       await page.waitForTimeout(300)
       await openLeaf(page, 'Study for the quiz')
@@ -334,7 +336,7 @@ function safeSection(h) {
       const afterSecond = await asked()
       await page.reload()
       await page.waitForTimeout(800)
-      await page.click('.tree-tag >> nth=0')
+      await pressSign(page)
       await page.waitForSelector('.tree-view')
       await page.waitForTimeout(300)
       await openLeaf(page, 'Study for the quiz')

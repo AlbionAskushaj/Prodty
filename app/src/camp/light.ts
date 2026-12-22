@@ -93,3 +93,55 @@ export function onTheTree<T extends { id: string; status: string; closedAt?: str
   const chosen = new Set([...blossoms, ...open.slice(0, places - blossoms.length)].map((t) => t.id))
   return tasks.filter((t) => chosen.has(t.id))
 }
+
+/** Roughly how wide a line of the camp's lettering is, in letter heights. */
+function lettersWide(text: string): number {
+  let total = 0
+  for (const c of text) total += /[mwMW]/.test(c) ? 0.82 : /[iltjfr' ]/.test(c) ? 0.32 : /[A-Z]/.test(c) ? 0.66 : 0.48
+  return total
+}
+
+export interface Board {
+  x: number
+  y: number
+  size: number
+  /** The widest it may be. A name that still does not fit ends in an ellipsis; its number always shows. */
+  width: number
+}
+
+/**
+ * Hang the name boards so that none is cut off by the window and none covers another: long names are lettered
+ * smaller, then cut short, in whatever room their neighbours leave.
+ */
+export function hangSigns(
+  signs: { name: string; count: number; x: number; y: number }[],
+  view: Pick<Camera, 'left' | 'width' | 'scale'>,
+  name: LayoutName,
+): Board[] {
+  const size = Math.max(name === 'wide' ? 21 : 16, 14 / view.scale)
+  const smallest = Math.min(size, Math.max(size * 0.78, 12.5 / view.scale))
+  const most = size * (name === 'wide' ? 10 : 7.6)
+  const natural = signs.map((s) => (lettersWide(s.name) + (s.count ? 0.42 + String(s.count).length * 0.5 : 0) + 1.7) * size)
+  const width = natural.map((w) => Math.min(w, most))
+  const place = (i: number) =>
+    Math.min(Math.max(signs[i].x, view.left + width[i] / 2 + 5), view.left + view.width - width[i] / 2 - 5)
+  // Narrowing one can move it back from the edge, so go round until nothing changes any more.
+  for (let round = 0; round < 6; round++) {
+    for (let i = 0; i < signs.length; i++) {
+      for (let j = i + 1; j < signs.length; j++) {
+        if (Math.abs(signs[i].y - signs[j].y) > size * 2.5) continue
+        const share = 2 * Math.abs(place(i) - place(j)) - size * 0.8
+        if (width[i] + width[j] <= share) continue
+        const [small, large] = width[i] < width[j] ? [i, j] : [j, i]
+        width[small] = Math.min(width[small], share / 2)
+        width[large] = share - width[small]
+      }
+    }
+  }
+  return signs.map((s, i) => ({
+    x: place(i),
+    y: s.y,
+    width: width[i],
+    size: Math.max(smallest, Math.min(size, (size * width[i]) / natural[i])),
+  }))
+}

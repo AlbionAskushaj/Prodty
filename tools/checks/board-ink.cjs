@@ -1,6 +1,8 @@
 // The board's `ink` section: the pen, string and named areas, at wide-screen and phone size.
 // Kept beside board.cjs, which passes in its own helpers, so that file does not grow further.
 
+const { pressSign } = require('./press.cjs')
+
 /** A looping underline, as a hand writes one: a prolate cycloid running right from (x, y), `span` long. */
 function loops(x, y, span) {
   const pts = []
@@ -596,7 +598,7 @@ function inkSection(h) {
       const kept = await strokes(page)
       await page.reload()
       await page.waitForTimeout(800)
-      await page.click('.tree-tag >> nth=0')
+      await pressSign(page)
       await page.waitForSelector('.tree-view')
       await page.waitForTimeout(300)
       await openLeaf(page, 'Study for the quiz')

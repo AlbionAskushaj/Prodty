@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const { pressSign } = require('./press.cjs');
 const out = process.argv[2];
 (async () => {
   const browser = await chromium.launch();
@@ -15,7 +16,7 @@ const out = process.argv[2];
   await say('Bill'); await settle();
   await say('call grandma, book dentist, water the plants'); await settle(1100);
   await page.click('.choices .pill.solid'); await settle(1500);
-  await page.click('button.tree >> nth=0'); await page.waitForTimeout(700);
+  await pressSign(page); await page.waitForTimeout(700);
   // Done is on the leaf's board now, where the ember count is not drawn, so no count is read mid-flight on this
   // path. The embers in the air are counted, and the landed count is read at the tree after Back. The count
   // is still watched mid-flight in scenario 2 below.

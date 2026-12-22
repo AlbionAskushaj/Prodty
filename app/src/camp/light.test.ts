@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import camp from '../data/camp.json'
 import { TREE_COLORS } from '../state/store'
-import { darkness, frame, kindOf, onTheTree, pickLayout, reachOf, windowsLit } from './light'
+import { darkness, frame, hangSigns, kindOf, onTheTree, pickLayout, reachOf, windowsLit } from './light'
 
 const SIZES = [
   [1440, 900, 'wide'],
@@ -52,6 +52,28 @@ describe('the valley', () => {
       expect(camp.layouts.phone.trees[kind]).toBeDefined()
     }
     expect(kindOf('mauve' as never)).toBe('oak')
+  })
+
+  it('leaves room for eight tasks on every tree on a wide screen and six on a phone', () => {
+    for (const [name, least] of [['wide', 8], ['phone', 6]] as const) {
+      const { trees, nearOak } = camp.layouts[name]
+      for (const tree of [...Object.values(trees), nearOak]) expect(tree.leaves.length).toBeGreaterThanOrEqual(least)
+    }
+  })
+
+  it.each(SIZES)('at %i by %i no sign is cut off or covers another, however long the names', (w, h, name) => {
+    const view = frame(name, w, h)
+    const signs = Object.values(camp.layouts[name].trees).map((t) => ({ ...t.sign, name: 'Wwwwwwwwwwwwwwwwwwwwwwwww', count: 12 }))
+    const boards = hangSigns(signs, view, name)
+    boards.forEach((a, i) => {
+      expect(a.x - a.width / 2).toBeGreaterThanOrEqual(view.left)
+      expect(a.x + a.width / 2).toBeLessThanOrEqual(view.left + view.width)
+      expect(a.width).toBeGreaterThan(a.size * 4)
+      for (const b of boards.slice(i + 1)) {
+        const apart = Math.abs(a.x - b.x) >= (a.width + b.width) / 2 || Math.abs(a.y - b.y) >= a.size * 2.2
+        expect(apart).toBe(true)
+      }
+    })
   })
 
   it('keeps the blossom just earned when a tree has more tasks than places', () => {

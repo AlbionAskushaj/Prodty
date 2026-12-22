@@ -7,8 +7,8 @@ import { onTheTree } from './light'
 import type { Kind, LayoutName } from './light'
 
 /** Seconds from one gust to the next, and how long a gust takes to cross the valley. Shared by everything it moves. */
-export const GUST = 12
-const CROSSING = 3.4
+export const GUST = 8
+const CROSSING = 2.8
 
 export interface Piece {
   src: string
@@ -34,15 +34,18 @@ export function useGust(): (x: number, width: number, late?: number) => string {
   return (x, width, late = 0) => `${((x / width) * CROSSING + late - since - GUST).toFixed(2)}s`
 }
 
-/** Hanging crowns trail behind the wind from the top; standing ones lean with it from the bottom. */
+/** Standing crowns lean with the wind from the bough up. Hanging ones trail downwind from the bough down. */
 const LEAN: Record<Kind, [turn: number, skew: number]> = {
-  oak: [2.2, -1.9],
-  willow: [-3.4, -4],
-  birch: [3, -2.8],
-  pine: [1.5, -2.8],
-  cherry: [2.5, -2.2],
-  wisteria: [-2.3, -3.4],
+  oak: [4.8, -6],
+  willow: [-7, 9],
+  birch: [5.6, -6.5],
+  pine: [3.8, -8],
+  cherry: [4.8, -5.5],
+  wisteria: [-4.8, 8],
 }
+/** No two crowns of a tree swing alike: each its own share of the gust, and its own moment. */
+const SHARE = [1, 1.14, 0.84]
+const LATE = [0, 0.32, 0.17]
 
 function isNew(iso: string): boolean {
   return Date.now() - Date.parse(iso) < 2500
@@ -74,20 +77,21 @@ export function shapeOf(state: AppState, tree: Tree, kind: Kind): TreeShape {
   }
 }
 
+export type TreePlan = (typeof camp.layouts)[LayoutName]['trees'][Kind]
+
 interface ValleyTreeProps {
   shape: TreeShape
   layout: LayoutName
+  /** Its pictures and places, for where it stands. */
+  plan: TreePlan
   /** How dark it stands, 0 to 1, for how far the light reaches now. */
   dark: number
-  /** How many of its leaves may swing on their own. The rest go with the crown they hang from. */
-  swinging: number
   onOpen: () => void
 }
 
 /** One tree: still wood and deep foliage, and three crowns in front that the gust moves one after another. */
-export function ValleyTree({ shape, layout, dark, swinging, onOpen }: ValleyTreeProps) {
+export function ValleyTree({ shape, layout, plan, dark, onOpen }: ValleyTreeProps) {
   const { tree, kind, open, grown } = shape
-  const plan = camp.layouts[layout].trees[kind]
   const gust = useGust()
   const box = plan.still
   const left = Math.min(box.x, ...plan.crowns.map((c) => c.x))
@@ -95,7 +99,7 @@ export function ValleyTree({ shape, layout, dark, swinging, onOpen }: ValleyTree
   const right = Math.max(box.x + box.w, ...plan.crowns.map((c) => c.x + c.w))
   const bottom = box.y + box.h
   const leaves = onTheTree(shape.tasks, plan.leaves.length).map((task, i) => ({ task, place: plan.leaves[i], i }))
-  const size = camp.layouts[layout].leaf
+  const size = camp.layouts[layout].leaf * 1.1
 
   return (
     <button
@@ -110,8 +114,6 @@ export function ValleyTree({ shape, layout, dark, swinging, onOpen }: ValleyTree
           zIndex: Math.round(plan.y),
           transformOrigin: `${plan.x - left}px ${plan.y - top}px`,
           scale: grown,
-          '--turn': `${LEAN[kind][0]}deg`,
-          '--skew': `${LEAN[kind][1]}deg`,
         } as CSSProperties
       }
       onClick={onOpen}
@@ -129,8 +131,10 @@ export function ValleyTree({ shape, layout, dark, swinging, onOpen }: ValleyTree
           style={{
             ...put(crown, left, top),
             transformOrigin: `${crown.px - crown.x}px ${crown.py - crown.y}px`,
-            animationDelay: gust(crown.px, camp.layouts[layout].size[0], c * 0.12),
-          }}
+            '--turn': `${LEAN[kind][0] * SHARE[c]}deg`,
+            '--skew': `${LEAN[kind][1] * SHARE[c]}deg`,
+            animationDelay: gust(crown.px, camp.layouts[layout].size[0], LATE[c]),
+          } as CSSProperties}
         >
           <img src={picture(crown)} alt="" draggable={false} />
           <Night src={picture(crown)} dark={dark} />
@@ -144,7 +148,7 @@ export function ValleyTree({ shape, layout, dark, swinging, onOpen }: ValleyTree
                 <span
                   key={task.id}
                   data-task={task.id}
-                  className={`${done ? 'v-blossom' : 'v-leaf'} ${i < swinging && !done ? 'v-swing' : ''} ${
+                  className={`${done ? 'v-blossom' : 'v-leaf'} ${
                     isNew(done ? (task.closedAt ?? '') : task.createdAt) ? 'v-fresh' : ''
                   }`}
                   style={{
@@ -152,7 +156,6 @@ export function ValleyTree({ shape, layout, dark, swinging, onOpen }: ValleyTree
                     top: place.y - crown.y,
                     width: own,
                     height: own,
-                    animationDelay: `${-((i * 1.7 + place.x / 90) % 4).toFixed(2)}s`,
                   }}
                 >
                   <img

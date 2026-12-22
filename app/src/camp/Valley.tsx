@@ -1,12 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { Constellations, Fireflies, Flame, Sparks, Stars } from '../components/Night'
+import { Beacon, Constellations, Fireflies, Flame, Sparks, Stars } from '../components/Night'
 import camp from '../data/camp.json'
+import { lingeringCount } from '../state/store'
 import type { AppState } from '../state/types'
-import { darkness, frame, kindOf, pickLayout, reachOf, windowsLit } from './light'
-import type { LayoutName } from './light'
+import { darkness, frame, hangSigns, kindOf, pickLayout, reachOf, windowsLit } from './light'
+import type { Kind, LayoutName } from './light'
 import { Sign } from './Sign'
-import { GUST, ValleyTree, picture, put, shapeOf, useGust } from './Tree'
+import { ValleyTree, picture, put, shapeOf, useGust } from './Tree'
+import type { Piece } from './Tree'
 import { Falls, Ripples } from './Water'
 import './valley.css'
 
@@ -39,17 +41,28 @@ const NEAR: Record<LayoutName, NearPlant[]> = {
   ],
 }
 
-/** Leaves the gust tears loose: [x, y, which leaf]. */
-const LOOSE: Record<LayoutName, [number, number, string][]> = {
+/** Leaves the gust tears loose, in twos: [x, y, which leaf, which leaf]. */
+const LOOSE: Record<LayoutName, [number, number, string, string][]> = {
   wide: [
-    [420, 260, 'moss'],
-    [820, 300, 'rust'],
+    [300, 330, 'moss', 'gold'],
+    [700, 300, 'rust', 'moss'],
+    [1010, 250, 'gold', 'rust'],
   ],
-  phone: [[190, 390, 'rust']],
+  phone: [
+    [20, 300, 'moss', 'rust'],
+    [190, 380, 'rust', 'gold'],
+  ],
 }
 
-/** How many layers may move by themselves is what a phone can keep up with. */
-const SWINGING: Record<LayoutName, number> = { wide: 18, phone: 9 }
+/** Three tongues of one fire, back to front: [x, foot, height] as shares of the campfire. */
+const FLAMES = [
+  [0.37, 0.9, 0.34],
+  [0.64, 0.9, 0.3],
+  [0.5, 0.94, 0.48],
+]
+
+/** The far tower on the horizon, dark until its keeper is freed: [x, foot, width]. */
+const BEACON: Record<LayoutName, [number, number, number]> = { wide: [664, 476, 25], phone: [312, 386, 12] }
 
 export interface ValleyProps {
   state: AppState
@@ -63,6 +76,9 @@ export interface ValleyProps {
   onOpenTree: (treeId: string) => void
   onWake: () => void
 }
+
+/** Whatever stands on the ground is in front of what stands behind it. */
+const standing = (piece: Piece): CSSProperties => ({ ...put(piece), zIndex: Math.round(piece.y + piece.h) })
 
 function useSize() {
   const ref = useRef<HTMLDivElement>(null)
@@ -122,18 +138,17 @@ export function Valley({ state, embers, days, speaking, low, onOpenTree, onWake 
   const reach = reachOf(embers)
 
   const darkAt = (x: number, y: number) =>
-    asleep ? 0.8 : darkness(embers, Math.hypot(x - fireX, (y - fireY) * 1.6) / plan.reach) * 0.78
+    asleep ? 0.5 : darkness(embers, Math.hypot(x - fireX, (y - fireY) * 1.6) / plan.reach) * 0.36
 
   const shapes = state.trees.slice(0, 6).map((tree) => shapeOf(state, tree, kindOf(tree.color)))
-  // Trees take their share of the swinging leaves in turn, until the screen has as many as it can keep up with.
-  const swings = shapes.reduce<number[]>((given, { open }) => {
-    const used = given.reduce((sum, n) => sum + n, 0)
-    return [...given, Math.min(open, 3, SWINGING[layout] - used)]
-  }, [])
-
-  // Letters keep a size that can be read, however small the scene is drawn.
-  const letters = Math.max(wide ? 21 : 16, 14 / view.scale)
-  const room = letters * (wide ? 8 : 5.4)
+  // With only a tree or two, the oak stands nearer and larger, so the camp is never a small thing in a big field.
+  const planOf = (kind: Kind) => (kind === 'oak' && shapes.length <= 2 ? plan.nearOak : plan.trees[kind])
+  const boards = hangSigns(
+    shapes.map(({ tree, kind, open }) => ({ name: tree.name, count: open, ...planOf(kind).sign })),
+    view,
+    layout,
+  )
+  const eyes = asleep ? [] : plan.eyes.slice(0, lingeringCount(state))
   const skyline = plan.focus[1] - view.top
 
   return (
@@ -169,6 +184,10 @@ export function Valley({ state, embers, days, speaking, low, onOpenTree, onWake 
           />
         )}
 
+        <div className="v-beacon" style={{ left: BEACON[layout][0], top: BEACON[layout][1], width: BEACON[layout][2] }}>
+          <Beacon />
+        </div>
+
         {(asleep ? [] : camp.windows[layout].slice(0, windowsLit(embers))).map(([x, y, w, h], i) => (
           <span key={i} className="v-window window-lit" style={{ left: x - w / 2, top: y - h / 2, width: w, height: h }} />
         ))}
@@ -182,7 +201,7 @@ export function Valley({ state, embers, days, speaking, low, onOpenTree, onWake 
 
         {/* What stands on the grass throws its shadow away from the fire. */}
         {shapes.map(({ tree, kind }) => {
-          const shadow = plan.trees[kind].shadow
+          const shadow = planOf(kind).shadow
           return <img key={tree.id} className="v-piece v-shadow" style={put(shadow)} src={picture(shadow)} alt="" draggable={false} />
         })}
         {!asleep && (
@@ -192,27 +211,28 @@ export function Valley({ state, embers, days, speaking, low, onOpenTree, onWake 
           </>
         )}
 
-        {shapes.map((shape, i) => {
-          const place = plan.trees[shape.kind]
+        {shapes.map((shape) => {
+          const place = planOf(shape.kind)
           return (
             <ValleyTree
               key={shape.tree.id}
               shape={shape}
               layout={layout}
-              dark={darkAt(place.x, place.y - place.h * 0.3)}
-              swinging={swings[i]}
+              plan={place}
+              // The oak is the first tree and stands by the fire: warm from the first night.
+              dark={darkAt(place.x, place.y - place.h * 0.3) * (shape.kind === 'oak' ? 0.15 : 1)}
               onOpen={() => onOpenTree(shape.tree.id)}
             />
           )
         })}
 
         {asleep ? (
-          <button type="button" className="piece lantern" style={put(plan.lantern)} onClick={onWake} aria-label="Pick up the lantern">
+          <button type="button" className="piece lantern" style={standing(plan.lantern)} onClick={onWake} aria-label="Pick up the lantern">
             <img src={picture(plan.lantern)} alt="" draggable={false} />
           </button>
         ) : (
           <>
-            <div className={`taper sitting pose-${pose}`} style={put(plan.taper.resting)} role="img" aria-label="The wizard, sitting on a log with a cup of tea">
+            <div className={`taper sitting pose-${pose}`} style={standing(plan.taper.resting)} role="img" aria-label="The wizard, sitting on a log with a cup of tea">
               {/* All three poses are stacked and cross-fade, so he never blinks out between them. */}
               {POSES.map((name) => (
                 <img key={name} className={`v-pose ${name === pose ? 'v-shown' : ''}`} src={picture(plan.taper[name])} alt="" draggable={false} />
@@ -221,51 +241,62 @@ export function Valley({ state, embers, days, speaking, low, onOpenTree, onWake 
               <Flame x={0.432} y={0.262} height={0.16} className="ember" />
               <span className="lantern-target" style={{ left: '43.2%', top: '19%' }} />
             </div>
-            <div className="v-fire" style={put(plan.campfire)}>
+            <div className="v-fire" style={standing(plan.campfire)}>
+              <span className="v-halo" style={{ left: '50%', top: '78%', width: '250%' }} />
               <img src={picture(plan.campfire)} alt="" draggable={false} />
-              <span className="v-halo" style={{ left: '50%', top: '78%', width: '230%' }} />
-              <Flame x={0.5} y={0.93} height={0.5} className="fire" />
-              <Sparks x={0.5} y={0.62} count={wide ? 5 : 2} />
+              <span className="v-coals" />
+              {FLAMES.map(([x, y, tall], i) => (
+                <Flame key={i} x={x} y={y} height={tall} className={`fire v-tongue-${i}`} />
+              ))}
+              <Sparks x={0.5} y={0.62} count={wide ? 4 : 1} />
             </div>
           </>
         )}
 
         {!asleep &&
           shapes.length > 0 &&
-          LOOSE[layout].map(([x, y, leaf], i) => (
-            <img
-              key={i}
-              className="v-loose"
-              style={{ left: x, top: y, width: wide ? 13 : 9, animationDuration: `${GUST}s`, animationDelay: gust(x, plan.size[0], 0.5 + i * 0.4) }}
-              src={`art/leaf-${leaf}.webp`}
-              alt=""
-              draggable={false}
-            />
+          LOOSE[layout].map(([x, y, ...leaves], i) => (
+            <span key={i} className="v-loose" style={{ left: x, top: y, animationDelay: gust(x, plan.size[0], 0.25) }}>
+              {leaves.map((leaf, n) => (
+                <img
+                  key={n}
+                  style={{ left: n * (wide ? 74 : 38), top: n * -31, width: (wide ? 15 : 10) - n * 2, rotate: `${n * 130 + i * 50}deg` }}
+                  src={`art/leaf-${leaf}.webp`}
+                  alt=""
+                  draggable={false}
+                />
+              ))}
+            </span>
           ))}
+
+        {/* Things left a while have somebody looking in on them from the dark. Two sets, blinking in turn. */}
+        {[0, 1].map((half) => {
+          const pairs = eyes.filter((_, i) => i % 2 === half)
+          return pairs.length === 0 ? null : (
+            <span key={half} className="v-eyes" style={{ animationDelay: `${-half * 2.9}s` }} aria-hidden="true">
+              {pairs.map(({ x, y }) => (
+                <i key={x} style={{ left: x, top: y }} />
+              ))}
+            </span>
+          )
+        })}
 
         <div className="v-flies">
           <Fireflies />
         </div>
 
         {/* Signs hang in front of every tree, so a neighbour's leaves never cover a name. */}
-        {shapes.map(({ tree, kind, open }) => {
-          const { sign } = plan.trees[kind]
-          const half = (Math.min(tree.name.length * letters * 0.5, room) + letters * 3) / 2
-          const x = Math.min(Math.max(sign.x, view.left + half + 6), view.left + view.width - half - 6)
-          return (
-            <Sign
-              key={tree.id}
-              name={tree.name}
-              count={open}
-              x={x}
-              y={sign.y}
-              size={letters}
-              room={room}
-              delay={gust(sign.x, plan.size[0], 0.3)}
-              onOpen={() => onOpenTree(tree.id)}
-            />
-          )
-        })}
+        {shapes.map(({ tree, kind, open }, i) => (
+          <Sign
+            key={tree.id}
+            name={tree.name}
+            count={open}
+            board={boards[i]}
+            press={46 / view.scale}
+            delay={gust(planOf(kind).sign.x, plan.size[0], 0.3)}
+            onOpen={() => onOpenTree(tree.id)}
+          />
+        ))}
         <svg className="v-defs" aria-hidden="true">
           <linearGradient id="v-wood" x2="1" y2="1">
             <stop stopColor="#f7dca0" />

@@ -1,22 +1,27 @@
 import type { CSSProperties } from 'react'
+import type { Board } from './light'
 
 interface SignProps {
   name: string
   count: number
-  /** Where its two ropes are tied, in scene units. */
-  x: number
-  y: number
-  /** Letter height in scene units: never smaller than can be read on this screen. */
-  size: number
-  /** The most room its name may take. */
-  room: number
+  /** Where its two ropes are tied, how big it is lettered and the widest it may be, in scene units. */
+  board: Board
+  /** The least height a fingertip needs, in scene units. */
+  press: number
   delay: string
   onOpen: () => void
 }
 
 /** A name board of split bark, hung on two ropes from a bough. */
-export function Sign({ name, count, x, y, size, room, delay, onOpen }: SignProps) {
-  const style = { left: x, top: y, fontSize: size, animationDelay: delay, '--room': `${room}px` } as CSSProperties
+export function Sign({ name, count, board, press, delay, onOpen }: SignProps) {
+  const style = {
+    left: board.x,
+    top: board.y,
+    fontSize: board.size,
+    maxWidth: board.width,
+    animationDelay: delay,
+    '--press': `${press}px`,
+  } as CSSProperties
   return (
     <button type="button" className="tree-tag" style={style} onClick={onOpen} tabIndex={-1} aria-hidden="true">
       <i className="v-rope" />

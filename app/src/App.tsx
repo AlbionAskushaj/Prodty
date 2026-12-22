@@ -70,6 +70,13 @@ export default function App() {
   const [thinking, setThinking] = useState(false)
   const [typing, setTyping] = useState(false)
   const [fed, setFed] = useState(0)
+  // Tasks whose ember has landed but the camp has not shown yet. The camp is away while a tree or a board
+  // is open, so they wait here until it is next seen.
+  const [arrived, setArrived] = useState<string[]>([])
+  const arrivalsShown = useCallback(() => setArrived([]), [])
+  // For the camp: <Valley arrived={arrived} onArrivalsShown={arrivalsShown} />
+  void arrived
+  void arrivalsShown
   // Set when the stand-in had to answer instead of Claude, with the reason, so it is never a silent downgrade.
   const [fault, setFault] = useState<string | null>(null)
   const stateRef = useRef(state)
@@ -103,6 +110,7 @@ export default function App() {
     const now = stateRef.current.embers
     setShownEmbers(now)
     setFed((n) => n + 1)
+    setArrived((waiting) => [...waiting, ...taskIds])
     swell()
     const arrived = windowsLit(now) - windowsLit(before)
     say(arrived > 0 ? `${line} ${ARRIVALS[Math.min(windowsLit(now), ARRIVALS.length) - 1]}` : line)
@@ -243,27 +251,30 @@ export default function App() {
         </div>
       )}
 
-      {asleep ? (
-        <p className="hint wake-hint">Something lies in the dark grass. Tap it.</p>
-      ) : (
-        <>
-          <Dialogue
-            name={state.wizardName}
-            text={speech.text}
-            turn={speech.turn}
-            thinking={thinking}
-            choices={speech.choices}
-            onChoice={send}
-            onTyping={setTyping}
-          />
-          {fault && <p className="fault">He is answering by simple rules just now, not by thinking ({fault}).</p>}
-          <InputBar
-            placeholder={state.phase === 'naming' ? 'Give him a name…' : `Tell ${state.wizardName ?? 'the wizard'}…`}
-            disabled={thinking}
-            onSend={send}
-          />
-        </>
-      )}
+      {/* His words and the log, at the foot of the camp. In a tree the wrapper takes no part in the layout. */}
+      <div className="foot">
+        {asleep ? (
+          <p className="hint wake-hint">Something lies in the dark grass. Tap it.</p>
+        ) : (
+          <>
+            <Dialogue
+              name={state.wizardName}
+              text={speech.text}
+              turn={speech.turn}
+              thinking={thinking}
+              choices={speech.choices}
+              onChoice={send}
+              onTyping={setTyping}
+            />
+            {fault && <p className="fault">He is answering by simple rules just now, not by thinking ({fault}).</p>}
+            <InputBar
+              placeholder={state.phase === 'naming' ? 'Give him a name…' : `Tell ${state.wizardName ?? 'the wizard'}…`}
+              disabled={thinking}
+              onSend={send}
+            />
+          </>
+        )}
+      </div>
     </main>
   )
 }
