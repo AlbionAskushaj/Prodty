@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react'
-import { PasteIcon, SendIcon } from './Icons'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { LogFrame, PasteIcon, WaxSeal } from './Icons'
 
 interface InputBarProps {
   placeholder: string
@@ -13,11 +13,28 @@ export function InputBar({ placeholder, disabled, onSend }: InputBarProps) {
   const field = useRef<HTMLTextAreaElement>(null)
   const [canPaste, setCanPaste] = useState(() => typeof navigator.clipboard?.readText === 'function')
 
+  // The log is drawn at the bar's real size, so it can grow taller or wider without its ends distorting.
+  const bar = useRef<HTMLFormElement>(null)
+  const [size, setSize] = useState({ width: 0, height: 0 })
+  useLayoutEffect(() => {
+    const el = bar.current
+    if (!el) return
+    const measure = () => setSize({ width: el.offsetWidth, height: el.offsetHeight })
+    measure()
+    if (typeof ResizeObserver !== 'function') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
   function resize() {
     const el = field.current
     if (!el) return
     el.style.height = 'auto'
-    el.style.height = `${Math.min(el.scrollHeight, 132)}px`
+    // scrollHeight leaves the borders out, and the height set here includes them.
+    el.style.height = `${Math.min(el.scrollHeight + el.offsetHeight - el.clientHeight, 132)}px`
+    // Past the tallest height it scrolls: keep the line being written in view.
+    if (el.selectionEnd === el.value.length) el.scrollTop = el.scrollHeight
   }
 
   function send() {
@@ -44,14 +61,17 @@ export function InputBar({ placeholder, disabled, onSend }: InputBarProps) {
 
   return (
     <form
-      className="input-bar"
+      ref={bar}
+      className={`input-bar ${disabled ? 'busy' : ''}`}
+      aria-busy={disabled}
       onSubmit={(event) => {
         event.preventDefault()
         send()
       }}
     >
+      {size.width > 0 && <LogFrame width={size.width} height={size.height} />}
       {canPaste && (
-        <button type="button" className="icon-button" onClick={paste} aria-label="Paste">
+        <button type="button" className="paste" onClick={paste} aria-label="Paste">
           <PasteIcon />
         </button>
       )}
@@ -73,7 +93,7 @@ export function InputBar({ placeholder, disabled, onSend }: InputBarProps) {
         }}
       />
       <button type="submit" className="send" disabled={disabled || !text.trim()} aria-label="Send">
-        <SendIcon />
+        <WaxSeal />
       </button>
     </form>
   )

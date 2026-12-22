@@ -1,0 +1,297 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
+import { Constellations, Fireflies, Flame, Sparks, Stars } from '../components/Night'
+import camp from '../data/camp.json'
+import type { AppState } from '../state/types'
+import { darkness, frame, kindOf, pickLayout, reachOf, windowsLit } from './light'
+import type { LayoutName } from './light'
+import { Sign } from './Sign'
+import { GUST, ValleyTree, picture, put, shapeOf, useGust } from './Tree'
+import { Falls, Ripples } from './Water'
+import './valley.css'
+
+export { windowsLit } from './light'
+
+/**
+ * The camp: one valley at night, seen whole. Taper sits by the fire, the only light there is, and everything in the
+ * valley is painted for where that fire stands. The first trees grow round it. The cottages on the hills are dark
+ * until somebody moves back in, and the light reaches further with everything finished.
+ *
+ * Everything is placed in scene units (see tools/prepare_camp.py) on one stage, which is scaled to fit the window.
+ */
+
+type Pose = 'resting' | 'sipping' | 'speaking'
+const POSES: Pose[] = ['resting', 'sipping', 'speaking']
+
+/** Plants right in front of us: [plant, x, width, below the bottom edge, mirrored], x from the edge they grow on. */
+type NearPlant = [keyof typeof camp.near, 'left' | 'right', number, number, number, boolean]
+const NEAR: Record<LayoutName, NearPlant[]> = {
+  wide: [
+    ['fern', 'left', -80, 300, -40, false],
+    ['curl', 'left', 130, 190, -44, false],
+    ['bush', 'right', 170, 170, -46, true],
+    ['curl', 'right', -10, 210, -36, true],
+    ['fern', 'right', -90, 260, -50, true],
+  ],
+  phone: [
+    ['fern', 'left', -66, 160, -30, false],
+    ['curl', 'right', -34, 122, -26, true],
+  ],
+}
+
+/** Leaves the gust tears loose: [x, y, which leaf]. */
+const LOOSE: Record<LayoutName, [number, number, string][]> = {
+  wide: [
+    [420, 260, 'moss'],
+    [820, 300, 'rust'],
+  ],
+  phone: [[190, 390, 'rust']],
+}
+
+/** How many layers may move by themselves is what a phone can keep up with. */
+const SWINGING: Record<LayoutName, number> = { wide: 18, phone: 9 }
+
+export interface ValleyProps {
+  state: AppState
+  /** The embers the camp is showing. This lags the real count while an ember is still in flight. */
+  embers: number
+  /** Days anything was finished on: each one is a star. */
+  days: number
+  speaking: boolean
+  /** True when nothing has been finished for a few days: the flame burns low, but the light never shrinks. */
+  low: boolean
+  onOpenTree: (treeId: string) => void
+  onWake: () => void
+}
+
+function useSize() {
+  const ref = useRef<HTMLDivElement>(null)
+  const [size, setSize] = useState({ width: window.innerWidth, height: window.innerHeight })
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const measure = () => {
+      if (el.clientWidth && el.clientHeight) setSize({ width: el.clientWidth, height: el.clientHeight })
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+  return [ref, size] as const
+}
+
+/** Left to himself he takes a sip of tea every so often. */
+function useSipping(asleep: boolean): boolean {
+  const [sipping, setSipping] = useState(false)
+  useEffect(() => {
+    if (asleep) return
+    let lower: ReturnType<typeof setTimeout>
+    let next: ReturnType<typeof setTimeout>
+    const schedule = () => {
+      next = setTimeout(
+        () => {
+          setSipping(true)
+          lower = setTimeout(() => setSipping(false), 1900)
+          schedule()
+        },
+        9000 + Math.random() * 8000,
+      )
+    }
+    schedule()
+    return () => {
+      clearTimeout(next)
+      clearTimeout(lower)
+    }
+  }, [asleep])
+  return sipping
+}
+
+export function Valley({ state, embers, days, speaking, low, onOpenTree, onWake }: ValleyProps) {
+  const [ref, { width, height }] = useSize()
+  const gust = useGust()
+  const asleep = state.phase === 'asleep'
+  const sipping = useSipping(asleep)
+  const pose: Pose = speaking ? 'speaking' : sipping ? 'sipping' : 'resting'
+
+  const layout = pickLayout(width, height)
+  const plan = camp.layouts[layout]
+  const view = frame(layout, width, height)
+  const [fireX, fireY] = plan.fire
+  const wide = layout === 'wide'
+  const reach = reachOf(embers)
+
+  const darkAt = (x: number, y: number) =>
+    asleep ? 0.8 : darkness(embers, Math.hypot(x - fireX, (y - fireY) * 1.6) / plan.reach) * 0.78
+
+  const shapes = state.trees.slice(0, 6).map((tree) => shapeOf(state, tree, kindOf(tree.color)))
+  // Trees take their share of the swinging leaves in turn, until the screen has as many as it can keep up with.
+  const swings = shapes.reduce<number[]>((given, { open }) => {
+    const used = given.reduce((sum, n) => sum + n, 0)
+    return [...given, Math.min(open, 3, SWINGING[layout] - used)]
+  }, [])
+
+  // Letters keep a size that can be read, however small the scene is drawn.
+  const letters = Math.max(wide ? 21 : 16, 14 / view.scale)
+  const room = letters * (wide ? 8 : 5.4)
+  const skyline = plan.focus[1] - view.top
+
+  return (
+    <div ref={ref} className={`scene camp ${speaking ? 'speaking' : ''} ${low ? 'low' : ''} ${asleep ? 'v-asleep' : ''} v-${layout}`}>
+      <div className="v-sky" style={{ height: (plan.horizon - view.top) * view.scale + 60 }} />
+      <div className="v-stars" style={{ height: Math.max(skyline * view.scale + 80, height * 0.34) }}>
+        <Stars count={Math.min(16 + days * 3, 80)} />
+      </div>
+      <div className="v-shapes" style={{ height: Math.max(skyline * view.scale, height * 0.2) }}>
+        <Constellations days={days} />
+      </div>
+
+      <div
+        className="v-stage"
+        style={{ transform: `scale(${view.scale}) translate(${-view.left}px, ${-view.top}px)`, width: plan.size[0], height: plan.size[1] }}
+      >
+        <img className="v-piece" style={put(plan.night)} src={picture(plan.night)} alt="" draggable={false} />
+        {!asleep && (
+          <img
+            className="v-piece v-reach"
+            style={
+              {
+                ...put(plan.lit),
+                '--fx': `${fireX - plan.lit.x}px`,
+                '--fy': `${fireY - plan.lit.y}px`,
+                '--rx': `${plan.reach * 4 * reach ** 1.5}px`,
+                '--ry': `${plan.reach * 2.7 * reach ** 1.5}px`,
+              } as CSSProperties
+            }
+            src={picture(plan.lit)}
+            alt=""
+            draggable={false}
+          />
+        )}
+
+        {(asleep ? [] : camp.windows[layout].slice(0, windowsLit(embers))).map(([x, y, w, h], i) => (
+          <span key={i} className="v-window window-lit" style={{ left: x - w / 2, top: y - h / 2, width: w, height: h }} />
+        ))}
+        {!asleep &&
+          camp.chimneys[layout].slice(0, wide ? Math.min(windowsLit(embers), 2) : Math.min(windowsLit(embers), 1)).map(([x, y], i) => (
+            <span key={i} className="v-smoke" style={{ left: x, top: y, animationDelay: `${-i * 3.1}s` }} />
+          ))}
+        <Ripples layout={layout} lit={!asleep} />
+        {wide && <Falls />}
+        <span className="v-haze" style={{ top: plan.horizon - (wide ? 120 : 80), height: wide ? 170 : 110 }} />
+
+        {/* What stands on the grass throws its shadow away from the fire. */}
+        {shapes.map(({ tree, kind }) => {
+          const shadow = plan.trees[kind].shadow
+          return <img key={tree.id} className="v-piece v-shadow" style={put(shadow)} src={picture(shadow)} alt="" draggable={false} />
+        })}
+        {!asleep && (
+          <>
+            <img className="v-piece v-shadow" style={put(plan.taperShadow)} src={picture(plan.taperShadow)} alt="" draggable={false} />
+            <span className="v-pool" style={{ left: fireX, top: fireY, width: plan.reach * 3, height: plan.reach * 1.1 }} />
+          </>
+        )}
+
+        {shapes.map((shape, i) => {
+          const place = plan.trees[shape.kind]
+          return (
+            <ValleyTree
+              key={shape.tree.id}
+              shape={shape}
+              layout={layout}
+              dark={darkAt(place.x, place.y - place.h * 0.3)}
+              swinging={swings[i]}
+              onOpen={() => onOpenTree(shape.tree.id)}
+            />
+          )
+        })}
+
+        {asleep ? (
+          <button type="button" className="piece lantern" style={put(plan.lantern)} onClick={onWake} aria-label="Pick up the lantern">
+            <img src={picture(plan.lantern)} alt="" draggable={false} />
+          </button>
+        ) : (
+          <>
+            <div className={`taper sitting pose-${pose}`} style={put(plan.taper.resting)} role="img" aria-label="The wizard, sitting on a log with a cup of tea">
+              {/* All three poses are stacked and cross-fade, so he never blinks out between them. */}
+              {POSES.map((name) => (
+                <img key={name} className={`v-pose ${name === pose ? 'v-shown' : ''}`} src={picture(plan.taper[name])} alt="" draggable={false} />
+              ))}
+              <span className="v-halo" style={{ left: '43.2%', top: '19%', width: '58%' }} />
+              <Flame x={0.432} y={0.262} height={0.16} className="ember" />
+              <span className="lantern-target" style={{ left: '43.2%', top: '19%' }} />
+            </div>
+            <div className="v-fire" style={put(plan.campfire)}>
+              <img src={picture(plan.campfire)} alt="" draggable={false} />
+              <span className="v-halo" style={{ left: '50%', top: '78%', width: '230%' }} />
+              <Flame x={0.5} y={0.93} height={0.5} className="fire" />
+              <Sparks x={0.5} y={0.62} count={wide ? 5 : 2} />
+            </div>
+          </>
+        )}
+
+        {!asleep &&
+          shapes.length > 0 &&
+          LOOSE[layout].map(([x, y, leaf], i) => (
+            <img
+              key={i}
+              className="v-loose"
+              style={{ left: x, top: y, width: wide ? 13 : 9, animationDuration: `${GUST}s`, animationDelay: gust(x, plan.size[0], 0.5 + i * 0.4) }}
+              src={`art/leaf-${leaf}.webp`}
+              alt=""
+              draggable={false}
+            />
+          ))}
+
+        <div className="v-flies">
+          <Fireflies />
+        </div>
+
+        {/* Signs hang in front of every tree, so a neighbour's leaves never cover a name. */}
+        {shapes.map(({ tree, kind, open }) => {
+          const { sign } = plan.trees[kind]
+          const half = (Math.min(tree.name.length * letters * 0.5, room) + letters * 3) / 2
+          const x = Math.min(Math.max(sign.x, view.left + half + 6), view.left + view.width - half - 6)
+          return (
+            <Sign
+              key={tree.id}
+              name={tree.name}
+              count={open}
+              x={x}
+              y={sign.y}
+              size={letters}
+              room={room}
+              delay={gust(sign.x, plan.size[0], 0.3)}
+              onOpen={() => onOpenTree(tree.id)}
+            />
+          )
+        })}
+        <svg className="v-defs" aria-hidden="true">
+          <linearGradient id="v-wood" x2="1" y2="1">
+            <stop stopColor="#f7dca0" />
+            <stop offset="1" stopColor="#d9a55e" />
+          </linearGradient>
+        </svg>
+      </div>
+
+      <div className="v-near" style={{ '--u': `${view.scale}px` } as CSSProperties}>
+        <div className="v-shade" style={{ height: `calc(${wide ? 215 : 200} * var(--u))` }} />
+        {NEAR[layout].map(([plant, side, x, w, y, mirrored], i) => (
+          <img
+            key={i}
+            style={{
+              [side]: `calc(${x} * var(--u))`,
+              bottom: `calc(${y} * var(--u))`,
+              width: `calc(${w} * var(--u))`,
+              scale: mirrored ? '-1 1' : undefined,
+              animationDelay: gust(side === 'left' ? Math.max(x, 0) : plan.size[0] - x, plan.size[0]),
+            }}
+            src={`art/camp/near-${plant}.webp`}
+            alt=""
+            draggable={false}
+          />
+        ))}
+      </div>
+    </div>
+  )
+}

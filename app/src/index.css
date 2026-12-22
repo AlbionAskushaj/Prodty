@@ -163,45 +163,7 @@ textarea:focus-visible {
   top: 100%;
 }
 
-/* ---- top bar ---- */
-
-.hud {
-  position: relative;
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-top: 8px;
-  min-height: 54px;
-}
-
-.embers {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding-bottom: 3px;
-  font-size: 1.5rem;
-  font-weight: 500;
-  font-variant-numeric: lining-nums tabular-nums;
-  border-bottom: 1.5px solid var(--gold);
-}
-
-.ember-count {
-  display: inline-block;
-  animation: bump 0.45s cubic-bezier(0.2, 1.8, 0.4, 1);
-}
-
-.wordmark {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 0.95rem;
-  font-weight: 600;
-  letter-spacing: 0.32em;
-  text-indent: 0.32em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
-}
+/* ---- top bar and round buttons ---- */
 
 .icon-button {
   display: inline-grid;
@@ -232,7 +194,8 @@ textarea:focus-visible {
   container-type: size;
 }
 
-.scene {
+/* The valley is also a .scene, but it fills the screen and sizes itself. */
+.scene:where(:not(.camp)) {
   position: relative;
   width: min(100cqw, 100cqh * 1000 / 1180);
   aspect-ratio: 1000 / 1180;
@@ -527,13 +490,6 @@ button.tree:active {
   pointer-events: none;
 }
 
-.choices {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  justify-content: center;
-}
-
 .pill {
   min-height: 46px;
   padding: 6px 22px 8px;
@@ -566,31 +522,7 @@ button.tree:active {
   color: var(--ink-soft);
 }
 
-.wake-hint {
-  position: relative;
-  z-index: 10;
-  align-self: center;
-  margin: 0 0 56px;
-  padding: 8px 18px 10px;
-  color: var(--ink);
-  background: var(--paper);
-  border: 1.5px solid var(--ink);
-  border-radius: 4px;
-  box-shadow: 2px 2px 0 var(--ink);
-  animation: lift 1s ease-out both;
-}
-
 /* ---- Taper's speech ---- */
-
-.dialogue-wrap {
-  position: relative;
-  z-index: 10;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 14px;
-  animation: lift 0.3s ease-out both;
-}
 
 .dialogue-box {
   position: relative;
@@ -632,24 +564,6 @@ button.tree:active {
   background: var(--paper);
 }
 
-.dialogue {
-  position: relative;
-  padding: 16px 18px 18px;
-  cursor: default;
-}
-
-.dialogue p {
-  margin: 0;
-  min-height: 2.6em;
-  font-size: 1.28rem;
-  font-weight: 500;
-  line-height: 1.28;
-}
-
-.dialogue .unseen {
-  visibility: hidden;
-}
-
 .nameplate {
   position: absolute;
   z-index: 2;
@@ -679,68 +593,6 @@ button.tree:active {
   letter-spacing: 0.2em;
   color: var(--ink-soft);
   animation: pulse 1.2s ease-in-out infinite;
-}
-
-/* ---- typing things in ---- */
-
-.input-bar {
-  position: relative;
-  z-index: 10;
-  display: flex;
-  align-items: flex-end;
-  gap: 4px;
-  margin-top: 12px;
-  padding: 5px 6px 5px 10px;
-  border: 1.5px solid var(--ink);
-  border-radius: 28px;
-  background: color-mix(in srgb, var(--paper) 70%, #fff);
-}
-
-.input-bar textarea {
-  flex: 1;
-  min-width: 0;
-  resize: none;
-  padding: 9px 6px 10px;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  font-size: 1.25rem;
-  line-height: 1.25;
-}
-
-.input-bar textarea::placeholder {
-  color: var(--ink-soft);
-  opacity: 0.8;
-  font-style: italic;
-}
-
-.input-bar .icon-button {
-  color: var(--ink-soft);
-}
-
-.send {
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  margin-bottom: 1px;
-  border-radius: 50%;
-  background: var(--ink);
-  color: var(--paper);
-  transition:
-    opacity 0.15s ease,
-    transform 0.1s ease;
-}
-
-.send:disabled {
-  opacity: 0.28;
-  cursor: default;
-}
-
-.send:not(:disabled):active {
-  transform: scale(0.92);
 }
 
 /* ---- motion ---- */
@@ -995,19 +847,9 @@ body {
 
 /* ---- top bar and titles on dark paper ---- */
 
-.hud,
-.hud .icon-button,
 .tree-header,
 .tree-header .icon-button {
   color: var(--moon);
-}
-
-.embers {
-  border-bottom-color: var(--amber);
-}
-
-.wordmark {
-  color: var(--moon-soft);
 }
 
 .rule::before,
@@ -1023,10 +865,6 @@ body {
 .hint,
 .overflow p {
   color: var(--moon-soft);
-}
-
-.wake-hint {
-  color: var(--ink);
 }
 
 /* ---- the camp ---- */
@@ -1179,23 +1017,8 @@ body {
   background: var(--paper);
 }
 
-.dialogue {
-  color: var(--ink);
-}
-
 .nameplate {
   border: 1.5px solid var(--moon);
-}
-
-.choices .pill.solid {
-  background: var(--amber);
-  color: var(--ink);
-  border-color: var(--ink);
-}
-
-.input-bar {
-  background: var(--paper);
-  color: var(--ink);
 }
 
 .pill,
@@ -1541,82 +1364,6 @@ body {
   35% {
     transform: scale(1.06);
   }
-}
-
-/* ---- his words as subtitles: no box, so the camp keeps the screen ---- */
-
-.scrim {
-  position: absolute;
-  z-index: 3;
-  left: 8px;
-  right: 8px;
-  bottom: 7px;
-  height: 25%;
-  background: linear-gradient(to top, var(--night) 38%, color-mix(in srgb, var(--night) 60%, transparent) 72%, transparent);
-  pointer-events: none;
-}
-
-.dialogue-wrap {
-  margin-top: 4px;
-  gap: 8px;
-}
-
-.dialogue {
-  padding: 0 6px;
-  text-align: center;
-  color: var(--moon);
-  cursor: default;
-}
-
-.dialogue p {
-  min-height: 2.5em;
-  font-size: 1.14rem;
-  font-weight: 500;
-  line-height: 1.25;
-  text-wrap: balance;
-  text-shadow:
-    0 1px 0 var(--night),
-    0 0 10px var(--night);
-}
-
-.speaker {
-  display: block;
-  margin-bottom: 2px;
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.2em;
-  text-indent: 0.2em;
-  text-transform: uppercase;
-  color: var(--amber);
-}
-
-.thinking {
-  color: var(--moon-soft);
-}
-
-.fault {
-  position: relative;
-  z-index: 10;
-  margin: 4px 0 0;
-  text-align: center;
-  font-size: 0.82rem;
-  font-style: italic;
-  color: var(--moon-soft);
-}
-
-.input-bar {
-  margin-top: 8px;
-  padding: 3px 5px 3px 10px;
-}
-
-.input-bar textarea {
-  padding: 8px 6px 9px;
-  font-size: 1.12rem;
-}
-
-.send {
-  width: 38px;
-  height: 38px;
 }
 
 /* ---- what a task carries besides its name ---- */

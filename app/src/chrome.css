@@ -1,0 +1,463 @@
+/*
+ * The camp's controls, made of the same things as the camp: a wooden sign on ropes, a brass
+ * button, his words over the dark foot of the valley, and a split log to write on. The camp
+ * and the tree view share them; the board has its own.
+ */
+
+/* ---- the camp fills the window ---- */
+
+.app.in-camp {
+  max-width: none;
+  padding: 0 env(safe-area-inset-right, 0px) max(16px, env(safe-area-inset-bottom, 0px)) env(safe-area-inset-left, 0px);
+}
+
+/* The page itself keeps clear of a phone's notch and home bar (index.html). The camp runs under
+   both, so the valley and its dark foot reach the edges of the window, and keeps clear by itself. */
+html:has(.app.in-camp) {
+  padding-block: 0 !important;
+}
+
+/* Its own layer, so nothing inside the valley can climb over the controls. It only fades in. */
+.stage.camp-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  isolation: isolate;
+  animation: camp-enter 0.4s ease-out both;
+}
+
+@keyframes camp-enter {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---- the sign and the brass button ---- */
+
+.hud {
+  position: relative;
+  z-index: 5;
+  flex: none;
+  min-height: 54px;
+  padding-top: 8px;
+  pointer-events: none;
+}
+
+.in-camp .hud {
+  margin-top: env(safe-area-inset-top, 0px);
+  padding-top: 0;
+}
+
+.embers {
+  position: absolute;
+  top: 0;
+  left: 14px;
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 4px;
+  min-width: 90px;
+  height: 56px;
+  padding: 0 12px 6px;
+  color: #2a1a10;
+  font-size: 21px;
+  line-height: 28px;
+  font-weight: 500;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.sign-board {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.ember-flame {
+  position: relative;
+  height: 27px;
+  width: auto;
+  margin-bottom: 1px;
+}
+
+.ember-count {
+  position: relative;
+  display: inline-block;
+  animation: bump 0.45s cubic-bezier(0.2, 1.8, 0.4, 1);
+}
+
+.sound {
+  position: absolute;
+  top: 8px;
+  right: 16px;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  pointer-events: auto;
+}
+
+.brass {
+  display: block;
+  overflow: visible;
+}
+
+.brass.off {
+  filter: saturate(0.45) brightness(0.8);
+}
+
+.sound:active {
+  transform: translateY(1px) scale(0.95);
+}
+
+/* The tree view keeps a narrow column, with its back arrow under the sign. */
+.in-tree .embers {
+  top: -8px;
+  left: -8px;
+}
+
+.in-tree .sound {
+  top: 0;
+  right: -6px;
+}
+
+@media (min-width: 700px) and (min-height: 500px) {
+  .in-camp .embers {
+    left: 26px;
+    min-width: 106px;
+    height: 64px;
+    padding-bottom: 7px;
+    font-size: 25px;
+    line-height: 32px;
+  }
+
+  .in-camp .ember-flame {
+    height: 31px;
+  }
+
+  .in-camp .sound {
+    top: 14px;
+    right: 28px;
+  }
+}
+
+/* ---- his words, straight over the dark ---- */
+
+.dialogue-wrap {
+  position: relative;
+  z-index: 10;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+  pointer-events: none;
+  animation: lift 0.3s ease-out both;
+}
+
+/* Everything from here down sits at the foot of the camp. */
+.in-camp .dialogue-wrap,
+.in-camp .wake-hint {
+  width: min(760px, 100% - 24px);
+  margin: auto auto 0;
+}
+
+.in-camp .dialogue-wrap::before,
+.in-camp .wake-hint::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: -64px;
+  bottom: -100vh;
+  left: 50%;
+  width: calc(100vw + 4px);
+  transform: translateX(-50%);
+  background: linear-gradient(transparent, rgba(11, 11, 32, 0.72) 64px, rgba(9, 9, 28, 0.93) 190px);
+  pointer-events: none;
+}
+
+.dialogue {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 2.9rem;
+  padding: 0 6px;
+  text-align: center;
+  color: var(--moon);
+  cursor: default;
+}
+
+.dialogue p {
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.25;
+  text-wrap: balance;
+  text-shadow:
+    0 1px 2px #0a0a20,
+    0 0 10px #0a0a20,
+    0 0 18px #0a0a20;
+  pointer-events: auto;
+}
+
+.dialogue .unseen {
+  visibility: hidden;
+}
+
+/* The mockup writes no name over his words. It is still read out. */
+.speaker {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (min-width: 700px) and (min-height: 500px) {
+  .dialogue p {
+    font-size: 23px;
+  }
+}
+
+/* Also worn by his scrap on the board. */
+.thinking {
+  color: var(--moon-soft);
+}
+
+/* ---- choices: small parchment tags, the first one in warmer wood ---- */
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 10px;
+}
+
+.dialogue-wrap .choices .pill {
+  position: relative;
+  isolation: isolate;
+  min-height: 46px;
+  padding: 6px 24px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: #2b1a10;
+  font-size: 1.08rem;
+  pointer-events: auto;
+  filter: drop-shadow(0 3px 2px rgba(6, 6, 22, 0.55));
+}
+
+.dialogue-wrap .choices .pill::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(95deg, #fff3cf, #f2d9a0);
+  clip-path: polygon(0 50%, 11px 0, 99% 3%, 100% 96%, 11px 100%);
+}
+
+.dialogue-wrap .choices .pill.solid::before {
+  background: linear-gradient(#ffd27a, #e0a03c);
+}
+
+.dialogue-wrap .choices .pill:hover {
+  translate: 0 -1px;
+}
+
+.dialogue-wrap .choices .pill:active {
+  translate: 0 1px;
+}
+
+/* ---- before he wakes, and when the stand-in answers ---- */
+
+.wake-hint {
+  position: relative;
+  z-index: 10;
+  flex: none;
+  align-self: center;
+  padding: 0 12px 34px;
+  color: var(--moon);
+  font-size: 19px;
+  text-shadow:
+    0 1px 2px #0a0a20,
+    0 0 10px #0a0a20;
+  pointer-events: none;
+  animation: lift 1s ease-out both;
+}
+
+.fault {
+  position: relative;
+  z-index: 10;
+  margin: 4px 12px 0;
+  text-align: center;
+  font-size: 0.82rem;
+  font-style: italic;
+  color: var(--moon-soft);
+  text-shadow: 0 1px 2px #0a0a20;
+}
+
+/* ---- the split log ---- */
+
+.input-bar {
+  position: relative;
+  z-index: 10;
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  min-height: 62px;
+  margin: 8px -10px 0;
+  padding: 7px 26px 7px 50px;
+  color: #4a3222;
+}
+
+.in-camp .input-bar {
+  width: min(640px, 100% - 24px);
+  margin-inline: auto;
+}
+
+.log-frame {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  filter: drop-shadow(0 4px 4px rgba(6, 6, 22, 0.55));
+  pointer-events: none;
+}
+
+.input-bar:focus-within .log-parchment {
+  stroke: #d9921f;
+  stroke-width: 3;
+}
+
+.input-bar textarea {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  resize: none;
+  margin: 0;
+  /* The clear borders keep scrolled lines inside the parchment, and still count as somewhere to press. */
+  padding: 2px 6px 3px 4px;
+  border: solid transparent;
+  border-width: 9px 0;
+  outline: 0;
+  background: transparent;
+  color: #2b1a10;
+  font: inherit;
+  font-size: 20px;
+  line-height: 25px;
+}
+
+/* The gold edge of the parchment shows focus, so the field needs no box of its own. */
+.input-bar textarea:focus-visible {
+  outline: 0;
+}
+
+.input-bar textarea::placeholder {
+  color: #4a3222;
+  opacity: 0.85;
+  font-style: italic;
+}
+
+.paste {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 48px;
+  color: #6b4326;
+}
+
+.paste svg {
+  width: 32px;
+  height: 32px;
+  padding: 5px;
+  border-radius: 50%;
+}
+
+.paste:hover svg,
+.paste:active svg {
+  background: rgba(140, 90, 40, 0.18);
+}
+
+.paste:active svg {
+  transform: scale(0.92);
+}
+
+.send {
+  position: relative;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+}
+
+.wax-seal {
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 0 5px rgba(255, 170, 70, 0.75));
+  transition: transform 0.1s ease;
+}
+
+/* Nothing to send yet: the wax is cold. */
+.send:disabled {
+  cursor: default;
+}
+
+.send:disabled .wax-seal {
+  filter: saturate(0.4) brightness(0.85);
+}
+
+.send:not(:disabled):hover .wax-seal {
+  transform: scale(1.05);
+}
+
+.send:not(:disabled):active .wax-seal {
+  transform: translateY(2px) scale(0.9);
+  filter: brightness(0.85);
+}
+
+.wax-turning {
+  display: none;
+  transform-origin: 24px 24px;
+}
+
+.busy .send:disabled .wax-seal {
+  filter: none;
+}
+
+.busy .wax-arrow {
+  display: none;
+}
+
+.busy .wax-turning {
+  display: inline;
+  animation: wax-turn 1.4s linear infinite;
+}
+
+@keyframes wax-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.sound:focus-visible,
+.send:focus-visible,
+.paste:focus-visible,
+.dialogue-wrap .choices .pill:focus-visible {
+  outline: 3px solid #ffd070;
+  outline-offset: 2px;
+}
+
+@media (min-width: 700px) and (min-height: 500px) {
+  .input-bar {
+    min-height: 68px;
+    padding: 10px 30px 10px 50px;
+  }
+
+  .input-bar textarea {
+    font-size: 22px;
+    line-height: 27px;
+    padding-block: 1px;
+  }
+}

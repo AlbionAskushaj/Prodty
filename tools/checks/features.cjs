@@ -45,7 +45,7 @@ const out = process.argv[2];
   console.log('while he speaks   |', speaking.match(/pose-\w+/)[0]);
   await settle(); await page.screenshot({ path: `${out}/3-resting.png` });
 
-  // 4. Months later: many embers and many lit days. Travellers, constellations, a big light.
+  // 4. Months later: many embers and many lit days. Lit windows, constellations, a big light.
   await page.evaluate(() => {
     const s = JSON.parse(localStorage.getItem('prodty.state.v1')); s.embers = 900; localStorage.setItem('prodty.state.v1', JSON.stringify(s));
     const log = JSON.parse(localStorage.getItem('prodty.log.v1'));
@@ -54,7 +54,7 @@ const out = process.argv[2];
   });
   await page.reload(); await settle(1800);
   const later = await page.evaluate(() => ({
-    settlers: document.querySelectorAll('.settler').length, lines: document.querySelectorAll('.constellations line').length,
+    windows: document.querySelectorAll('.window-lit').length, lines: document.querySelectorAll('.constellations line').length,
     brightStars: document.querySelectorAll('.constellations path').length, toCome: document.querySelectorAll('.constellations circle').length,
     smallStars: document.querySelectorAll('.stars i').length, beacon: document.querySelectorAll('.beacon').length,
   }));

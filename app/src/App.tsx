@@ -1,19 +1,17 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { brain } from './brain'
+import { Valley, windowsLit } from './camp/Valley'
 import { Dialogue } from './components/Dialogue'
-import { Forest, LIGHT, lightReach, settlerCount } from './components/Forest'
-import { EmberIcon, SoundIcon } from './components/Icons'
+import { BrassSound, SignBoard } from './components/Icons'
 import { InputBar } from './components/InputBar'
-import { Beacon, Constellations, Fireflies, Stars } from './components/Night'
-import { SCENE } from './components/TreeSprite'
+import { Constellations, Stars } from './components/Night'
 import { TreeView } from './components/TreeView'
 import { Board } from './board/Board'
-import art from './data/art.json'
 import { flyEmber } from './lib/ember'
 import { chime, setSoundEnabled, startMusic, swell } from './lib/sound'
 import { applyActions, closedTasks, daysLit, daysQuiet, ensureBoard, loadState, logEvent, resetAll, saveState, visibleTasks } from './state/store'
 import type { AppState } from './state/types'
+import './chrome.css'
 
 interface Speech {
   text: string
@@ -21,28 +19,15 @@ interface Speech {
   choices?: string[]
 }
 
-/** Where the light falls on the screen, in pixels: its centre and how far it reaches. */
-interface LightBox {
-  x: number
-  y: number
-  rx: number
-  ry: number
-}
-
 const QUIET_DAYS = 3
 
-const CLEARING = art.clearing
-/** How far down the painted clearing its grass begins, and where that line should sit in the scene. */
-const GROUND_LINE = 0.5
-const GROUND_LINE_Y = 640
-
 const ARRIVALS = [
-  'And look. Someone has seen our light and pitched a tent at the edge of it.',
-  'Travellers, coming in from the dark. The light is doing its work.',
-  'Another tent. Word gets round, it seems.',
-  'They are hanging lanterns of their own now. I take that as a compliment.',
-  'A stall. Where there is light, somebody will sell you soup.',
-  'A cart and a dog. This is starting to look like a place.',
+  'And look. A window has lit in a cottage across the valley. Someone has seen us.',
+  'Another cottage over the water has lit its window. Word gets round, it seems.',
+  'There, a third window, in the little cottage on the far side. Somebody has decided it is worth staying up.',
+  'One more cottage window, lit across the valley. I take that as a compliment.',
+  'A cottage across the way has a light in the window now. Soup, I expect. I am very hopeful.',
+  'The last cottage window across the valley has lit. This is starting to look like a place.',
 ]
 
 function pick(lines: string[]): string {
@@ -87,8 +72,6 @@ export default function App() {
   const [fed, setFed] = useState(0)
   // Set when the stand-in had to answer instead of Claude, with the reason, so it is never a silent downgrade.
   const [fault, setFault] = useState<string | null>(null)
-  const [light, setLight] = useState<LightBox | null>(null)
-  const [scenery, setScenery] = useState<{ x: number; y: number; width: number } | null>(null)
   const stateRef = useRef(state)
   stateRef.current = state
   const appRef = useRef<HTMLElement>(null)
@@ -102,33 +85,6 @@ export default function App() {
   // Counted once per visit and again whenever an ember lands.
   const days = useMemo(() => daysLit(), [shownEmbers])
   const low = useMemo(() => daysQuiet() >= QUIET_DAYS, [shownEmbers])
-
-  // The light is drawn across the whole screen but centred on the camp, so find where the camp sits.
-  useLayoutEffect(() => {
-    const app = appRef.current
-    if (!app) return
-    const measure = () => {
-      const scene = app.querySelector<HTMLElement>('.scene.camp')
-      const backdrop = app.querySelector<HTMLElement>('.backdrop')
-      if (!scene || !backdrop) return
-      const s = scene.getBoundingClientRect()
-      const b = backdrop.getBoundingClientRect()
-      const unit = s.width / SCENE.w
-      const reach = asleep ? { rx: 0, ry: 0 } : lightReach(shownEmbers)
-      setLight({ x: s.left - b.left + LIGHT.x * unit, y: s.top - b.top + LIGHT.y * unit, rx: reach.rx * unit, ry: reach.ry * unit })
-
-      // Pin the painted clearing to the camp, so the edge of its grass always sits just behind the
-      // trees whatever the shape of the screen, and scale it up until it covers the frame below that.
-      const groundY = s.top - b.top + GROUND_LINE_Y * unit
-      const aspect = CLEARING.w / CLEARING.h
-      const width = Math.max(b.width, ((b.height - groundY) / (1 - GROUND_LINE)) * aspect)
-      setScenery({ x: (b.width - width) / 2, y: groundY - GROUND_LINE * (width / aspect), width })
-    }
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(app)
-    return () => observer.disconnect()
-  }, [shownEmbers, asleep, openTree, speech.choices, thinking])
 
   const say = useCallback((text: string, choices?: string[]) => {
     setSpeech((previous) => ({ text, choices, turn: previous.turn + 1 }))
@@ -148,8 +104,8 @@ export default function App() {
     setShownEmbers(now)
     setFed((n) => n + 1)
     swell()
-    const arrived = settlerCount(now) - settlerCount(before)
-    say(arrived > 0 ? `${line} ${ARRIVALS[Math.min(settlerCount(now), ARRIVALS.length) - 1]}` : line)
+    const arrived = windowsLit(now) - windowsLit(before)
+    say(arrived > 0 ? `${line} ${ARRIVALS[Math.min(windowsLit(now), ARRIVALS.length) - 1]}` : line)
   }
   const shownEmbersRef = useRef(shownEmbers)
   shownEmbersRef.current = shownEmbers
@@ -238,54 +194,41 @@ export default function App() {
     )
   }
 
-  const lightVars = {
-    ...(light ? { '--lx': `${light.x}px`, '--ly': `${light.y}px`, '--lrx': `${light.rx}px`, '--lry': `${light.ry}px` } : {}),
-    ...(scenery ? { '--bx': `${scenery.x}px`, '--by': `${scenery.y}px`, '--bw': `${scenery.width}px` } : {}),
-  } as CSSProperties
+  // The class alternates each time an ember lands, which replays the flame's leap.
+  const leap = fed > 0 ? `fed-${fed % 2}` : ''
 
   return (
-    <main ref={appRef} className={`app ${tree ? 'in-tree' : 'in-camp'}`} style={lightVars} onPointerDown={startMusic}>
-      <div className="backdrop" aria-hidden="true">
-        {!tree && <img className="night" src="art/clearing-night.webp" alt="" draggable={false} />}
-        {!tree && <Beacon />}
-        <Stars count={Math.min(14 + days * 3, 80)} />
-        <Constellations days={days} />
-        {!tree && <Fireflies />}
-        {!tree && (
-          <>
-            {/* The light itself: a faint outer band, then the full colour of everything it reaches. */}
-            <div className="glow">
-              <img src="art/clearing.webp" alt="" draggable={false} />
-            </div>
-            <div className="lit">
-              <img src="art/clearing.webp" alt="" draggable={false} />
-            </div>
-          </>
-        )}
-      </div>
-      <div className="frame" aria-hidden="true" />
+    <main ref={appRef} className={`app ${tree ? 'in-tree' : 'in-camp'}`} onPointerDown={startMusic}>
+      {tree && (
+        <>
+          <div className="backdrop" aria-hidden="true">
+            <Stars count={Math.min(14 + days * 3, 80)} />
+            <Constellations days={days} />
+          </div>
+          <div className="frame" aria-hidden="true" />
+        </>
+      )}
 
       <div className="hud">
         <span className="embers" aria-label={`${shownEmbers} embers`}>
-          <EmberIcon size={26} />
+          <SignBoard />
+          <img className="ember-flame" src="art/flame-1.webp" alt="" draggable={false} />
           <span key={shownEmbers} className="ember-count">
             {shownEmbers}
           </span>
         </span>
-        {!tree && <span className="wordmark">Prodty</span>}
         <button
           type="button"
-          className="icon-button"
+          className="sound"
           onClick={() => setState((s) => ({ ...s, soundOn: !s.soundOn }))}
           aria-label={state.soundOn ? 'Turn sound off' : 'Turn sound on'}
         >
-          <SoundIcon on={state.soundOn} />
+          <BrassSound on={state.soundOn} />
         </button>
       </div>
 
-      {/* The class alternates each time an ember lands, which replays the flame's leap. */}
-      <div className={`stage ${fed > 0 ? `fed-${fed % 2}` : ''}`} key={tree ? tree.id : 'camp'}>
-        {tree ? (
+      {tree ? (
+        <div className={`stage ${leap}`} key={tree.id}>
           <TreeView
             tree={tree}
             tasks={visibleTasks(state, tree.id)}
@@ -293,14 +236,12 @@ export default function App() {
             onBack={() => setOpenTree(null)}
             onOpenLeaf={openLeaf}
           />
-        ) : (
-          <div className="scene-fit">
-            <Forest state={state} embers={shownEmbers} speaking={typing || thinking} low={low} onOpenTree={setOpenTree} onWake={wake} />
-          </div>
-        )}
-      </div>
-
-      {!asleep && !tree && <div className="scrim" aria-hidden="true" />}
+        </div>
+      ) : (
+        <div className={`stage camp-stage ${leap}`} key="camp">
+          <Valley state={state} embers={shownEmbers} days={days} speaking={typing || thinking} low={low} onOpenTree={setOpenTree} onWake={wake} />
+        </div>
+      )}
 
       {asleep ? (
         <p className="hint wake-hint">Something lies in the dark grass. Tap it.</p>

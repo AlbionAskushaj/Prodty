@@ -1,0 +1,738 @@
+/*
+ * The valley. One stage in scene units, scaled once to fit the window.
+ * Only transform and opacity ever move. Light, shadow and halos are in the pictures or are still gradients.
+ */
+
+.scene.camp {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  background: #0b0b20;
+}
+
+.scene.camp img {
+  display: block;
+  max-width: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+
+/* ---- sky ---- */
+
+.v-sky,
+.v-stars,
+.v-shapes {
+  position: absolute;
+  inset: 0 0 auto;
+}
+
+.v-sky {
+  background: linear-gradient(#0d0e2c 0, #16173f 34%, #292a5e 62%, #55406f 82%, #96606c 94%, #b06a62);
+}
+
+.v-asleep .v-sky {
+  background: linear-gradient(#0b0c27 0, #13153a 45%, #23264f 80%, #353a66);
+}
+
+.scene.camp .stars {
+  inset: 2% 0 0;
+}
+
+.scene.camp .stars i {
+  background: #ffe9b8;
+  scale: 0.8;
+}
+
+.scene.camp .stars i:nth-child(3n) {
+  scale: 0.45;
+}
+
+.scene.camp .stars i:nth-child(n + 6) {
+  animation: none;
+  opacity: 0.75;
+}
+
+.v-wide .fireflies i:nth-child(n + 6),
+.v-phone .fireflies i:nth-child(n + 4) {
+  display: none;
+}
+
+.v-phone .stars i:nth-child(n + 3) {
+  animation: none;
+  opacity: 0.75;
+}
+
+.scene.camp .constellations {
+  inset: 0 6%;
+  width: 88%;
+  height: 100%;
+}
+
+/* Clear of the sign and the brass button. */
+.scene.v-phone .constellations {
+  inset: 74px 5% auto;
+  width: 90%;
+  height: calc(100% - 74px);
+}
+
+.scene.camp .constellations path {
+  animation: none;
+}
+
+/* ---- the painted ground ---- */
+
+.v-stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+
+.v-piece {
+  position: absolute;
+}
+
+.v-reach {
+  -webkit-mask-image: radial-gradient(ellipse var(--rx) var(--ry) at var(--fx) var(--fy), #000 38%, rgba(0, 0, 0, 0.72) 56%, transparent);
+  mask-image: radial-gradient(ellipse var(--rx) var(--ry) at var(--fx) var(--fy), #000 38%, rgba(0, 0, 0, 0.72) 56%, transparent);
+}
+
+.v-shadow {
+  width: auto;
+}
+
+.v-asleep .v-shadow {
+  opacity: 0.45;
+}
+
+.v-pool {
+  position: absolute;
+  translate: -50% -50%;
+  background: radial-gradient(closest-side, rgba(255, 178, 74, 0.42), rgba(240, 116, 40, 0.15) 50%, transparent);
+  animation: v-flicker 2.3s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.v-window {
+  position: absolute;
+  background: linear-gradient(90deg, transparent 44%, #4a2614 44% 56%, transparent 56%), linear-gradient(#fff0a8, #ffb84a);
+  border-radius: 1px;
+}
+
+.v-window::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 60%;
+  width: calc(100% + 72px);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background: radial-gradient(closest-side, rgba(255, 190, 90, 0.5), rgba(255, 150, 60, 0.17) 45%, transparent);
+}
+
+.v-phone .v-window::before {
+  width: calc(100% + 44px);
+}
+
+.v-smoke {
+  position: absolute;
+  width: 54px;
+  height: 74px;
+  margin: -74px 0 0 -14px;
+  background:
+    radial-gradient(circle 10px at 30% 78%, rgba(205, 190, 225, 0.42), transparent),
+    radial-gradient(circle 14px at 46% 50%, rgba(205, 190, 225, 0.3), transparent),
+    radial-gradient(circle 18px at 62% 22%, rgba(205, 190, 225, 0.18), transparent);
+  transform-origin: 26% 100%;
+  animation: v-smoke 9s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.v-haze {
+  position: absolute;
+  left: -10%;
+  width: 120%;
+  background: radial-gradient(closest-side, rgba(196, 150, 186, 0.26), rgba(150, 130, 190, 0.09) 60%, transparent);
+  pointer-events: none;
+}
+
+.v-wide .v-haze {
+  animation: v-drift 26s ease-in-out infinite alternate;
+}
+
+.v-water {
+  position: absolute;
+  overflow: visible;
+  animation: v-ripple 4.6s ease-in-out infinite;
+}
+
+.v-half-1 {
+  animation-delay: -2.3s;
+}
+
+.v-falls {
+  position: absolute;
+  animation: v-fall 1.26s linear infinite;
+}
+
+.v-falls path {
+  stroke: #c3cef5;
+  stroke-width: 1.8;
+  stroke-opacity: 0.7;
+  stroke-linecap: round;
+}
+
+/* ---- trees ---- */
+
+.scene.camp .tree {
+  padding: 0;
+  border: 0;
+  background: none;
+  pointer-events: none;
+  cursor: pointer;
+}
+
+.scene.camp .tree:hover {
+  transform: none;
+}
+
+.scene.camp .tree:active {
+  transform: scale(0.985);
+}
+
+/* The part of a tree that can be touched: its crown and trunk, not the corners of its box. */
+.v-touch {
+  position: absolute;
+  inset: 3% 10% 2%;
+  border-radius: 50% 50% 42% 42%;
+  pointer-events: auto;
+}
+
+.scene.camp .tree:focus-visible {
+  outline: none;
+}
+
+.tree:focus-visible .v-touch {
+  outline: 3px solid #ffd070;
+}
+
+.v-still,
+.v-crown {
+  position: absolute;
+  pointer-events: none;
+}
+
+.v-still > img,
+.v-crown > img {
+  width: 100%;
+  height: 100%;
+}
+
+.v-crown {
+  animation: v-gust 12s infinite;
+  will-change: transform;
+}
+
+/* The same picture as a stencil, so a tree the light has not reached yet stands in the dark. */
+.v-dark {
+  position: absolute;
+  inset: 0;
+  background: #14163a;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+}
+
+.v-leaf,
+.v-blossom {
+  position: absolute;
+  transform-origin: 50% 12%;
+}
+
+.v-leaf img {
+  position: absolute;
+  inset: -36%;
+  width: 172%;
+  height: 172%;
+  object-fit: contain;
+}
+
+.v-leaf::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -8%;
+  width: 1.6px;
+  height: 24%;
+  background: #241711;
+}
+
+.v-blossom img {
+  width: 74%;
+  height: 74%;
+  margin: 13%;
+  object-fit: contain;
+}
+
+.v-blossom::before {
+  content: '';
+  position: absolute;
+  inset: -20%;
+  background: radial-gradient(closest-side, rgba(255, 214, 150, 0.75), rgba(255, 170, 80, 0.2) 62%, transparent);
+}
+
+.v-blossom img {
+  position: relative;
+}
+
+.v-swing {
+  animation: v-hang 3.9s ease-in-out infinite;
+}
+
+.v-fresh img {
+  animation: v-open 0.8s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+
+/* ---- name signs ---- */
+
+.scene.camp .tree-tag {
+  z-index: 1500;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.42em;
+  margin-top: 0.6em;
+  padding: 0.24em 0.78em 0.36em;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: #26170f;
+  line-height: 1.2;
+  transform: translateX(-50%);
+  transform-origin: 0 -0.6em;
+  cursor: pointer;
+}
+
+.v-wide .tree-tag {
+  animation: v-sign 12s infinite;
+}
+
+/* A fingertip's worth of room round the wood. */
+.scene.camp .tree-tag::before {
+  content: '';
+  position: absolute;
+  inset: -0.6em -0.2em;
+  width: auto;
+  height: auto;
+  left: -0.2em;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  transform: none;
+}
+
+.tree-tag svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.v-name {
+  position: relative;
+  max-width: var(--room);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.scene.camp .tree-tag .count {
+  position: relative;
+  font-size: 1em;
+  color: #8f2f0d;
+}
+
+.v-bark {
+  fill: #5d3823;
+  stroke: #1c120d;
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.v-grain {
+  fill: none;
+  stroke: #a87436;
+  stroke-width: 1;
+  opacity: 0.6;
+  vector-effect: non-scaling-stroke;
+}
+
+.v-peg {
+  stroke: #1c120d;
+  stroke-width: 4;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.v-rope {
+  position: absolute;
+  left: 20%;
+  top: -0.6em;
+  width: 3.6px;
+  height: 0.95em;
+  margin-left: -1.8px;
+  border: 1px solid #1c120d;
+  border-width: 0 1px;
+  background: repeating-linear-gradient(20deg, #d3a968 0 2px, #7d5a2c 2px 3px);
+}
+
+.v-right {
+  left: 80%;
+}
+
+.v-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+/* ---- Taper and the fire ---- */
+
+.scene.camp .taper.sitting {
+  position: absolute;
+  z-index: 716;
+  display: block;
+  pointer-events: none;
+}
+
+.v-pose {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+
+.v-shown {
+  opacity: 1;
+}
+
+.v-fire {
+  position: absolute;
+  z-index: 718;
+  pointer-events: none;
+}
+
+.v-fire > img {
+  width: 100%;
+  height: 100%;
+}
+
+.camp.low .flame.fire {
+  scale: 0.72;
+}
+
+/* His flame is small: one drawing that sways is enough. */
+.scene.camp .flame.ember img {
+  animation: none;
+}
+
+.scene.camp .flame.ember img:first-child {
+  opacity: 1;
+}
+
+.v-halo {
+  position: absolute;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background: radial-gradient(closest-side, rgba(255, 206, 112, 0.55), rgba(255, 146, 54, 0.17) 46%, transparent);
+}
+
+.v-fire .sparks i {
+  width: 4px;
+  height: 4px;
+  animation-name: v-spark;
+}
+
+.scene.camp .lantern {
+  z-index: 700;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+/* Moonlight on brass: enough to notice in the grass. */
+.scene.camp .lantern::before {
+  content: '';
+  position: absolute;
+  inset: -45% -70%;
+  background: radial-gradient(closest-side, rgba(150, 165, 235, 0.3), rgba(130, 140, 215, 0.1) 55%, transparent);
+}
+
+.lantern > img {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.v-loose {
+  position: absolute;
+  z-index: 1400;
+  opacity: 0;
+  animation: v-loose 12s infinite;
+}
+
+.v-flies {
+  z-index: 1450;
+}
+
+/* ---- right in front of us ---- */
+
+.v-flies,
+.v-near {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.v-shade {
+  position: absolute;
+  inset: auto 0 0;
+  background: linear-gradient(transparent, rgba(11, 11, 32, 0.22) 55%, rgba(9, 9, 28, 0.6));
+}
+
+/* The middle ones keep still: only what grows at the very edges catches the wind. */
+.scene.v-wide .v-near img:nth-of-type(n + 4) {
+  animation: none;
+}
+
+.v-near img {
+  position: absolute;
+  height: auto;
+  transform-origin: 50% 100%;
+  animation: v-near 12s infinite;
+}
+
+/* ---- motion ---- */
+
+/* One gust, then calm. Every crown runs the same twelve seconds and starts when the wind gets to it. */
+@keyframes v-gust {
+  0%,
+  100% {
+    transform: none;
+    animation-timing-function: ease-in-out;
+  }
+  8% {
+    transform: rotate(calc(var(--turn) * 1)) skewX(calc(var(--skew) * 1));
+    animation-timing-function: ease-in-out;
+  }
+  14% {
+    transform: rotate(calc(var(--turn) * 0.45)) skewX(calc(var(--skew) * 0.3));
+    animation-timing-function: ease-in-out;
+  }
+  20% {
+    transform: rotate(calc(var(--turn) * 0.8)) skewX(calc(var(--skew) * 0.75));
+    animation-timing-function: ease-in-out;
+  }
+  29% {
+    transform: rotate(calc(var(--turn) * -0.28)) skewX(calc(var(--skew) * -0.25));
+    animation-timing-function: ease-in-out;
+  }
+  38% {
+    transform: rotate(calc(var(--turn) * 0.12)) skewX(0deg);
+    animation-timing-function: ease-in-out;
+  }
+  55% {
+    transform: rotate(calc(var(--turn) * -0.08)) skewX(calc(var(--skew) * 0.06));
+    animation-timing-function: ease-in-out;
+  }
+  78% {
+    transform: rotate(calc(var(--turn) * 0.1)) skewX(calc(var(--skew) * -0.05));
+    animation-timing-function: ease-in-out;
+  }
+}
+
+@keyframes v-sign {
+  0%,
+  100% {
+    transform: rotate(0) translateX(-50%);
+    animation-timing-function: ease-in-out;
+  }
+  8% {
+    transform: rotate(-2.6deg) translateX(-50%);
+    animation-timing-function: ease-in-out;
+  }
+  16% {
+    transform: rotate(2deg) translateX(-50%);
+    animation-timing-function: ease-in-out;
+  }
+  25% {
+    transform: rotate(-1.4deg) translateX(-50%);
+    animation-timing-function: ease-in-out;
+  }
+  36% {
+    transform: rotate(0.8deg) translateX(-50%);
+    animation-timing-function: ease-in-out;
+  }
+  48% {
+    transform: rotate(-0.3deg) translateX(-50%);
+    animation-timing-function: ease-in-out;
+  }
+}
+
+@keyframes v-near {
+  0%,
+  45%,
+  100% {
+    transform: none;
+    animation-timing-function: ease-in-out;
+  }
+  9% {
+    transform: skewX(-4deg);
+    animation-timing-function: ease-in-out;
+  }
+  18% {
+    transform: skewX(-1deg);
+    animation-timing-function: ease-in-out;
+  }
+  26% {
+    transform: skewX(-2.4deg);
+    animation-timing-function: ease-in-out;
+  }
+}
+
+@keyframes v-hang {
+  0%,
+  100% {
+    transform: rotate(-7deg);
+  }
+  50% {
+    transform: rotate(8deg);
+  }
+}
+
+@keyframes v-open {
+  from {
+    transform: scale(0.15);
+    opacity: 0;
+  }
+}
+
+@keyframes v-loose {
+  0% {
+    transform: none;
+    opacity: 0;
+  }
+  4% {
+    opacity: 1;
+  }
+  34% {
+    opacity: 0.9;
+  }
+  42%,
+  100% {
+    transform: translate(190px, 240px) rotate(560deg);
+    opacity: 0;
+  }
+}
+
+@keyframes v-flicker {
+  0%,
+  100% {
+    opacity: 0.86;
+  }
+  18% {
+    opacity: 1;
+  }
+  34% {
+    opacity: 0.74;
+  }
+  52% {
+    opacity: 0.98;
+  }
+  70% {
+    opacity: 0.8;
+  }
+}
+
+@keyframes v-smoke {
+  0%,
+  100% {
+    transform: translate(-3px, 5px) skewX(5deg);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translate(5px, -7px) skewX(-9deg) scaleY(1.08);
+    opacity: 1;
+  }
+}
+
+@keyframes v-drift {
+  from {
+    transform: translateX(-4%);
+  }
+  to {
+    transform: translateX(4%);
+  }
+}
+
+@keyframes v-ripple {
+  0%,
+  100% {
+    transform: translateX(-6px);
+    opacity: 0.35;
+  }
+  50% {
+    transform: translateX(7px);
+    opacity: 1;
+  }
+}
+
+@keyframes v-fall {
+  0% {
+    transform: translateY(-7px);
+    opacity: 0;
+  }
+  30%,
+  60% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateY(12px);
+    opacity: 0;
+  }
+}
+
+@keyframes v-spark {
+  0% {
+    transform: none;
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(calc(var(--drift) * 46px), -130px) scale(0.3);
+    opacity: 0;
+  }
+}
+
+/* Still, fully lit and complete. */
+@media (prefers-reduced-motion: reduce) {
+  .scene.camp,
+  .scene.camp *,
+  .scene.camp *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .scene.camp .flame img:first-child,
+  .scene.camp .fireflies i {
+    opacity: 1;
+  }
+}

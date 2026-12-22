@@ -12,7 +12,7 @@ interface DialogueProps {
 }
 
 /**
- * What the wizard says, shown as subtitles over the scene: his name, then his words arriving one
+ * What the wizard says, shown as subtitles over the scene (his name is for screen readers), his words arriving one
  * letter at a time with a blip, as in an old game. Tap to finish the line at once.
  */
 export function Dialogue({ name, text, turn, thinking, choices, onChoice, onTyping }: DialogueProps) {
