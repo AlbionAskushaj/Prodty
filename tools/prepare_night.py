@@ -23,7 +23,7 @@ DATA = os.path.join(ROOT, "app/src/data/night.json")
 # "visitor" is (middle, top, height). Both heads stand in open sky: above the big oak, and clear of the brass buttons.
 # Taper's fire is on his right, so his shadow is thrown up and to the left.
 LAYOUTS = {
-    "wide": {"giant": (470, 62, 0.64), "visitor": (1085, 92, 370), "mist_k": 0.8, "k": 1.0, "soft": 2.6},
+    "wide": {"giant": (470, 62, 0.64), "visitor": (1118, 66, 455), "mist_k": 0.8, "k": 1.0, "soft": 2.6},
     "phone": {"giant": (146, 80, 0.37), "visitor": (294, 100, 222), "mist_k": 1.3, "k": 1.7, "soft": 1.4},
 }
 DRIFT = 24  # spare mist at each side, for it to move into

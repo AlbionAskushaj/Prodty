@@ -17,6 +17,8 @@ export interface ShadowProps {
   speaking: boolean
   /** The flame burns low: so does the one in the shadow. */
   low: boolean
+  /** How much of the sky is cut off at the top of the window, in scene units: they stand about half that much lower. */
+  hidden: number
 }
 
 const POSES = ['resting', 'sipping', 'speaking'] as const
@@ -34,7 +36,7 @@ let began: number | null = null
 
 const picture = (src: string) => `art/night/${src}.webp`
 
-export function Shadow({ night, layout, pose, speaking, low }: ShadowProps) {
+export function Shadow({ night, layout, pose, speaking, low, hidden }: ShadowProps) {
   const [since] = useState(() => performance.now() - (began ??= performance.now()))
   const plan = data[layout]
   const { box, flame, foot } = plan
@@ -44,7 +46,7 @@ export function Shadow({ night, layout, pose, speaking, low }: ShadowProps) {
   return (
     <div
       className={`n-night n-${layout} n-is-${pose} ${speaking ? 'n-talking' : ''} ${low ? 'n-low' : ''}`}
-      style={{ left: box.x, top: box.y, width: box.w, height: box.h, WebkitMaskImage: mask, maskImage: mask, '--since': `${Math.round(since)}ms` } as CSSProperties}
+      style={{ left: box.x, top: box.y, width: box.w, height: box.h, WebkitMaskImage: mask, maskImage: mask, '--since': `${Math.round(since)}ms`, '--drop': `${Math.min(Math.max(hidden * 0.45, 0), 130).toFixed(0)}px` } as CSSProperties}
       aria-hidden="true"
     >
       <img className="n-mist" style={put(plan.mist)} src={picture(plan.mist.src)} alt="" draggable={false} />

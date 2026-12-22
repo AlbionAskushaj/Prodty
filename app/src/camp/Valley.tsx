@@ -222,7 +222,7 @@ export function Valley({ state, embers, days, speaking, low, night, onOpenTree, 
           />
         )}
 
-        {!asleep && night !== 'clear' && <Shadow night={night} layout={layout} pose={pose} speaking={speaking} low={low} />}
+        {!asleep && night !== 'clear' && <Shadow night={night} layout={layout} pose={pose} speaking={speaking} low={low} hidden={view.top} />}
         <div className="v-beacon" style={{ left: BEACON[layout][0], top: BEACON[layout][1], width: BEACON[layout][2] }}>
           <Beacon />
         </div>

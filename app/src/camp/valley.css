@@ -598,12 +598,12 @@
 
 /* ---- motion ---- */
 
-/* One gust, then calm. Every crown runs the same eight seconds and starts when the wind gets to it.
+/* One gust, then a slow breath until the next, so no glance ever finds a tree quite still. Every crown runs the same eight seconds and starts when the wind gets to it.
    The turn leads and the skew follows, so the ends of a crown trail its middle, swing past, and settle. */
 @keyframes v-gust {
   0%,
   100% {
-    transform: rotate(calc(var(--turn) * -0.12)) skewX(calc(var(--skew) * -0.1));
+    transform: rotate(calc(var(--turn) * 0.06)) skewX(calc(var(--skew) * -0.12));
     animation-timing-function: ease-in-out;
   }
   6% {
@@ -631,23 +631,23 @@
     animation-timing-function: ease-in-out;
   }
   43% {
-    transform: rotate(calc(var(--turn) * -0.12)) skewX(calc(var(--skew) * 0.26));
+    transform: rotate(calc(var(--turn) * -0.3)) skewX(calc(var(--skew) * 0.3));
     animation-timing-function: ease-in-out;
   }
   53% {
-    transform: rotate(calc(var(--turn) * 0.16)) skewX(calc(var(--skew) * -0.1));
+    transform: rotate(calc(var(--turn) * 0.32)) skewX(calc(var(--skew) * -0.22));
     animation-timing-function: ease-in-out;
   }
   65% {
-    transform: rotate(calc(var(--turn) * -0.14)) skewX(calc(var(--skew) * 0.15));
+    transform: rotate(calc(var(--turn) * -0.3)) skewX(calc(var(--skew) * 0.3));
     animation-timing-function: ease-in-out;
   }
   77% {
-    transform: rotate(calc(var(--turn) * 0.15)) skewX(calc(var(--skew) * -0.13));
+    transform: rotate(calc(var(--turn) * 0.32)) skewX(calc(var(--skew) * -0.24));
     animation-timing-function: ease-in-out;
   }
   89% {
-    transform: rotate(calc(var(--turn) * -0.08)) skewX(calc(var(--skew) * 0.12));
+    transform: rotate(calc(var(--turn) * -0.26)) skewX(calc(var(--skew) * 0.22));
     animation-timing-function: ease-in-out;
   }
 }

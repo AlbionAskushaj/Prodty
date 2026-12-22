@@ -51,7 +51,7 @@ All of this was driven in a headless browser at phone and desktop sizes with no 
 
 Built in the sprint of 22 December 2026. Its notes, pitches and the three mockups are in `docs/sprints/2026-12-22-living-camp/`. The owner said "Build your mix": the valley as the place, separately moving tree crowns, and a giant shadow as a rare night. The code is in `app/src/camp/`.
 
-- **The valley and its trees.** Six kinds of tree, told apart by the tree's colour: oak, willow, birch, pine, cherry, wisteria. A gust crosses from left to right about every 8 seconds. Each open task is a glowing leaf, and the number on the sign is the true count. The light is painted into the pictures for where the fire stands, by `tools/prepare_camp.py`; only position, size and opacity move.
+- **The valley and its trees.** Six kinds of tree, told apart by the tree's colour: oak, willow, birch, pine, cherry, wisteria. A gust crosses from left to right about every 8 seconds, and between gusts every crown keeps a slow breath. Each open task is a glowing leaf, and the number on the sign is the true count. The light is painted into the pictures for where the fire stands, by `tools/prepare_camp.py`; only position, size and opacity move.
 - **Somebody moves in.** Finish something and an animal hops in with a paper tag saying what it was and the date. Twelve animals, each once, holding everything it brought (`app/src/state/neighbours.ts` decides who from the words). Nothing extra is saved. A deer comes when the app is left alone for 25 seconds.
 - **The wrong shadow.** About one night in six, mist stands behind the trees with Taper's shadow on it. On about one in four of those a second one sits beside it, holding the cup, and he says one line about it. The calendar decides (`app/src/camp/night.ts`), never two nights in a row, never the first two nights. Add `#shadow` or `#visitor` to the address to see one. Pictures come from `tools/prepare_night.py`.
 
@@ -61,7 +61,7 @@ Known weak spots:
 
 - The wide view drew about 30 frames a second in the cloud container, which has no graphics card. **Not tried on a real laptop or phone.**
 - The gust is gentler on a phone. Phone signs shorten tree names over about 11 letters.
-- On a phone held sideways, long titles on tags are cut short, and little of the shadow shows.
+- On a very small phone, or one held sideways, there is little sky: the shadows are partly hidden. Held sideways, long titles on tags are cut short.
 - `components/Forest.tsx` is the old camp. Nothing uses it.
 
 ## The leaf board (step 1)

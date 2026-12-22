@@ -28,7 +28,9 @@
   inset: 0;
 }
 
+/* A short window sees less sky, so they stand lower in it. */
 .n-tremble {
+  translate: 0 var(--drop, 0);
   animation: n-tremble 3.1s ease-in-out infinite;
 }
 
@@ -72,13 +74,6 @@
 
 .n-low .n-flame {
   scale: 0.72;
-}
-
-/* A phone on its side sees little sky, so they sit lower behind the hills. */
-@media (orientation: landscape) and (max-height: 500px) {
-  .n-wide .n-tremble {
-    translate: 0 130px;
-  }
 }
 
 @keyframes n-come {

@@ -95,5 +95,9 @@ async function run(size) {
 
 ;(async () => {
   for (const size of process.argv[3] ? [process.argv[3]] : ['wide', 'phone']) await run(size)
+  console.log(failures ? `${failures} expectation(s) failed` : 'all expectations passed')
   process.exit(failures ? 1 : 0)
-})()
+})().catch((e) => {
+  console.error('FAIL', e)
+  process.exit(1)
+})
