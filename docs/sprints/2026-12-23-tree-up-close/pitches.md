@@ -53,3 +53,5 @@
 # The owner's choice
 
 "Build A with the lantern", then paused before anything was built: the drawing feels "a little pasty / empty / not immersive", they were "hoping for a more mystic feel", and want A expanded in a more mystic way with more kinds of trees. What A does (boughs are groups, the lantern marks what matters) was not criticised. Its look needs a new mockup and their approval before any building.
+
+**Mood paintings** (`mystic/`): Ghost Birch, Moon Willow, Sleeping Stag, generated at 2688 x 1520 (jobs 224958f4, 2b03841d, 81294402). Single flat paintings with six readable tasks each: they show the mood, not the working screen. Still to prove: 20 readable tasks, the phone, and cutting the scene into moving layers.
