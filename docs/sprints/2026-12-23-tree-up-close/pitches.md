@@ -35,9 +35,17 @@
 
 # Round 2: the attacks
 
-- **Killed by four of four so far:** everything falls to the ground (G2, A2, V1). It undoes yesterday's sorting and hands you a mess. Its own pitcher killed it.
+- **Killed by three, and called a gimmick or a rare treat by the other two:** everything falls to the ground (G2, A2, V1). It undoes yesterday's sorting and hands you a mess. Its own pitcher killed it.
 - **Killed by the vibes guy:** three fixed boughs (E1). "A priority chart wearing bark"; the low shade becomes the shelf of things you feel bad about.
 - **Stolen by three:** the cousins (S2). Related tasks lean in when you lift one, and never join uninvited.
-- **V2, his head as your lamp:** seriously, from everyone. V4, lift the ground: seriously from three, a laugh from the scattered user. V5, someone catches it: seriously from everyone. V3, the badger is Exams: a laugh from two, seriously from the scattered user if the group has a written label.
+- **V2, his head as your lamp:** seriously from three and its pitcher; the engineer laughs at the headless tea and keeps the light. V4, lift the ground: seriously from everyone but the scattered user, who laughs. V5, someone catches it: seriously from everyone. V3, the badger is Exams: a laugh from three (and half a laugh from its pitcher), seriously from the scattered user if the group has a written label.
 - **Wooden tags, not leaves or paper** (art director): a willow leaf is a sliver and a pine has needles.
 - **Day fifty** (scattered user): still using boughs that stay as I left them, up means it matters, flick to the fire. In my way: any camera push before words appear, and scrolling to find one thing.
+- **Against the cousins** (engineer): knowing that "library books" belongs with the essay needs a paid model call and a wait; matching words guesses wrong. Taper could mark relatives once, while he sorts.
+- **Smallest first piece** (engineer): stand under this kind's own foliage, 20 wooden tags in rows that never cover each other, lift one to the lantern bough and it stays gold. All six kinds have large part sheets already.
+
+# The three directions
+
+- **A. In the boughs.** Each bough is a group; it stays exactly as you left it.
+- **B. He hands you his head.** You carry the light; what you light matters. The bold one.
+- **C. Into his hand.** One leaf at a time in Taper's open palm: up, fire or home. Finished things sleep under the grass.
