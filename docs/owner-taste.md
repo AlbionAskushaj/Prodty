@@ -10,6 +10,8 @@ What the owner has told us about how Prodty should look, feel and behave. Every 
 - On a wide screen the camp is one wide place filling the window. "I just dont want it to feel empty": lots to do and see, filled with life.
 - The bar at the bottom looks unpolished.
 - Magical places must feel mystic. The first close-up tree (brown oak, wooden tags) was "a little pasty / empty / not immersive"; they want "a more mystic feel" and more kinds of tree.
+- "Less of that halloween vibe": less orange and less red. They like "the adventurism"; the Sleeping Stag (a giant whose antlers are the tree) is their favourite.
+- A different style of tree for each category.
 - They love the pinboard and how the board looks: aged parchment, a fantasy map, drawn in ink.
 - An empty background is "too blank". A place always has something in it.
 - On a phone, screens must feel "open": nothing cut off at the top or bottom.
@@ -24,6 +26,7 @@ What the owner has told us about how Prodty should look, feel and behave. Every 
 - Links should show what they lead to.
 - Guests on a shared board are lanterns, not arrows.
 - One message about two things must not become two leaves holding the same words. Each part goes where it belongs.
+- In a tree, notes are boards: you see a preview of what is on them, can work with them there, and things that belong to the same board hang near each other.
 - Something new about an exam already in the forest goes onto that exam's board, not onto a new leaf.
 
 ## How they like to work
