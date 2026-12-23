@@ -55,3 +55,9 @@
 "Build A with the lantern", then paused before anything was built: the drawing feels "a little pasty / empty / not immersive", they were "hoping for a more mystic feel", and want A expanded in a more mystic way with more kinds of trees. What A does (boughs are groups, the lantern marks what matters) was not criticised. Its look needs a new mockup and their approval before any building.
 
 **Mood paintings** (`mystic/`): Ghost Birch, Moon Willow, Sleeping Stag, generated at 2688 x 1520 (jobs 224958f4, 2b03841d, 81294402). Single flat paintings with six readable tasks each: they show the mood, not the working screen. Still to prove: 20 readable tasks, the phone, and cutting the scene into moving layers.
+
+# A tree for each part of life
+
+The owner on the first paintings: likes "the adventurism"; "less of that halloween vibe", "too much orange", "less red"; the Sleeping Stag is their favourite; "different style trees for each category"; notes in the tree are boards you can work with, with a preview, and things on the same board hang in a similar area. Asked for the stag expanded and at least five other, less Halloween, options.
+
+Painted (`mystic/`): 4 Stag at blue hour and 5 Stag at dawn (work), 6 Turtle Island (home), 7 Library Tree (school), 8 Waterfall Tree (health), 9 Sky Harbour (travel and someday), 10 Song Tree (music). Notes are small parchment boards with a glimpse of what is on them, a large one with its smaller ones tied around it. About 27 of the sprint's 80 credits spent so far.
