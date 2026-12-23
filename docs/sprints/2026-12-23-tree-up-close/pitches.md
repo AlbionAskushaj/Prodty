@@ -67,3 +67,7 @@ The owner: "those are all beautiful, I want to incorporate all of those as diffe
 Stag scenes with nothing hanging, night and dawn, both sizes, are in `assets/art/tree/stag/`; the pairs line up, so one can fade into the other. First try had the antlers as parallel shelves; that lost the mystery, so they were repainted wild. About 43 of the 80 credits spent.
 
 To settle before building: today a tree's kind comes from the order it was planted. It has to come from what the tree is about (work, home, school, health, travel, music), with an answer for a tree that is none of the six.
+
+Clickable mockup of the stag, both sizes, night and dawn, 20 notes: `stag/mockup/index.html`, pictures in `stag/`, private link https://claude.ai/artifact/2Pg2ZMyq5Evy7cxxvYffBG. **Waiting for the owner's yes.** Works: look closer and tick, open, tie together, hang alone, the lantern and its gold mark, night to dawn. Known weak: titles about 15 px at 1280x720 and the smallest sketches vanish there. Not in it yet: letting go in the fire, finished things tucked away, naming a group, Camp and the talk bar.
+
+The other five trees need the same scenes (two sizes, night and day): about 8 credits each, 40 in all, which would pass the 80 by about 3.
