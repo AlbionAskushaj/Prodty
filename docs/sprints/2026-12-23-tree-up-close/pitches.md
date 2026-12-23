@@ -63,3 +63,7 @@ The owner on the first paintings: likes "the adventurism"; "less of that hallowe
 Painted (`mystic/`): 4 Stag at blue hour and 5 Stag at dawn (work), 6 Turtle Island (home), 7 Library Tree (school), 8 Waterfall Tree (health), 9 Sky Harbour (travel and someday), 10 Song Tree (music). Notes are small parchment boards with a glimpse of what is on them, a large one with its smaller ones tied around it. About 27 of the sprint's 80 credits spent so far.
 
 The owner: "those are all beautiful, I want to incorporate all of those as different trees! why do I have to choose". So: all six trees, one per part of life, and the stag has both times of day. Next: a clickable mockup of the stag at both sizes, 20 notes, both times of day, for their approval.
+
+Stag scenes with nothing hanging, night and dawn, both sizes, are in `assets/art/tree/stag/`; the pairs line up, so one can fade into the other. First try had the antlers as parallel shelves; that lost the mystery, so they were repainted wild. About 43 of the 80 credits spent.
+
+To settle before building: today a tree's kind comes from the order it was planted. It has to come from what the tree is about (work, home, school, health, travel, music), with an answer for a tree that is none of the six.
