@@ -11,7 +11,8 @@ What the owner has told us about how Prodty should look, feel and behave. Every 
 - The bar at the bottom looks unpolished.
 - Magical places must feel mystic. The first close-up tree (brown oak, wooden tags) was "a little pasty / empty / not immersive"; they want "a more mystic feel" and more kinds of tree.
 - "Less of that halloween vibe": less orange and less red. They like "the adventurism"; the Sleeping Stag (a giant whose antlers are the tree) is their favourite.
-- A different style of tree for each category.
+- A different style of tree for each category. They want all of the painted ones in: Sleeping Stag, Turtle Island, Library Tree, Waterfall Tree, Sky Harbour, Song Tree.
+- When they like several things, find the way to have them all instead of asking them to choose. (The stag: dawn by day, blue hour by night.)
 - They love the pinboard and how the board looks: aged parchment, a fantasy map, drawn in ink.
 - An empty background is "too blank". A place always has something in it.
 - On a phone, screens must feel "open": nothing cut off at the top or bottom.

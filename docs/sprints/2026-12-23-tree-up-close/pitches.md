@@ -61,3 +61,5 @@
 The owner on the first paintings: likes "the adventurism"; "less of that halloween vibe", "too much orange", "less red"; the Sleeping Stag is their favourite; "different style trees for each category"; notes in the tree are boards you can work with, with a preview, and things on the same board hang in a similar area. Asked for the stag expanded and at least five other, less Halloween, options.
 
 Painted (`mystic/`): 4 Stag at blue hour and 5 Stag at dawn (work), 6 Turtle Island (home), 7 Library Tree (school), 8 Waterfall Tree (health), 9 Sky Harbour (travel and someday), 10 Song Tree (music). Notes are small parchment boards with a glimpse of what is on them, a large one with its smaller ones tied around it. About 27 of the sprint's 80 credits spent so far.
+
+The owner: "those are all beautiful, I want to incorporate all of those as different trees! why do I have to choose". So: all six trees, one per part of life, and the stag has both times of day. Next: a clickable mockup of the stag at both sizes, 20 notes, both times of day, for their approval.
