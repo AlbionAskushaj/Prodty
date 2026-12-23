@@ -9,6 +9,7 @@ What the owner has told us about how Prodty should look, feel and behave. Every 
 - Scenes are really lit: glow, gradients and inked light and shadow, all of them. The old "matte" rule is gone.
 - On a wide screen the camp is one wide place filling the window. "I just dont want it to feel empty": lots to do and see, filled with life.
 - The bar at the bottom looks unpolished.
+- Magical places must feel mystic. The first close-up tree (brown oak, wooden tags) was "a little pasty / empty / not immersive"; they want "a more mystic feel" and more kinds of tree.
 - They love the pinboard and how the board looks: aged parchment, a fantasy map, drawn in ink.
 - An empty background is "too blank". A place always has something in it.
 - On a phone, screens must feel "open": nothing cut off at the top or bottom.

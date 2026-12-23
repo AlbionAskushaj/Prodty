@@ -49,3 +49,7 @@
 - **A. In the boughs.** Each bough is a group; it stays exactly as you left it.
 - **B. He hands you his head.** You carry the light; what you light matters. The bold one.
 - **C. Into his hand.** One leaf at a time in Taper's open palm: up, fire or home. Finished things sleep under the grass.
+
+# The owner's choice
+
+"Build A with the lantern", then paused before anything was built: the drawing feels "a little pasty / empty / not immersive", they were "hoping for a more mystic feel", and want A expanded in a more mystic way with more kinds of trees. What A does (boughs are groups, the lantern marks what matters) was not criticised. Its look needs a new mockup and their approval before any building.
