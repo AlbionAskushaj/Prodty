@@ -10,7 +10,7 @@ import { Board } from './board/Board'
 import { flyEmber } from './lib/ember'
 import { chime, setSoundEnabled, startMusic, swell } from './lib/sound'
 import { CUP_LINE, QUIET_DAYS, greeting } from './state/greeting'
-import { applyActions, changedElsewhere, closedTasks, cupSetOut, daysLit, daysQuiet, ensureBoard, hangAt, hangTasks, loadState, logEvent, nameFamily, resetAll, saveState, tieTo, visibleTasks, wokenAt } from './state/store'
+import { applyActions, changedElsewhere, closedTasks, cupSetOut, daysLit, daysQuiet, ensureBoard, hangAt, hangTasks, loadState, logEvent, mark, nameFamily, resetAll, saveState, tieTo, visibleTasks, wokenAt } from './state/store'
 import type { AppState } from './state/types'
 import type { Size, Spot } from './tree/types'
 import { placesFor } from './tree/which'
@@ -299,6 +299,8 @@ export default function App() {
             onTie={tie}
             onName={(id, name) => setState((s) => nameFamily(s, id, name))}
             onBusy={onBusy}
+            onMark={(id) => setState((s) => mark(s, id))}
+            onSay={say}
           />
         </div>
       ) : (

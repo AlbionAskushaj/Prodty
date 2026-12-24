@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import type { Task } from '../state/types'
 import { Glimpse, wrapLines } from './Glimpse'
+import { MattersSign } from './Lantern'
 import type { BoardHandlers } from './pointing'
 import { Rope, tiedTo } from './Rope'
 import { PARCH, parchUrl } from './stag'
@@ -30,6 +31,13 @@ function Paper({ sheet, light, w, h }: { sheet: Sheet; light: Light; w: number; 
       ))}
     </>
   )
+}
+
+/** Gold laid into the parchment itself, to its torn edges, on a board that matters. */
+function GoldWash({ sheet, light, w, h }: { sheet: Sheet; light: Light; w: number; h: number }) {
+  const out = PARCH[sheet].pad * w
+  const mask = `url(${parchUrl(sheet, light)})`
+  return <span className="gold-wash" style={{ left: -out, top: -out, width: w + out * 2, height: h + out * 2, maskImage: mask, WebkitMaskImage: mask }} aria-hidden="true" />
 }
 
 /** The rope above a knot: up to its bough, or to the board it is tied beneath. */
@@ -145,7 +153,7 @@ export function Hanging({ hung, host, task, look, light, size, scale, order, awa
   } as CSSProperties
 
   return (
-    <div data-hang={task.id} className={`hang${host ? ' tied' : ''}${onTucked ? ' gilded' : ''}${lowering ? ' lowering' : ''}`}>
+    <div data-hang={task.id} className={`hang${host ? ' tied' : ''}${task.matters ? ' matters' : ''}${onTucked ? ' gilded' : ''}${lowering ? ' lowering' : ''}`}>
       <Ropes hung={hung} host={host} size={size} />
       {/* In the hand, its rope comes loose and trails. */}
       <svg className="ropes trail" style={{ left: hung.x, top: hung.y }} width="1" height="1" fill="none" strokeLinecap="round" aria-hidden="true">
@@ -166,6 +174,7 @@ export function Hanging({ hung, host, task, look, light, size, scale, order, awa
         <span className={`sway${away ? ' away' : ''}`} style={swing}>
           {onTucked && <span className="halo" aria-hidden="true" />}
           <Paper sheet={sheet} light={light} w={w} h={h} />
+          {task.matters && <GoldWash sheet={sheet} light={light} w={w} h={h} />}
           <span className={`writing${bare ? ' bare' : ''}`} style={{ left: paper.left * w, width, top, height: room, fontSize: type, lineHeight: big ? 1.04 : 1 }}>
             <span className="title" style={{ WebkitLineClamp: most }}>
               {task.title}
@@ -186,7 +195,9 @@ export function Hanging({ hung, host, task, look, light, size, scale, order, awa
             [4, 96, 18, 82, -3, 60, 102].map((x, i) => (
               <i key={x} className="gild-spark" style={{ left: `${x}%`, top: `${[30, 24, 97, 92, 68, 101, 60][i]}%`, animationDelay: `${-i * 0.63}s` }} aria-hidden="true" />
             ))}
+          {task.matters && <MattersSign style={{ width: 27 / scale, height: 27 / scale, right: -7 / scale, top: h * 0.2 - 12 / scale }} />}
         </span>
+        {task.matters && <span className="said">, matters</span>}
       </button>
       {children}
     </div>

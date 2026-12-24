@@ -477,6 +477,155 @@ async function hardCases(h, browser, size) {
   }
 }
 
+/** His lantern: taken, carried to what matters, given back. */
+async function lanternSection(h, browser, size) {
+  const { newPage, openTree, expect, out, savedState } = h
+  const { tag } = size
+  const touch = !!size.hasTouch
+  const { context, page, errors } = await newPage(browser, size, [five])
+  await openTree(page)
+  await page.waitForTimeout(900)
+  const cdp = touch ? await context.newCDPSession(page) : null
+  const press = async (locator) => {
+    if (touch) await locator.tap()
+    else await locator.click()
+    await page.waitForTimeout(350)
+  }
+  const said = (words) => page.waitForFunction((w) => (document.querySelector('.dialogue p')?.textContent ?? '').includes(w), words, { timeout: 6000 }).then(() => true, () => false)
+  const board = (id) => page.locator(`.leaf-tag[data-task="${id}"]`)
+  const matters = async (id) => !!(await savedState(page)).tasks.find((t) => t.id === id).matters
+  const carried = () => page.locator('.lantern-held').count()
+  const lantern = () => page.locator('.lantern-held').evaluate((el) => { const m = new DOMMatrix(getComputedStyle(el).transform); return { x: m.m41, y: m.m42 } })
+  const quiet = async () => (await page.locator('.tree-view').count()) === 1 && (await page.locator('.closer, .drag-layer').count()) === 0
+  const take = page.getByRole('button', { name: 'Take Bill’s lantern' })
+
+  expect(tag, 'the first tree with enough on it has him mention the lantern', await said('borrow my lantern'))
+  await page.reload()
+  await openTree(page)
+  await page.waitForTimeout(1500)
+  expect(tag, 'and only that once', !((await page.locator('.dialogue p').textContent()) ?? '').includes('lantern'))
+
+  const reach = await take.evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    const x = r.x + r.width / 2
+    const y = r.y + r.height / 2
+    return { w: r.width, h: r.height, hit: [[0, 0], [-20, 0], [20, 0], [0, -20], [0, 20]].every(([dx, dy]) => el.contains(document.elementFromPoint(x + dx, y + dy))) }
+  })
+  expect(tag, 'his lantern can be pressed, 44 px and more', reach.w >= 44 && reach.h >= 44 && reach.hit, reach)
+  await press(take)
+  expect(tag, 'taking it darkens his lamp and he says so', (await carried()) === 1 && (await page.locator('.tree-place[data-carried]').count()) === 1 && (await said('Mind the glass')))
+
+  const before = await lantern()
+  await press(board('m0'))
+  expect(tag, 'a press on a board marks it, and only that', (await matters('m0')) && (await quiet()) && (await page.locator('.board').count()) === 0)
+  expect(tag, 'it is gold, with a drawn sign, and says "matters"', (await page.locator('[data-hang="m0"].matters .gold-wash').count()) === 1 && (await page.locator('[data-hang="m0"] .matters-sign').count()) === 1 && /matters/.test(await board('m0').textContent()))
+  await page.waitForTimeout(900)
+  const now = await lantern()
+  const at = await board('m0').boundingBox()
+  expect(tag, touch ? 'the lantern floats to what was touched' : 'the lantern follows the mouse', Math.hypot(now.x - (at.x + at.width / 2), now.y - (at.y + at.height)) < 170 && Math.hypot(now.x - before.x, now.y - before.y) > 20, { before, now, at })
+  await page.screenshot({ path: `${out}/${tag}-tree-lantern.png` })
+  await press(board('m0'))
+  expect(tag, 'a second press takes the mark off', !(await matters('m0')))
+  await press(board('m0'))
+
+  // No closer look, no drag.
+  const b = await board('m1').boundingBox()
+  const mid = { x: b.x + b.width / 2, y: b.y + b.height * 0.6 }
+  if (touch) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [mid] })
+    await page.waitForTimeout(600)
+    const held = await quiet()
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    expect(tag, 'holding a board while carrying does not swing it up', held)
+    await page.evaluate(() => (document.querySelector('.tp-view').scrollTop = 0))
+    await page.waitForTimeout(300)
+    const top = () => page.evaluate(() => document.querySelector('.tp-view').scrollTop)
+    const was = await (async () => { await page.evaluate(() => (document.querySelector('.tp-view').scrollTop = 500)); await page.waitForTimeout(300); return top() })()
+    const c = await board('m2').boundingBox()
+    const from = { x: c.x + c.width / 2, y: c.y + c.height * 0.6 }
+    const marked = await matters('m2')
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] })
+    for (let i = 1; i <= 8; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from.x, y: from.y + i * 25 }] })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await page.waitForTimeout(600)
+    expect(tag, 'a swipe from a board still scrolls, and marks nothing', Math.abs((await top()) - was) > 60 && (await matters('m2')) === marked, { was, now: await top() })
+  } else {
+    await page.mouse.move(mid.x, mid.y, { steps: 4 })
+    await page.waitForTimeout(600)
+    const rested = await quiet()
+    await page.mouse.down()
+    await page.mouse.move(mid.x + 80, mid.y + 40, { steps: 6 })
+    const dragged = await quiet()
+    await page.mouse.up()
+    expect(tag, 'neither resting on a board nor pulling it does anything while carrying', rested && dragged)
+  }
+
+  // The keyboard's way, and Escape.
+  const was = await matters('m3')
+  await board('m3').focus()
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(400)
+  expect(tag, 'Enter on a board marks it', (await matters('m3')) === !was && (await quiet()))
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(900)
+  expect(tag, 'Escape gives it back, and he has a line for this place', (await carried()) === 0 && (await page.locator('.tree-place[data-carried]').count()) === 0 && (await said('reading by guesswork')))
+
+  await press(take)
+  await press(page.locator('.his-lantern .him'))
+  await page.waitForTimeout(700)
+  expect(tag, 'touching Bill gives it back too', (await carried()) === 0)
+
+  // Gold up close.
+  const gold = await board('m0').boundingBox()
+  if (touch) {
+    await board('m0').scrollIntoViewIfNeeded()
+    const g = await board('m0').boundingBox()
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: g.x + g.width / 2, y: g.y + g.height * 0.6 }] })
+    await page.waitForSelector('.closer', { timeout: 3000 })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  } else {
+    await page.mouse.move(2, 2)
+    await page.mouse.move(gold.x + gold.width / 2, gold.y + gold.height * 0.6, { steps: 4 })
+    await page.waitForSelector('.closer', { timeout: 3000 })
+  }
+  await page.waitForTimeout(800)
+  expect(tag, 'up close it is gold too, with the sign', (await page.locator('.closer.matters .matters-sign').count()) === 1)
+  await page.screenshot({ path: `${out}/${tag}-tree-gold-closer.png` })
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(600)
+
+  // Asked to keep still, it is simply there.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await press(take)
+  const a = await lantern()
+  await page.waitForTimeout(300)
+  const z = await lantern()
+  expect(tag, 'with reduced motion it does not float', Math.hypot(a.x - z.x, a.y - z.y) < 1, { a, z })
+  // Leaving gives it back; the camp shows a golden leaf.
+  await press(page.locator('.camp-sign'))
+  await page.waitForTimeout(1500)
+  expect(tag, 'leaving the tree gives it back, with the line for the place', (await carried()) === 0 && (await said('reading by guesswork')))
+  expect(tag, 'the camp shows a golden leaf on that tree', (await page.locator('.v-leaf.v-gold .matters-sign').count()) >= 1)
+  await page.screenshot({ path: `${out}/${tag}-camp-gold.png` })
+  expect(tag, 'no page errors with the lantern', errors.length === 0, errors)
+  await context.close()
+
+  // Every place's lamp can be reached.
+  for (const name of ['Work', 'Home', 'School', 'Health', 'Travel', 'Music']) {
+    const t = await newPage(browser, size, [once(`board-check-lamp-${name}`, `(state) => { state.trees[0].name = '${name}' }`)])
+    await openTree(t.page)
+    await t.page.waitForTimeout(700)
+    const box = await t.page.getByRole('button', { name: 'Take Bill’s lantern' }).boundingBox()
+    const at = [box.x + box.width / 2, box.y + box.height / 2]
+    if (size.hasTouch) await t.page.touchscreen.tap(...at)
+    else await t.page.mouse.click(...at)
+    await t.page.waitForTimeout(500)
+    expect(tag, `${name}: a press on his lamp takes it`, box.width >= 44 && (await t.page.locator('.lantern-held').count()) === 1, { box, at })
+    await t.page.screenshot({ path: `${out}/${tag}-tree-lamp-${name}.png` })
+    await t.context.close()
+  }
+}
+
 function treeSection(h) {
   const { newPage, openTree, openLeaf, expect, out, emptySpot, tapAt, doubleTap, chooseTool, thingsOnScreen, savedState } = h
 
@@ -692,6 +841,7 @@ function treeSection(h) {
     }
 
     await handSection(h, browser, size)
+    await lanternSection(h, browser, size)
 
     // ---- nothing open: he says so ----
     {

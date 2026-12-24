@@ -487,6 +487,162 @@ button.name-tag::after {
   background: #fff5d6;
 }
 
+/* ---- what matters: gold ---- */
+
+/* Said to a screen reader, not drawn. */
+.said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.hang.matters .paper {
+  filter: drop-shadow(0 0 1.5px #6a3c00) drop-shadow(0 0 3px #ffd21f) drop-shadow(0 0 13px rgba(255, 190, 20, 0.95));
+}
+
+.gold-wash {
+  position: absolute;
+  background: linear-gradient(148deg, #ffd92e 20%, #fff08a 40%, #ffd21f 58%, #f2b90c);
+  mask-size: 100% 100%;
+  -webkit-mask-size: 100% 100%;
+  opacity: 0.66;
+  pointer-events: none;
+}
+
+.matters-sign {
+  position: absolute;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 2px rgba(3, 14, 22, 0.55));
+}
+
+.closer .matters-sign {
+  z-index: 2;
+}
+
+.closer.matters .tall-paper {
+  filter: sepia(0.7) saturate(3) hue-rotate(6deg) drop-shadow(0 0 2px #6a3c00) drop-shadow(0 0 4px #ffd21f) drop-shadow(0 0 18px rgba(255, 190, 20, 0.9));
+}
+
+/* ---- his lantern ---- */
+
+.lantern-veil {
+  position: absolute;
+  left: 0;
+  top: 0;
+  background: #031420;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.8s;
+}
+
+.lantern-veil.on {
+  opacity: 0.32;
+}
+
+[data-light='dawn'] .lantern-veil.on {
+  opacity: 0.13;
+}
+
+.his-lantern button {
+  position: absolute;
+  z-index: 3;
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.lamp-hint {
+  position: absolute;
+  inset: -45%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 244, 190, 0.95), rgba(255, 214, 100, 0.45) 45%, transparent);
+  mix-blend-mode: screen;
+  opacity: 0.2;
+  animation: lamp-breathe 2.6s ease-in-out infinite alternate;
+}
+
+@keyframes lamp-breathe {
+  from {
+    opacity: 0.1;
+  }
+  to {
+    opacity: 0.4;
+  }
+}
+
+.lamp:hover .lamp-hint,
+.lamp:focus-visible .lamp-hint {
+  opacity: 1;
+  animation: none;
+}
+
+.his-lantern button:focus-visible {
+  outline: 3px solid #ffd070;
+  outline-offset: 2px;
+}
+
+.lantern-held,
+.lantern-pool {
+  position: fixed;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+
+.lantern-held {
+  z-index: 45;
+}
+
+.lantern-held img,
+.lantern-glow {
+  position: absolute;
+  max-width: none;
+}
+
+.lantern-glow {
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 244, 196, 0.95), rgba(255, 222, 130, 0.5) 34%, rgba(246, 200, 100, 0.16) 66%, transparent);
+  opacity: 0.5;
+  animation: lamp-flicker 2.1s ease-in-out infinite alternate;
+}
+
+.lantern-glow.near {
+  mix-blend-mode: screen;
+}
+
+.lantern-held .lantern-flicker {
+  filter: brightness(1.7) saturate(0.6);
+  opacity: 0.9;
+}
+
+@keyframes lamp-flicker {
+  to {
+    opacity: 0.68;
+  }
+}
+
+/* The wood and the boards near it warm up; nothing further off is touched. */
+.lantern-pool {
+  z-index: 35;
+  width: 620px;
+  height: 620px;
+  margin: -310px 0 0 -310px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 226, 150, 0.4), rgba(246, 200, 110, 0.24) 30%, rgba(214, 170, 90, 0.1) 62%, transparent);
+  mix-blend-mode: screen;
+}
+
+.lantern-pool.phone {
+  width: 330px;
+  height: 330px;
+  margin: -165px 0 0 -165px;
+}
+
 /* ---- finished: gilded for a moment, then down into the hollow ---- */
 
 .hang.gilded .paper {
@@ -906,6 +1062,13 @@ button.name-tag::after {
   }
   .trail {
     rotate: none;
+  }
+  .lamp-hint,
+  .lantern-glow {
+    animation: none;
+  }
+  .lantern-veil {
+    transition: none;
   }
   .hang.wants .leaf-tag {
     translate: none;

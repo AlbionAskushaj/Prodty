@@ -18,13 +18,16 @@ import { Hanging, Ropes } from '../tree/Hanging'
 import type { Look } from '../tree/Hanging'
 import { Bundle, HollowTag, ParchmentList, placed } from '../tree/Hollow'
 import { layout, tieAt } from '../tree/layout'
+import { AtHisPlace, BACK_LINES, HINT_LINE, InHand, TAKE_LINE, tellOnce } from '../tree/Lantern'
 import { NameTag } from '../tree/NameTag'
 import { TieMenu } from '../tree/TieMenu'
 import { Place, useSize } from '../tree/Place'
 import type { ToScreen } from '../tree/Place'
+import { FLAMES } from '../tree/places'
 import type { PlaceName } from '../tree/places'
 import { PARCH, parchUrl } from '../tree/stag'
 import { usePointing } from '../tree/pointing'
+import type { BoardHandlers } from '../tree/pointing'
 import { tick } from '../tree/tick'
 import type { Hung, Light, Scene, Sheet, Size, Spot } from '../tree/types'
 import { SignBoard } from './Icons'
@@ -49,6 +52,9 @@ interface TreeViewProps {
   onName: (taskId: string, name: string) => void
   /** A board is in the hand or a name is being written: the tree is not to be taken away just now. */
   onBusy: (busy: boolean) => void
+  /** A press on a board while his lantern is held. */
+  onMark: (taskId: string) => void
+  onSay: (line: string) => void
 }
 
 /** Finished this recently, a board is still here to be seen going. */
@@ -163,7 +169,7 @@ function EmptySheet({ at, scene, light, size, scale, wizardName }: { at: Hung; s
   )
 }
 
-export function TreeView({ tree, place, tasks, closed, wizardName, onBack, onOpenLeaf, onHang, onHangAt, onTie, onName, onBusy }: TreeViewProps) {
+export function TreeView({ tree, place, tasks, closed, wizardName, onBack, onOpenLeaf, onHang, onHangAt, onTie, onName, onBusy, onMark, onSay }: TreeViewProps) {
   const size = useSize()
   const light = useLight()
   const root = useRef<HTMLDivElement>(null)
@@ -400,6 +406,33 @@ export function TreeView({ tree, place, tasks, closed, wizardName, onBack, onOpe
     )
   }
 
+  // ---- his lantern ----
+  const [lantern, setLantern] = useState<{ lamp: HTMLElement; byMouse: boolean; returning: boolean } | null>(null)
+  const takeLantern = (lamp: HTMLElement, byMouse: boolean) => {
+    sendHome()
+    setLantern({ lamp, byMouse, returning: false })
+    onSay(TAKE_LINE)
+  }
+  const giveLantern = () => setLantern((held) => held && { ...held, returning: true })
+  const holding = !!lantern && !lantern.returning
+  // Escape gives it back, unless it is closing something else.
+  const covered = !!menu
+  useEffect(() => {
+    if (!holding) return
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !covered && !document.querySelector('.list-veil')) giveLantern()
+    }
+    document.addEventListener('keydown', key)
+    return () => document.removeEventListener('keydown', key)
+  }, [holding, covered])
+  // He mentions it once, the first time there is something to tell apart.
+  const openCount = shown.filter((t) => t.status === 'open').length
+  useEffect(() => {
+    if (ready && tellOnce(openCount, localStorage)) onSay(HINT_LINE)
+  }, [ready, openCount])
+  /** With the lantern in hand a board is only marked: no closer look, no drag, no opening. */
+  const marking = (id: string): BoardHandlers => ({ onClick: () => onMark(id), onPointerMove: () => {}, onPointerLeave: () => {}, onPointerDown: () => {} })
+
   // ---- the parchment lists ----
   const [list, setList] = useState<'hollow' | 'rest' | null>(null)
   const openList = (which: 'hollow' | 'rest') => {
@@ -410,10 +443,16 @@ export function TreeView({ tree, place, tasks, closed, wizardName, onBack, onOpe
   const nearTask = near ? byId.get(near.id) : undefined
   const nearHung = near ? places.get(near.id) : undefined
 
+  /** Walking back to camp with his lantern gives it to him, with the line for this place. */
+  const leave = () => {
+    if (lantern) onSay(BACK_LINES[place])
+    onBack()
+  }
+
   const front = (
     <>
       <header className="tree-header">
-        <button type="button" className="tree-sign camp-sign" onClick={onBack} aria-label="Back to the camp">
+        <button type="button" className="tree-sign camp-sign" onClick={leave} aria-label="Back to the camp">
           <ArrowBoard />
           <span>Camp</span>
         </button>
@@ -427,7 +466,9 @@ export function TreeView({ tree, place, tasks, closed, wizardName, onBack, onOpe
 
   return (
     <div className="tree-view" ref={root} data-light={light} onContextMenu={(e) => e.preventDefault()}>
-      <Place place={place} size={size} light={light} front={front} onView={onView}>
+      <Place place={place} size={size} light={light} carried={!!lantern} front={front} onView={onView}>
+        {/* The wood dims a little under the boards, so that his light tells. */}
+        <div className={`lantern-veil${holding ? ' on' : ''}`} style={{ width: scene.w, height: scene.h }} aria-hidden="true" />
         <div className="boards" ref={boards} style={{ width: scene.w, height: scene.h }}>
           {ready && shown.map((task, i) => {
             const h = places.get(task.id)
@@ -444,10 +485,10 @@ export function TreeView({ tree, place, tasks, closed, wizardName, onBack, onOpe
                 scale={scale}
                 order={i}
                 away={near?.id === task.id}
-                handlers={pointing.handlers(task.id)}
+                handlers={lantern ? marking(task.id) : pointing.handlers(task.id)}
                 onMenu={(from) => {
                   // Nothing to offer: no menu.
-                  if (!hostsFor(task.id).length && !isTied(task.id)) return
+                  if (lantern || (!hostsFor(task.id).length && !isTied(task.id))) return
                   sendHome()
                   setMenu({ id: task.id, from })
                 }}
@@ -466,7 +507,27 @@ export function TreeView({ tree, place, tasks, closed, wizardName, onBack, onOpe
             <HollowTag size={size} scale={scale} nooks={nooks} onOpen={() => openList('hollow')} />
           </div>
         )}
+        <AtHisPlace
+          flame={FLAMES[place][size]}
+          size={size}
+          scale={scale}
+          carried={holding}
+          onTake={takeLantern}
+          onGive={giveLantern}
+        />
       </Place>
+      {lantern && (
+        <InHand
+          size={size}
+          lamp={lantern.lamp}
+          byMouse={lantern.byMouse}
+          returning={lantern.returning}
+          onHome={() => {
+            setLantern(null)
+            onSay(BACK_LINES[place])
+          }}
+        />
+      )}
       {near && nearTask && nearHung && (
         <Closer
           key={near.id}

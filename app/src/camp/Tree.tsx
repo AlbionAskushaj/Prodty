@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { CSSProperties } from 'react'
 import camp from '../data/camp.json'
 import { doneCount, visibleTasks } from '../state/store'
+import { MattersSign } from '../tree/Lantern'
 import type { AppState, Task, Tree } from '../state/types'
 import { onTheTree } from './light'
 import type { Kind, LayoutName } from './light'
@@ -77,6 +78,16 @@ export function shapeOf(state: AppState, tree: Tree, kind: Kind): TreeShape {
   }
 }
 
+const isGold = (task: Task) => task.status === 'open' && !!task.matters
+
+/** A tree with something that matters on it shows it, even when there are more leaves than places. */
+function withGold(chosen: Task[], all: Task[]): Task[] {
+  const gold = all.find(isGold)
+  if (!gold || chosen.some(isGold)) return chosen
+  const last = chosen.map((t) => t.status).lastIndexOf('open')
+  return last < 0 ? chosen : chosen.map((t, i) => (i === last ? gold : t))
+}
+
 export type TreePlan = (typeof camp.layouts)[LayoutName]['trees'][Kind]
 
 interface ValleyTreeProps {
@@ -98,7 +109,8 @@ export function ValleyTree({ shape, layout, plan, dark, onOpen }: ValleyTreeProp
   const top = Math.min(box.y, ...plan.crowns.map((c) => c.y))
   const right = Math.max(box.x + box.w, ...plan.crowns.map((c) => c.x + c.w))
   const bottom = box.y + box.h
-  const leaves = onTheTree(shape.tasks, plan.leaves.length).map((task, i) => ({ task, place: plan.leaves[i], i }))
+  const leaves = withGold(onTheTree(shape.tasks, plan.leaves.length), shape.tasks).map((task, i) => ({ task, place: plan.leaves[i], i }))
+  const golden = leaves.some(({ task }) => isGold(task))
   const size = camp.layouts[layout].leaf * 1.1
 
   return (
@@ -117,7 +129,7 @@ export function ValleyTree({ shape, layout, plan, dark, onOpen }: ValleyTreeProp
         } as CSSProperties
       }
       onClick={onOpen}
-      aria-label={`${tree.name} tree, ${open} open`}
+      aria-label={`${tree.name} tree, ${open} open${golden ? ', a golden leaf' : ''}`}
     >
       <span className="v-touch" />
       <span className="v-still" style={put(box, left, top)}>
@@ -148,7 +160,7 @@ export function ValleyTree({ shape, layout, plan, dark, onOpen }: ValleyTreeProp
                 <span
                   key={task.id}
                   data-task={task.id}
-                  className={`${done ? 'v-blossom' : 'v-leaf'} ${
+                  className={`${done ? 'v-blossom' : 'v-leaf'} ${isGold(task) ? 'v-gold ' : ''}${
                     isNew(done ? (task.closedAt ?? '') : task.createdAt) ? 'v-fresh' : ''
                   }`}
                   style={{
@@ -164,6 +176,7 @@ export function ValleyTree({ shape, layout, plan, dark, onOpen }: ValleyTreeProp
                     draggable={false}
                     style={{ rotate: `${turn}deg` }}
                   />
+                  {isGold(task) && <MattersSign />}
                 </span>
               )
             })}

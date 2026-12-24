@@ -8,6 +8,7 @@ import { createPortal } from 'react-dom'
 import type { Task } from '../state/types'
 import { CardsPicture, InkPicture, TickBox } from './Glimpse'
 import type { Look } from './Hanging'
+import { MattersSign } from './Lantern'
 import { LOOP, Rope } from './Rope'
 import { PARCH, parchUrl } from './stag'
 import type { Light, Sheet, Size } from './types'
@@ -172,7 +173,7 @@ export function Closer({ task, look, light, size, sheet, from, leaving, trouble,
       <div className={`closer-veil${leaving ? ' leaving' : ''}`} />
       <div
         ref={root}
-        className={`closer${leaving ? ' leaving' : ''}`}
+        className={`closer${leaving ? ' leaving' : ''}${task.matters ? ' matters' : ''}`}
         data-light={light}
         style={{ left: place?.left ?? 0, top: place?.top ?? 0, width, minHeight: (width * 228) / 430, visibility: place ? 'visible' : 'hidden' }}
         onClickCapture={(e) => {
@@ -187,6 +188,8 @@ export function Closer({ task, look, light, size, sheet, from, leaving, trouble,
           <Rope d={LOOP} width={4.5} />
         </svg>
         <TallPaper sheet={sheet} light={light} width={width} />
+        {task.matters && <MattersSign style={{ width: 44, height: 44, right: width * 0.03, top: rod - 16 }} />}
+        {task.matters && <span className="said">matters</span>}
         <div className="closer-writing" style={{ marginLeft: width * 0.12, width: width * 0.77, paddingTop: rod + 12, paddingBottom: width * 0.15, maxHeight: window.innerHeight - (wide ? 140 : 170) }}>
           <Face task={task} look={look} width={width * 0.77} onTick={onTick} />
           {trouble && (
