@@ -218,7 +218,8 @@ export default function App() {
   function tie(id: string, host: string, size: Size, moves?: Record<string, Spot>) {
     if (tieTo(stateRef.current, id, host, size, moves) === stateRef.current) return
     setState((s) => tieTo(s, id, host, size, moves))
-    if (ties.current++ % 3 === 0) say(pick(TIED))
+    // Not over a question he is waiting to have answered.
+    if (!stateRef.current.pending && ties.current++ % 3 === 0) say(pick(TIED))
   }
 
   // Tapping a leaf is plain code: no thinking needed, and it works offline. Resolves once the ember lands.
@@ -300,7 +301,8 @@ export default function App() {
             onName={(id, name) => setState((s) => nameFamily(s, id, name))}
             onBusy={onBusy}
             onMark={(id) => setState((s) => mark(s, id))}
-            onSay={say}
+            onSay={(line) => !stateRef.current.pending && say(line)}
+            questioned={!!state.pending}
           />
         </div>
       ) : (

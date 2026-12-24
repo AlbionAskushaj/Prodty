@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { CSSProperties } from 'react'
 import camp from '../data/camp.json'
 import { doneCount, visibleTasks } from '../state/store'
-import { MattersSign } from '../tree/Lantern'
+import { Gilt, MattersSign } from '../tree/Lantern'
 import type { AppState, Task, Tree } from '../state/types'
 import { onTheTree } from './light'
 import type { Kind, LayoutName } from './light'
@@ -176,6 +176,7 @@ export function ValleyTree({ shape, layout, plan, dark, onOpen }: ValleyTreeProp
                     draggable={false}
                     style={{ rotate: `${turn}deg` }}
                   />
+                  {isGold(task) && <Gilt />}
                   {isGold(task) && <MattersSign />}
                 </span>
               )

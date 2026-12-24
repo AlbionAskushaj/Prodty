@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { hangAt, initialState, tieTo } from '../state/store'
 import type { AppState, Task } from '../state/types'
 import { dropAt, layout, solid, tieAt } from './layout'
-import { HOLLOWS, PLACE_NAMES, PLACES } from './places'
+import { BUNDLES, HOLLOWS, PLACE_NAMES, PLACES } from './places'
 import type { Box, Hung, Size, Spot } from './types'
 
 const task = (i: number): Task => ({ id: `task-${i}`, treeId: 't', title: `Task ${i}`, createdAt: new Date(2026, 0, 1, 0, i).toISOString(), status: 'open' })
@@ -148,6 +148,37 @@ describe('dropping one board on another', () => {
     far.sort((x, y) => x - y)
     rows.push(`${place} ${size} ${was.hung.length} (full): tied ${took}/${6 * (was.hung.length - 1)}, max ${Math.round(far[far.length - 1] ?? 0)}; branch drops ${open}, slowest ${onBranch.toFixed(1)} ms`)
   }, 60_000)
+
+  // A group carried across a full tree must never stop the screen. The finger's answer is asked at every
+  // move and the other on letting go; the limits here leave a slow machine five times what they take.
+  it.each(EVERY)('never holds the finger up on the %s, %s', (place, size) => {
+    let moving = 0
+    let letting = 0
+    for (const n of [14, 16, 24]) {
+      for (const group of [1, 3, 4, 6]) {
+        const plain = tree(place, size, n)
+        const tasks = plain.tasks.map((t, i) => (i > 0 && i < group ? { ...t, tied: `task-${i === 1 ? 0 : i - 1 - ((i - 1) % 2)}`, spots: undefined } : t))
+        const hung = layout(tasks, plain.scene, size, big).hung
+        // As the screen asks it, with the bundle's place kept clear too.
+        const scene = { ...plain.scene, keepClear: [...plain.scene.keepClear, BUNDLES[place][size]] }
+        const points = hung.filter((h) => h.id !== 'task-0').map((h) => centre(h, size))
+        for (let x = 60; x < scene.w; x += scene.w / 6) for (let y = 120; y < scene.h - 150; y += scene.h / 6) points.push([Math.round(x), Math.round(y)])
+        const shown = [...hung]
+        for (const at of points) {
+          const a = performance.now()
+          dropAt(tasks, scene, size, big, 'task-0', at, shown, true)
+          const b = performance.now()
+          dropAt(tasks, scene, size, big, 'task-0', at, shown)
+          const c = performance.now()
+          moving = Math.max(moving, b - a)
+          letting = Math.max(letting, c - b)
+        }
+      }
+    }
+    rows.push(`${place} ${size} carried: worst while moving ${moving.toFixed(1)} ms, on letting go ${letting.toFixed(1)} ms`)
+    expect(moving).toBeLessThan(40)
+    expect(letting).toBeLessThan(300)
+  }, 120_000)
 
   // The measurements, to read with --disableConsoleIntercept.
   it('prints the table', () => console.log(rows.join('\n')))

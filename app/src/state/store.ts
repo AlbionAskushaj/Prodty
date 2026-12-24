@@ -2,7 +2,7 @@ import { resetBoards } from '../board/reset'
 import { dropPeeks } from '../board/storage'
 import type { Action } from '../brain/types'
 import type { Size, Spot } from '../tree/types'
-import type { AppState, LogEvent, Task, Tree, TreeColor } from './types'
+import type { AppState, LogEvent, Task, Tree, Was, TreeColor } from './types'
 
 const STATE_KEY = 'prodty.state.v1'
 const LOG_KEY = 'prodty.log.v1'
@@ -65,12 +65,16 @@ export function saveState(state: AppState): void {
   }
 }
 
+/** Set once the wizard has offered his lantern. */
+export const TOLD_KEY = 'prodty.lantern.told'
+
 export function resetAll(): void {
   // Read the board ids before the state goes, since they are the only way to find the boards.
   resetBoards(loadState().tasks.flatMap((t) => (t.boardId ? [t.boardId] : [])))
   try {
     localStorage.removeItem(STATE_KEY)
     localStorage.removeItem(LOG_KEY)
+    localStorage.removeItem(TOLD_KEY)
   } catch {
     // See loadState.
   }
@@ -202,7 +206,7 @@ export function tieTo(state: AppState, id: string, host: string, size?: Size, mo
   if (along.has(host)) return state
   // A family's name stays with its board, unseen while that board is not the head, so that untying gives it back.
   const tasks = state.tasks.map((t) => {
-    if (t.id === id) return changed(t, { tied: host, spots: undefined })
+    if (t.id === id) return changed(t, { tied: host, tiedAt: new Date().toISOString(), spots: undefined })
     return along.has(t.id) ? changed(t, { spots: undefined }) : t
   })
   return { ...state, tasks: size && moves ? moved(tasks, task.treeId, size, moves) : tasks }
@@ -231,7 +235,21 @@ function familyOf(tasks: Task[], head: Task): Task[] {
 /** The name the family a task is in goes by: its head's own, or else one brought by a board tied into it. */
 export function familyName(tasks: Task[], id: string): string | undefined {
   const head = headOf(tasks, id)
-  return head ? familyOf(tasks, head).find((t) => t.family)?.family : undefined
+  if (!head || head.family) return head?.family
+  // Nearest the head first, and of those equally near, the one that has been there longest.
+  const depth = (task: Task) => {
+    const seen = new Set<string>()
+    let at: Task | undefined = task
+    while (at && at.id !== head.id && !seen.has(at.id)) {
+      seen.add(at.id)
+      at = hostOf(tasks, at)
+    }
+    return seen.size
+  }
+  const since = (task: Task) => task.tiedAt ?? task.createdAt
+  return familyOf(tasks, head)
+    .filter((t) => t.family)
+    .sort((a, b) => depth(a) - depth(b) || since(a).localeCompare(since(b)))[0]?.family
 }
 
 /** Names the family a task is in. An empty name takes it off. */
@@ -254,23 +272,83 @@ export function mark(state: AppState, id: string): AppState {
 }
 
 /**
- * Takes a task that has just closed out of its family, moving nobody. What hung from a middle one is
- * tied to the one above. A head's place, and the family's name, go to the oldest tied to it.
+ * Takes a task that is closing out of its family, moving nobody. What hung from a middle one is tied to
+ * the one above; a head's place goes to the oldest tied to it. The name that shows goes on showing.
+ * `was` is what would have to be put back.
  */
-function leaveFamily(tasks: Task[], closed: Task): Task[] {
-  const own = tasks.filter((t) => t.tied === closed.id && t.status === 'open').sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-  const above = hostOf(tasks, closed)
+function leaveFamily(tasks: Task[], closing: Task, status: 'done' | 'dropped', closedAt: string): Task[] {
+  const name = familyName(tasks, closing.id)
+  const own = tasks.filter((t) => t.tied === closing.id && t.status === 'open').sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+  const above = hostOf(tasks, closing)
   const heir = above ? undefined : own[0]
   const to = above?.id ?? heir?.id
-  // A name it brought into a family goes on showing there.
-  const head = above && closed.family ? headOf(tasks, above.id) : undefined
-  const bare = head && !head.family ? head.id : undefined
-  return tasks.map((t) => {
-    if (t.id === bare) t = { ...t, family: closed.family }
-    if (t.id === closed.id) return changed(t, { tied: undefined, ...(heir || above ? { family: undefined } : {}) })
-    if (heir && t.id === heir.id) return changed(t, { tied: undefined, family: closed.family ?? t.family })
+  let next = tasks.map((t) => {
+    if (t.id === closing.id) return changed(t, { status, closedAt, tied: undefined, was: undefined })
+    if (heir && t.id === heir.id) return changed(t, { tied: undefined })
     return own.some((o) => o.id === t.id) ? changed(t, { tied: to }) : t
   })
+  const top = above ? headOf(next, above.id) : next.find((t) => t.id === heir?.id)
+  let handed: Was['handed']
+  if (top && name && familyName(next, top.id) !== name) {
+    const mine = closing.family === name
+    handed = { to: top.id, name, ...(top.family ? { had: top.family } : {}), own: mine }
+    next = next.map((t) => {
+      if (t.id === top.id) return { ...t, family: name }
+      return mine && t.id === closing.id ? changed(t, { family: undefined }) : t
+    })
+  }
+  if (status !== 'dropped') return next
+  const was: Was = {
+    ...(above ? { tied: above.id } : {}),
+    ...(heir ? { heir: heir.id } : {}),
+    ...(own.length ? { kin: own.filter((o) => o.id !== heir?.id).map((o) => o.id) } : {}),
+    ...(handed ? { handed } : {}),
+  }
+  return Object.keys(was).length ? next.map((t) => (t.id === closing.id ? { ...t, was } : t)) : next
+}
+
+/** Lets one board go. No embers are earned or lost, and it can be brought back. */
+export function letGo(state: AppState, id: string): AppState {
+  if (state.tasks.find((t) => t.id === id)?.status !== 'open') return state
+  return applyActions(state, [{ type: 'drop_task', taskId: id }]).state
+}
+
+/**
+ * Hangs a board that was let go again, with its tie, its group and its name as far as those are still
+ * free: whatever has been moved or renamed since stays as the person left it.
+ */
+export function bringBack(state: AppState, id: string): AppState {
+  const task = state.tasks.find((t) => t.id === id)
+  if (!task || task.status !== 'dropped') return state
+  const { was = {} } = task
+  const open = (of?: string) => state.tasks.find((t) => t.id === of && t.treeId === task.treeId && t.status === 'open')
+  const host = open(was.tied)
+  const heir = open(was.heir)
+  const took = heir && !heir.tied ? heir.id : undefined
+  // Those that hung from it come back, if they are still where its leaving put them.
+  const went = was.tied ?? was.heir
+  const back = new Set((was.kin ?? []).filter((k) => open(k)?.tied === went))
+  if (took) back.add(took)
+  if (host) back.delete(host.id)
+  const holder = was.handed && open(was.handed.to)
+  const returned = was.handed && holder?.family === was.handed.name ? was.handed : undefined
+  const tasks = state.tasks.map((t) => {
+    if (t.id === id) {
+      return changed(t, {
+        status: 'open',
+        closedAt: undefined,
+        was: undefined,
+        backAt: new Date().toISOString(),
+        ...(host ? { tied: host.id } : {}),
+        ...(returned?.own ? { family: returned.name } : {}),
+      })
+    }
+    let next = back.has(t.id) ? changed(t, { tied: id }) : t
+    if (returned && t.id === returned.to) next = changed(next, { family: returned.had })
+    return next
+  })
+  logEvent('task_back', { taskId: id, treeId: task.treeId })
+  return { ...state, tasks }
 }
 
 /** Finished and let-go tasks of one tree, most recently closed first. */
@@ -321,8 +399,7 @@ export function applyActions(state: AppState, actions: Action[]): Applied {
       const task = tasks.find((t) => t.id === action.taskId)
       if (!task || task.status !== 'open') continue
       const done = action.type === 'complete_task'
-      tasks = tasks.map((t) => (t.id === task.id ? { ...t, status: done ? 'done' : 'dropped', closedAt: now } : t))
-      tasks = leaveFamily(tasks, task)
+      tasks = leaveFamily(tasks, task, done ? 'done' : 'dropped', now)
       if (done) embersGained += FLAT_EMBERS
       logEvent(done ? 'task_done' : 'task_dropped', {
         taskId: task.id,

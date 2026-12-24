@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest'
-import { applyActions, familyName, hangAt, initialState, loadState, mark, nameFamily, saveState, tieTo } from './store'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { applyActions, bringBack, familyName, hangAt, initialState, letGo, loadState, mark, nameFamily, saveState, tieTo } from './store'
 import type { AppState, Task } from './types'
 
 afterEach(() => localStorage.clear())
@@ -180,6 +180,99 @@ describe('mark', () => {
     const planted = applyActions(state(), [{ type: 'plant_tree', name: 'T' }]).state
     const now = applyActions(planted, [{ type: 'add_task', treeName: 'T', title: 'x', matters: true } as never]).state
     expect('matters' in now.tasks[0]).toBe(false)
+  })
+})
+
+describe('the name that shows stays', () => {
+  const groups = () => {
+    // Two named groups dropped under a board with no name, the younger named one first.
+    const was = state(task('a'), task('b', { family: 'Trip' }), task('c', { family: 'Moving' }), task('d', { tied: 'b' }), task('e', { tied: 'c' }))
+    vi.useFakeTimers()
+    const first = tieTo(was, 'c', 'a')
+    vi.advanceTimersByTime(1000)
+    const second = tieTo(first, 'b', 'a')
+    vi.useRealTimers()
+    return second
+  }
+
+  it('is the first brought in, however old its board', () => {
+    expect(familyName(groups().tasks, 'a')).toBe('Moving')
+  })
+
+  it.each(['a', 'b', 'd', 'e'])('when %s is finished, which did not own it', (id) => {
+    const now = applyActions(groups(), [{ type: 'complete_task', taskId: id }]).state
+    expect(familyName(now.tasks, 'c')).toBe('Moving')
+  })
+
+  it('and is handed on when its owner is finished', () => {
+    const now = applyActions(groups(), [{ type: 'complete_task', taskId: 'c' }]).state
+    expect(familyName(now.tasks, 'a')).toBe('Moving')
+    expect(familyName(now.tasks, 'e')).toBe('Moving')
+  })
+})
+
+describe('letGo and bringBack', () => {
+  const group = () =>
+    state(
+      task('a', { family: 'Taxes' }),
+      task('b', { tied: 'a', matters: true, boardId: 'leaf-b' }),
+      task('c', { tied: 'b' }),
+      task('d', { tied: 'a' }),
+    )
+  const same = (now: AppState, was: AppState) => {
+    for (const t of was.tasks) {
+      const { backAt: _, tiedAt: __, ...after } = get(now, t.id)
+      expect(after).toEqual(t)
+    }
+  }
+
+  it.each(['a', 'b', 'c', 'd'])('puts %s back just as it was', (id) => {
+    const was = group()
+    const gone = letGo(was, id)
+    expect(get(gone, id).status).toBe('dropped')
+    expect(gone.tasks.filter((t) => t.status === 'open')).toHaveLength(3)
+    expect(gone.embers).toBe(was.embers)
+    saveState(gone)
+    const back = bringBack(loadState(), id)
+    expect(back.embers).toBe(was.embers)
+    same(back, was)
+  })
+
+  it('keeps the group and its name while one is away', () => {
+    const gone = letGo(group(), 'a')
+    expect(familyName(gone.tasks, 'b')).toBe('Taxes')
+    expect(familyName(gone.tasks, 'd')).toBe('Taxes')
+  })
+
+  it('leaves a new name alone', () => {
+    const back = bringBack(nameFamily(letGo(group(), 'a'), 'b', 'Money'), 'a')
+    expect(familyName(back.tasks, 'a')).toBe('Money')
+    expect('family' in get(back, 'a')).toBe(false)
+  })
+
+  it('comes back untied when its host has closed, and pulls nobody who has since moved', () => {
+    const hostGone = bringBack(applyActions(letGo(group(), 'c'), [{ type: 'complete_task', taskId: 'b' }]).state, 'c')
+    expect(get(hostGone, 'c').tied).toBeUndefined()
+    const movedOn = bringBack(hangAt(letGo(group(), 'b'), 'c', 'wide', [7, 7]), 'b')
+    expect(get(movedOn, 'c').tied).toBeUndefined()
+    expect(get(movedOn, 'b').tied).toBe('a')
+  })
+
+  it('brings back one let go before anything was kept, and one the wizard dropped', () => {
+    const old = bringBack(state(task('a', { status: 'dropped', closedAt: 'x' })), 'a')
+    expect(get(old, 'a').status).toBe('open')
+    expect('closedAt' in get(old, 'a')).toBe(false)
+    const dropped = applyActions(group(), [{ type: 'drop_task', taskId: 'b' }]).state
+    same(bringBack(dropped, 'b'), group())
+  })
+
+  it('gives the same state back for what cannot be done', () => {
+    const was = state(task('a'), task('b', { status: 'done' }))
+    expect(letGo(was, 'b')).toBe(was)
+    expect(letGo(was, 'z')).toBe(was)
+    expect(bringBack(was, 'a')).toBe(was)
+    expect(bringBack(was, 'b')).toBe(was)
+    expect(bringBack(was, 'z')).toBe(was)
   })
 })
 

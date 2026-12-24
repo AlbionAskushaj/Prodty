@@ -5,6 +5,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { FAMILY_LETTERS } from '../state/store'
+import { nudge } from './nudge'
 import { Plank } from './Plank'
 import { Rope } from './Rope'
 
@@ -23,7 +24,6 @@ interface NameTagProps {
 
 /** How far above the knot the tag's foot is, and how close to the screen's edge it may come, in pixels. */
 const ABOVE = 11
-const MARGIN = 6
 
 export function NameTag({ of, name, x, y, font, scale, onName, onWriting }: NameTagProps) {
   const [writing, setWriting] = useState(false)
@@ -37,6 +37,8 @@ export function NameTag({ of, name, x, y, font, scale, onName, onWriting }: Name
   const was = useRef('')
   /** What is being written, to be kept if the tag is taken away before it is finished. */
   const unsaved = useRef<string | null>(null)
+  /** Only a name that was changed is saved: opening a borrowed one and leaving it must not copy it. */
+  const changed = useRef(false)
   const latest = useRef({ onName, onWriting })
   useEffect(() => {
     latest.current = { onName, onWriting }
@@ -44,7 +46,7 @@ export function NameTag({ of, name, x, y, font, scale, onName, onWriting }: Name
   useEffect(
     () => () => {
       if (unsaved.current === null) return
-      latest.current.onName(unsaved.current)
+      if (changed.current) latest.current.onName(unsaved.current)
       latest.current.onWriting?.(false)
       unsaved.current = null
     },
@@ -57,15 +59,19 @@ export function NameTag({ of, name, x, y, font, scale, onName, onWriting }: Name
       button.current?.focus({ preventScroll: true })
     }
   }, [writing])
-  // By the edge of the screen it moves in far enough to be read whole.
+  // It moves in from the screen's edge to be read whole, and off any other board's writing.
   useLayoutEffect(() => {
     const el = tag.current
     if (!el) return
     el.style.marginLeft = '0px'
+    el.style.marginTop = '0px'
     const drawn = el.getBoundingClientRect()
-    const by = drawn.left < MARGIN ? MARGIN - drawn.left : drawn.right > window.innerWidth - MARGIN ? window.innerWidth - MARGIN - drawn.right : 0
     // A board that is off the screen altogether keeps its tag with it.
-    if (by && drawn.right > 0 && drawn.left < window.innerWidth) el.style.marginLeft = `${by / scale}px`
+    if (drawn.right <= 0 || drawn.left >= window.innerWidth) return
+    const writing = [...document.querySelectorAll('.tree-view .hang .writing .title, .tree-view .hang .writing .meta')].map((other) => other.getBoundingClientRect())
+    const by = nudge(drawn, writing, window.innerWidth)
+    if (by.x) el.style.marginLeft = `${by.x / scale}px`
+    if (by.y) el.style.marginTop = `${by.y / scale}px`
   })
 
   const done = (keep: boolean) => {
@@ -73,7 +79,7 @@ export function NameTag({ of, name, x, y, font, scale, onName, onWriting }: Name
     unsaved.current = null
     setWriting(false)
     onWriting?.(false)
-    onName(keep ? words : was.current)
+    if (changed.current) onName(keep ? words : was.current)
   }
   const style = { left: x, top: y - ABOVE / scale, fontSize: font, '--touch': `${44 / scale}px` } as CSSProperties
   const cords = (
@@ -113,9 +119,10 @@ export function NameTag({ of, name, x, y, font, scale, onName, onWriting }: Name
             onChange={(e) => {
               setWords(e.target.value)
               unsaved.current = e.target.value
+              if (e.target.value !== was.current) changed.current = true
               // Kept as it is typed, so that nothing loses it: not a reload, not the page going away.
               // An emptied field waits until it is finished with.
-              if (e.target.value.trim()) onName(e.target.value)
+              if (changed.current && e.target.value.trim()) onName(e.target.value)
             }}
             onBlur={() => done(true)}
             onKeyDown={(e) => {
@@ -143,6 +150,7 @@ export function NameTag({ of, name, x, y, font, scale, onName, onWriting }: Name
         setWords(name ?? '')
         was.current = name ?? ''
         unsaved.current = name ?? ''
+        changed.current = false
         onWriting?.(true)
         setWriting(true)
       }}

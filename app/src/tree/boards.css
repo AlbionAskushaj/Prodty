@@ -499,16 +499,15 @@ button.name-tag::after {
   white-space: nowrap;
 }
 
+/* The painting itself is gilded, rod and rope too, with a tight warm rim and a dark foot under it. */
 .hang.matters .paper {
-  filter: drop-shadow(0 0 1.5px #6a3c00) drop-shadow(0 0 3px #ffd21f) drop-shadow(0 0 13px rgba(255, 190, 20, 0.95));
+  filter: url(#gilt) drop-shadow(0 0 1px #fff0b8) drop-shadow(0 0 3px #f8c84e) drop-shadow(0 0 7px rgba(240, 180, 60, 0.75)) drop-shadow(0 4px 5px rgba(20, 10, 0, 0.4));
 }
 
-.gold-wash {
+.gold-heart {
   position: absolute;
-  background: linear-gradient(148deg, #ffd92e 20%, #fff08a 40%, #ffd21f 58%, #f2b90c);
-  mask-size: 100% 100%;
-  -webkit-mask-size: 100% 100%;
-  opacity: 0.66;
+  background: radial-gradient(closest-side, rgba(255, 244, 200, 0.6), rgba(255, 236, 170, 0.3) 55%, transparent);
+  mix-blend-mode: screen;
   pointer-events: none;
 }
 
@@ -523,7 +522,7 @@ button.name-tag::after {
 }
 
 .closer.matters .tall-paper {
-  filter: sepia(0.7) saturate(3) hue-rotate(6deg) drop-shadow(0 0 2px #6a3c00) drop-shadow(0 0 4px #ffd21f) drop-shadow(0 0 18px rgba(255, 190, 20, 0.9));
+  filter: url(#gilt) drop-shadow(0 0 2px #fff0b8) drop-shadow(0 0 6px #f8c84e) drop-shadow(0 0 16px rgba(240, 180, 60, 0.6));
 }
 
 /* ---- his lantern ---- */
@@ -539,7 +538,7 @@ button.name-tag::after {
 }
 
 .lantern-veil.on {
-  opacity: 0.32;
+  opacity: 0.38;
 }
 
 [data-light='dawn'] .lantern-veil.on {
@@ -556,22 +555,22 @@ button.name-tag::after {
   cursor: pointer;
 }
 
+/* A slow glimmer on his glass says it can be taken. */
 .lamp-hint {
   position: absolute;
-  inset: -45%;
+  inset: -22%;
   border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(255, 244, 190, 0.95), rgba(255, 214, 100, 0.45) 45%, transparent);
-  mix-blend-mode: screen;
-  opacity: 0.2;
-  animation: lamp-breathe 2.6s ease-in-out infinite alternate;
+  background: radial-gradient(closest-side, #fffdf0, rgba(255, 240, 180, 0.85) 18%, rgba(255, 208, 90, 0.5) 45%, rgba(255, 190, 60, 0.18) 70%, transparent);
+  opacity: 0.25;
+  animation: lamp-breathe 3.2s ease-in-out infinite alternate;
 }
 
 @keyframes lamp-breathe {
   from {
-    opacity: 0.1;
+    opacity: 0.15;
   }
   to {
-    opacity: 0.4;
+    opacity: 0.75;
   }
 }
 
@@ -587,7 +586,7 @@ button.name-tag::after {
 }
 
 .lantern-held,
-.lantern-pool {
+.lantern-warmth {
   position: fixed;
   left: 0;
   top: 0;
@@ -596,6 +595,12 @@ button.name-tag::after {
 
 .lantern-held {
   z-index: 45;
+  transition: opacity 0.3s;
+}
+
+/* Lying over a name: thin enough to read it through. */
+.lantern-held.over {
+  opacity: 0.38;
 }
 
 .lantern-held img,
@@ -606,13 +611,8 @@ button.name-tag::after {
 
 .lantern-glow {
   border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(255, 244, 196, 0.95), rgba(255, 222, 130, 0.5) 34%, rgba(246, 200, 100, 0.16) 66%, transparent);
-  opacity: 0.5;
+  background: radial-gradient(closest-side, rgba(255, 246, 200, 0.95), rgba(255, 220, 120, 0.5) 40%, rgba(246, 190, 90, 0.14) 70%, transparent);
   animation: lamp-flicker 2.1s ease-in-out infinite alternate;
-}
-
-.lantern-glow.near {
-  mix-blend-mode: screen;
 }
 
 .lantern-held .lantern-flicker {
@@ -621,26 +621,84 @@ button.name-tag::after {
 }
 
 @keyframes lamp-flicker {
+  from {
+    opacity: 0.85;
+  }
   to {
-    opacity: 0.68;
+    opacity: 1;
   }
 }
 
-/* The wood and the boards near it warm up; nothing further off is touched. */
+/* The white-gold heart of the flame, spilling over the glass. */
+.lantern-core {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #fffef6, rgba(255, 249, 214, 0.9) 35%, rgba(255, 224, 130, 0.45) 70%, transparent);
+  animation: lamp-flicker 1.3s ease-in-out infinite alternate;
+}
+
+/* The pool of light lies on the wood, behind every board, so no writing is bleached. */
+.lantern-under {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
 .lantern-pool {
-  z-index: 35;
+  position: absolute;
+  left: 0;
+  top: 0;
   width: 620px;
   height: 620px;
   margin: -310px 0 0 -310px;
   border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(255, 226, 150, 0.4), rgba(246, 200, 110, 0.24) 30%, rgba(214, 170, 90, 0.1) 62%, transparent);
+  background: radial-gradient(closest-side, rgba(255, 246, 205, 0.95), rgba(255, 222, 135, 0.75) 16%, rgba(246, 190, 90, 0.42) 36%, rgba(214, 150, 60, 0.16) 66%, transparent);
   mix-blend-mode: screen;
 }
 
 .lantern-pool.phone {
-  width: 330px;
-  height: 330px;
-  margin: -165px 0 0 -165px;
+  width: 370px;
+  height: 370px;
+  margin: -185px 0 0 -185px;
+}
+
+/* What it passes over warms: overlay colours the paper and leaves dark ink dark. */
+.lantern-warmth {
+  z-index: 35;
+  width: 420px;
+  height: 420px;
+  margin: -210px 0 0 -210px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 176, 50, 0.55), rgba(240, 150, 40, 0.3) 50%, transparent);
+  mix-blend-mode: overlay;
+}
+
+.lantern-warmth.phone {
+  width: 260px;
+  height: 260px;
+  margin: -130px 0 0 -130px;
+}
+
+/* Bill is all a way to give it back, but never over the tag to what is tucked away. */
+.hollow .hollow-tag {
+  z-index: 4;
+}
+
+/* In the list of what found no room. */
+.list-sheet li.matters button {
+  background: linear-gradient(100deg, rgba(246, 197, 81, 0.75), rgba(255, 233, 166, 0.9) 50%, rgba(246, 197, 81, 0.75));
+  box-shadow: 0 0 0 1px #a8701f inset;
+  border-radius: 8px;
+}
+
+.list-sheet li .matters-sign {
+  position: static;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-left: auto;
 }
 
 /* ---- finished: gilded for a moment, then down into the hollow ---- */
@@ -1064,10 +1122,15 @@ button.name-tag::after {
     rotate: none;
   }
   .lamp-hint,
-  .lantern-glow {
+  .lantern-glow,
+  .lantern-core {
     animation: none;
   }
-  .lantern-veil {
+  .lamp-hint {
+    opacity: 0.6;
+  }
+  .lantern-veil,
+  .lantern-held {
     transition: none;
   }
   .hang.wants .leaf-tag {

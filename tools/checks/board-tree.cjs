@@ -518,7 +518,7 @@ async function lanternSection(h, browser, size) {
   const before = await lantern()
   await press(board('m0'))
   expect(tag, 'a press on a board marks it, and only that', (await matters('m0')) && (await quiet()) && (await page.locator('.board').count()) === 0)
-  expect(tag, 'it is gold, with a drawn sign, and says "matters"', (await page.locator('[data-hang="m0"].matters .gold-wash').count()) === 1 && (await page.locator('[data-hang="m0"] .matters-sign').count()) === 1 && /matters/.test(await board('m0').textContent()))
+  expect(tag, 'it is gold, with a drawn sign, and says "matters"', (await page.locator('[data-hang="m0"].matters .gold-heart').count()) === 1 && (await page.locator('[data-hang="m0"] .matters-sign').count()) === 1 && /matters/.test(await board('m0').textContent()))
   await page.waitForTimeout(900)
   const now = await lantern()
   const at = await board('m0').boundingBox()

@@ -266,18 +266,21 @@
   background: #241711;
 }
 
-/* What matters is a golden leaf, with the same small sign as its board. */
-.v-gold img {
-  filter: sepia(1) saturate(6) hue-rotate(-8deg) brightness(1.3) drop-shadow(0 0 1px #3a2000) drop-shadow(0 0 7px #ffc928);
+/* What matters is a golden leaf, a little larger than the rest, with the same star as its board. */
+.v-leaf.v-gold img {
+  inset: -54%;
+  width: 208%;
+  height: 208%;
+  filter: brightness(1.3) url(#gilt) drop-shadow(0 0 3px rgba(255, 214, 110, 0.95)) drop-shadow(0 0 10px rgba(240, 170, 50, 0.7));
 }
 
 .v-gold .matters-sign {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: max(60%, 11px);
-  height: max(60%, 11px);
-  translate: -50% -10%;
+  width: max(46%, 10px);
+  height: max(46%, 10px);
+  translate: -50% 10%;
 }
 
 .v-blossom img {

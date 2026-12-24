@@ -8,6 +8,7 @@ import { createPortal } from 'react-dom'
 import { FallIcon } from '../board/icons'
 import type { Task } from '../state/types'
 import { TallPaper } from './Closer'
+import { MattersSign } from './Lantern'
 import { Plank } from './Plank'
 import { coil, LOOP, Rope } from './Rope'
 import { BUNDLES, HOLLOWS, PLACES } from './places'
@@ -173,14 +174,18 @@ export function ParchmentList({ title, tasks, size, light, onOpen, onClose, pick
             </button>
           </header>
           <ul ref={list} onScroll={look} className={more ? 'has-more' : undefined}>
-            {tasks.map((task) => (
-              <li key={task.id}>
-                <button type="button" onClick={() => onOpen(task.id)} aria-label={`${task.title}${task.status === 'done' ? ', finished' : task.status === 'dropped' ? ', let go' : ''}`}>
-                  <Mark task={task} />
-                  <span>{task.title}</span>
-                </button>
-              </li>
-            ))}
+            {tasks.map((task) => {
+              const gold = task.status === 'open' && !!task.matters
+              return (
+                <li key={task.id} className={gold ? 'matters' : undefined}>
+                  <button type="button" onClick={() => onOpen(task.id)} aria-label={`${task.title}${task.status === 'done' ? ', finished' : task.status === 'dropped' ? ', let go' : gold ? ', matters' : ''}`}>
+                    <Mark task={task} />
+                    <span>{task.title}</span>
+                    {gold && <MattersSign />}
+                  </button>
+                </li>
+              )
+            })}
           </ul>
           {more && (
             <p className="list-more">

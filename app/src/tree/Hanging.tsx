@@ -33,13 +33,6 @@ function Paper({ sheet, light, w, h }: { sheet: Sheet; light: Light; w: number; 
   )
 }
 
-/** Gold laid into the parchment itself, to its torn edges, on a board that matters. */
-function GoldWash({ sheet, light, w, h }: { sheet: Sheet; light: Light; w: number; h: number }) {
-  const out = PARCH[sheet].pad * w
-  const mask = `url(${parchUrl(sheet, light)})`
-  return <span className="gold-wash" style={{ left: -out, top: -out, width: w + out * 2, height: h + out * 2, maskImage: mask, WebkitMaskImage: mask }} aria-hidden="true" />
-}
-
 /** The rope above a knot: up to its bough, or to the board it is tied beneath. */
 export function Ropes({ hung, host, size }: { hung: Hung; host?: Hung; size: Size }) {
   const thick = size === 'wide' ? 3.2 : 2.4
@@ -174,7 +167,8 @@ export function Hanging({ hung, host, task, look, light, size, scale, order, awa
         <span className={`sway${away ? ' away' : ''}`} style={swing}>
           {onTucked && <span className="halo" aria-hidden="true" />}
           <Paper sheet={sheet} light={light} w={w} h={h} />
-          {task.matters && <GoldWash sheet={sheet} light={light} w={w} h={h} />}
+          {/* Brightest in the middle, as gold leaf is under a lamp. */}
+          {task.matters && <span className="gold-heart" style={{ left: paper.left * w, top: paper.top * h, width: paper.width * w, height: h * 0.95 - paper.top * h }} aria-hidden="true" />}
           <span className={`writing${bare ? ' bare' : ''}`} style={{ left: paper.left * w, width, top, height: room, fontSize: type, lineHeight: big ? 1.04 : 1 }}>
             <span className="title" style={{ WebkitLineClamp: most }}>
               {task.title}
@@ -195,7 +189,10 @@ export function Hanging({ hung, host, task, look, light, size, scale, order, awa
             [4, 96, 18, 82, -3, 60, 102].map((x, i) => (
               <i key={x} className="gild-spark" style={{ left: `${x}%`, top: `${[30, 24, 97, 92, 68, 101, 60][i]}%`, animationDelay: `${-i * 0.63}s` }} aria-hidden="true" />
             ))}
-          {task.matters && <MattersSign style={{ width: 27 / scale, height: 27 / scale, right: -7 / scale, top: h * 0.2 - 12 / scale }} />}
+          {task.matters && (
+            // Pinned where the right-hand rope meets the rod.
+            <MattersSign style={{ width: 21 / scale, height: 21 / scale, left: (paper.knot + 0.31) * w - 10.5 / scale, top: (paper.top - 0.035) * h - 15 / scale }} />
+          )}
         </span>
         {task.matters && <span className="said">, matters</span>}
       </button>

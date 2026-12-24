@@ -18,7 +18,7 @@ import { Hanging, Ropes } from '../tree/Hanging'
 import type { Look } from '../tree/Hanging'
 import { Bundle, HollowTag, ParchmentList, placed } from '../tree/Hollow'
 import { layout, tieAt } from '../tree/layout'
-import { AtHisPlace, BACK_LINES, HINT_LINE, InHand, TAKE_LINE, tellOnce } from '../tree/Lantern'
+import { AtHisPlace, BACK_LINES, Gilt, HINT_LINE, InHand, TAKE_LINE, tellOnce } from '../tree/Lantern'
 import { NameTag } from '../tree/NameTag'
 import { TieMenu } from '../tree/TieMenu'
 import { Place, useSize } from '../tree/Place'
@@ -55,6 +55,8 @@ interface TreeViewProps {
   /** A press on a board while his lantern is held. */
   onMark: (taskId: string) => void
   onSay: (line: string) => void
+  /** He is waiting for an answer: nothing is said over his question. */
+  questioned: boolean
 }
 
 /** Finished this recently, a board is still here to be seen going. */
@@ -169,7 +171,7 @@ function EmptySheet({ at, scene, light, size, scale, wizardName }: { at: Hung; s
   )
 }
 
-export function TreeView({ tree, place, tasks, closed, wizardName, onBack, onOpenLeaf, onHang, onHangAt, onTie, onName, onBusy, onMark, onSay }: TreeViewProps) {
+export function TreeView({ tree, place, tasks, closed, wizardName, onBack, onOpenLeaf, onHang, onHangAt, onTie, onName, onBusy, onMark, onSay, questioned }: TreeViewProps) {
   const size = useSize()
   const light = useLight()
   const root = useRef<HTMLDivElement>(null)
@@ -428,8 +430,10 @@ export function TreeView({ tree, place, tasks, closed, wizardName, onBack, onOpe
   // He mentions it once, the first time there is something to tell apart.
   const openCount = shown.filter((t) => t.status === 'open').length
   useEffect(() => {
-    if (ready && tellOnce(openCount, localStorage)) onSay(HINT_LINE)
-  }, [ready, openCount])
+    if (ready && !questioned && tellOnce(openCount, () => localStorage)) onSay(HINT_LINE)
+  }, [ready, openCount, questioned])
+  // Where the lantern's light falls: in the scene, beneath the boards.
+  const [under, setUnder] = useState<HTMLDivElement | null>(null)
   /** With the lantern in hand a board is only marked: no closer look, no drag, no opening. */
   const marking = (id: string): BoardHandlers => ({ onClick: () => onMark(id), onPointerMove: () => {}, onPointerLeave: () => {}, onPointerDown: () => {} })
 
@@ -468,7 +472,9 @@ export function TreeView({ tree, place, tasks, closed, wizardName, onBack, onOpe
     <div className="tree-view" ref={root} data-light={light} onContextMenu={(e) => e.preventDefault()}>
       <Place place={place} size={size} light={light} carried={!!lantern} front={front} onView={onView}>
         {/* The wood dims a little under the boards, so that his light tells. */}
+        <Gilt />
         <div className={`lantern-veil${holding ? ' on' : ''}`} style={{ width: scene.w, height: scene.h }} aria-hidden="true" />
+        <div ref={setUnder} className="lantern-under" style={{ width: scene.w, height: scene.h }} aria-hidden="true" />
         <div className="boards" ref={boards} style={{ width: scene.w, height: scene.h }}>
           {ready && shown.map((task, i) => {
             const h = places.get(task.id)
@@ -521,6 +527,7 @@ export function TreeView({ tree, place, tasks, closed, wizardName, onBack, onOpe
           size={size}
           lamp={lantern.lamp}
           byMouse={lantern.byMouse}
+          under={under}
           returning={lantern.returning}
           onHome={() => {
             setLantern(null)
@@ -577,7 +584,8 @@ export function TreeView({ tree, place, tasks, closed, wizardName, onBack, onOpe
           size={size}
           light={light}
           tasks={list === 'hollow' ? inHollow : waiting}
-          onOpen={open}
+          // With the lantern in hand, what found no room is marked like any board.
+          onOpen={lantern && list === 'rest' ? onMark : open}
           onClose={() => setList(null)}
         />
       )}

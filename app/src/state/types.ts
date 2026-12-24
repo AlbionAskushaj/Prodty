@@ -28,10 +28,26 @@ export interface Task {
   tied?: string
   /** The name of the family this one heads. */
   family?: string
+  /** When it was tied there. Of two names brought into a family, the first to arrive shows. */
+  tiedAt?: string
+  /** What letting go undid, so that bringing it back can put it right. */
+  was?: Was
+  /** When it was brought back. It takes its old place only if nothing hangs there now. */
+  backAt?: string
   /** The person has marked it as one that matters. Only they can. */
   matters?: true
   /** Where its board was hung, on each size of screen, so it stays there. */
   spots?: { wide?: Spot; phone?: Spot }
+}
+
+export interface Was {
+  /** What it was tied beneath. */
+  tied?: string
+  /** Those tied beneath it, and who took its place as head. */
+  kin?: string[]
+  heir?: string
+  /** The name that went on to another board, the name that board had, and whether it was this one's own. */
+  handed?: { to: string; name: string; had?: string; own: boolean }
 }
 
 /** A task as first described, before it has a tree to hang on. */
