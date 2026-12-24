@@ -10,7 +10,7 @@ import { Board } from './board/Board'
 import { flyEmber } from './lib/ember'
 import { chime, setSoundEnabled, startMusic, swell } from './lib/sound'
 import { CUP_LINE, QUIET_DAYS, greeting } from './state/greeting'
-import { applyActions, changedElsewhere, closedTasks, cupSetOut, daysLit, daysQuiet, ensureBoard, hangTasks, loadState, logEvent, resetAll, saveState, visibleTasks, wokenAt } from './state/store'
+import { applyActions, changedElsewhere, closedTasks, cupSetOut, daysLit, daysQuiet, ensureBoard, hangAt, hangTasks, loadState, logEvent, nameFamily, resetAll, saveState, tieTo, visibleTasks, wokenAt } from './state/store'
 import type { AppState } from './state/types'
 import { placesFor } from './tree/which'
 import './chrome.css'
@@ -262,6 +262,9 @@ export default function App() {
             onOpenLeaf={openLeaf}
             wizardName={state.wizardName}
             onHang={(size, spots) => setState((s) => hangTasks(s, size, spots))}
+            onHangAt={(id, size, spot) => setState((s) => hangAt(s, id, size, spot))}
+            onTie={(id, host) => setState((s) => tieTo(s, id, host))}
+            onName={(id, name) => setState((s) => nameFamily(s, id, name))}
           />
         </div>
       ) : (

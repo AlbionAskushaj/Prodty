@@ -3,7 +3,7 @@
  * The button keeps still so it can be pressed; only what is drawn inside it sways.
  */
 import { useEffect, useRef, useState } from 'react'
-import type { CSSProperties } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import type { Task } from '../state/types'
 import { Glimpse, wrapLines } from './Glimpse'
 import type { BoardHandlers } from './pointing'
@@ -72,6 +72,10 @@ interface HangingProps {
   /** It has swung close: the board itself steps out, what is tied to it stays. */
   away: boolean
   handlers: BoardHandlers
+  /** The menu key or Shift+F10 was pressed on it. */
+  onMenu: (board: DOMRect) => void
+  /** The head's name tag, which goes where the board goes. */
+  children?: ReactNode
   /** Just finished: gilded for a moment, then lowered out of sight. */
   onTucked?: () => void
 }
@@ -80,7 +84,7 @@ interface HangingProps {
 const GILDED_MS = 2200
 const LOWER_MS = 900
 
-export function Hanging({ hung, host, task, look, light, size, scale, order, away, handlers, onTucked }: HangingProps) {
+export function Hanging({ hung, host, task, look, light, size, scale, order, away, handlers, onMenu, onTucked, children }: HangingProps) {
   const [lowering, setLowering] = useState(false)
   const tucked = useRef(onTucked)
   useEffect(() => {
@@ -141,14 +145,23 @@ export function Hanging({ hung, host, task, look, light, size, scale, order, awa
   } as CSSProperties
 
   return (
-    <div className={`hang${host ? ' tied' : ''}${onTucked ? ' gilded' : ''}${lowering ? ' lowering' : ''}`}>
+    <div data-hang={task.id} className={`hang${host ? ' tied' : ''}${onTucked ? ' gilded' : ''}${lowering ? ' lowering' : ''}`}>
       <Ropes hung={hung} host={host} size={size} />
+      {/* In the hand, its rope comes loose and trails. */}
+      <svg className="ropes trail" style={{ left: hung.x, top: hung.y }} width="1" height="1" fill="none" strokeLinecap="round" aria-hidden="true">
+        <Rope d="M0 5C-7 -9 10 -20 3 -34S-2 -50 5 -56" width={wide ? 3.2 : 2.4} />
+      </svg>
       <button
         type="button"
         className="leaf-tag"
         data-task={task.id}
         style={{ left: hung.x - paper.knot * w, top: hung.y, width: w, height: h }}
         {...handlers}
+        onKeyDown={(e) => {
+          if (e.key !== 'ContextMenu' && !(e.shiftKey && e.key === 'F10')) return
+          e.preventDefault()
+          onMenu(e.currentTarget.getBoundingClientRect())
+        }}
       >
         <span className={`sway${away ? ' away' : ''}`} style={swing}>
           {onTucked && <span className="halo" aria-hidden="true" />}
@@ -175,6 +188,7 @@ export function Hanging({ hung, host, task, look, light, size, scale, order, awa
             ))}
         </span>
       </button>
+      {children}
     </div>
   )
 }

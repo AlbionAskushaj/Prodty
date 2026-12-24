@@ -27,6 +27,200 @@ const manyClosed = once('board-check-many', `(state) => {
 
 const nothingOpen = once('board-check-empty', `(state) => { state.tasks = [] }`)
 
+/** Five boards, to be moved, tied and named. */
+const five = once('board-check-five', `(state) => {
+  const names = ['Book the train', 'Pack the bag', 'Water the plants', 'Send the invoice', 'Call the bank']
+  state.tasks = names.map((title, i) => ({ id: 'm' + i, treeId: 'tree-school', title, createdAt: new Date(Date.now() - 80000000 + i * 60000).toISOString(), status: 'open' }))
+}`)
+
+/** Moving, tying and naming: by mouse or a held finger, and by keyboard. */
+async function handSection(h, browser, size) {
+  const { newPage, openTree, expect, out, savedState } = h
+  const { tag } = size
+  const touch = !!size.hasTouch
+  const slot = touch ? 'phone' : 'wide'
+  const { context, page, errors } = await newPage(browser, size, [five])
+  await openTree(page)
+  await page.waitForTimeout(900)
+  const cdp = touch ? await context.newCDPSession(page) : null
+  const finger = (type, at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [at] : [] })
+  const task = async (id) => (await savedState(page)).tasks.find((t) => t.id === id)
+  const spots = async () => Object.fromEntries((await savedState(page)).tasks.map((t) => [t.id, JSON.stringify(t.spots?.[slot])]))
+  const board = (id) => page.locator(`.leaf-tag[data-task="${id}"]`)
+  const middle = async (id) => {
+    const b = await board(id).boundingBox()
+    return { x: b.x + b.width / 2, y: b.y + b.height * 0.6 }
+  }
+  /** Where a board's knot is drawn, in the scene. */
+  const knot = (id) => board(id).evaluate((el) => [el.offsetLeft, el.offsetTop])
+  /** On a phone, scrolls so that all of these are clear of the edges that scroll by themselves. */
+  const bring = async (...ids) => {
+    if (!touch) return
+    const all = await Promise.all(ids.map(middle))
+    const off = (Math.min(...all.map((p) => p.y)) + Math.max(...all.map((p) => p.y))) / 2 - 380
+    await page.evaluate((by) => document.querySelector('.tp-view').scrollBy(0, by), off)
+    await page.waitForTimeout(300)
+  }
+  /** Takes a board and carries it; `end` says how it is let go. */
+  const drag = async (from, to, end = 'drop', picture) => {
+    if (touch) {
+      await finger('touchStart', from)
+      await page.waitForTimeout(550)
+    } else {
+      await page.mouse.move(from.x, from.y, { steps: 2 })
+      await page.mouse.down()
+    }
+    for (let i = 1; i <= 12; i++) {
+      const at = { x: from.x + ((to.x - from.x) * i) / 12, y: from.y + ((to.y - from.y) * i) / 12 }
+      if (touch) await finger('touchMove', at)
+      else await page.mouse.move(at.x, at.y)
+      await page.waitForTimeout(20)
+    }
+    if (picture) {
+      await page.waitForTimeout(350)
+      await page.screenshot({ path: `${out}/${tag}-${picture}.png` })
+    }
+    if (end === 'escape') await page.keyboard.press('Escape')
+    if (touch) await finger(end === 'lost' ? 'touchCancel' : 'touchEnd')
+    else await page.mouse.up()
+    await page.waitForTimeout(900)
+  }
+  const quiet = async () => (await page.locator('.tree-view').count()) === 1 && (await page.locator('.closer').count()) === 0
+
+  const first = await spots()
+  const homeKnot = await knot('m1')
+
+  await bring('m0', 'm1')
+  await drag(await middle('m1'), await middle('m0'), 'escape', 'tree-drag')
+  expect(tag, 'Escape during a drag puts the board back', !(await task('m1')).tied && (await spots()).m1 === first.m1 && (await knot('m1')).join() === homeKnot.join(), await task('m1'))
+  expect(tag, 'a drag never opens or swings the close-up', await quiet())
+  if (touch) {
+    await drag(await middle('m1'), await middle('m0'), 'lost')
+    expect(tag, 'a lost finger puts it back too', !(await task('m1')).tied && (await spots()).m1 === first.m1 && (await quiet()))
+  }
+
+  if (!touch) {
+    // A mouse that rested first has the close-up under it, and takes the board by that.
+    await page.mouse.move(2, 450)
+    const at = await middle('m1')
+    await page.mouse.move(at.x, at.y, { steps: 4 })
+    await page.waitForSelector('.closer', { timeout: 3000 })
+    await page.waitForTimeout(600)
+    await page.mouse.down()
+    await page.mouse.move(at.x + 60, at.y + 40, { steps: 6 })
+    const held = (await page.locator('.hang.lifted').count()) === 1 && (await quiet())
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    await page.waitForTimeout(700)
+    expect(tag, 'a board can be taken by its close-up', held && (await spots()).m1 === first.m1 && (await quiet()), held)
+    await page.mouse.move(2, 450)
+  }
+
+  await bring('m0', 'm1')
+  await drag(await middle('m1'), await middle('m0'))
+  const tied = await spots()
+  expect(tag, 'let go over a board it is tied beneath it', (await task('m1')).tied === 'm0', await task('m1'))
+  expect(tag, 'and nothing else moves', ['m0', 'm2', 'm3', 'm4'].every((id) => tied[id] === first[id]), { first, tied })
+  expect(tag, 'and it did not open', await quiet())
+
+  const ask = page.locator('.name-tag')
+  expect(tag, 'after a first tie the head asks "name these"', (await ask.count()) === 1 && (await ask.textContent()) === 'name these')
+  await bring('m0')
+  if (touch) await ask.tap()
+  else await ask.click()
+  await page.keyboard.type('The trip')
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(500)
+  expect(tag, 'a name written there is kept on the head', (await task('m0')).family === 'The trip' && (await ask.textContent()) === 'The trip', await task('m0'))
+  await page.screenshot({ path: `${out}/${tag}-tree-named.png` })
+
+  // Back to the wood it came from, then under the head again.
+  await bring('m1')
+  const grab = await middle('m1')
+  const hungAt = await knot('m1')
+  const scale = await board('m1').evaluate((el) => el.getBoundingClientRect().width / el.offsetWidth)
+  await drag(grab, { x: grab.x + (homeKnot[0] - hungAt[0]) * scale, y: grab.y + (homeKnot[1] - hungAt[1]) * scale })
+  expect(tag, 'let go on open wood it hangs there, untied', !(await task('m1')).tied && (await quiet()), { task: await task('m1'), homeKnot, hungAt })
+  await bring('m0', 'm1')
+  await drag(await middle('m1'), await middle('m0'))
+  expect(tag, 'tied again, the head still has its name', (await task('m1')).tied === 'm0' && (await ask.textContent()) === 'The trip', await task('m1'))
+
+  // The head carries its family, and they are all where they were put after a reload.
+  await bring('m0')
+  const headWas = await knot('m0')
+  const under = await knot('m1')
+  const from = await middle('m0')
+  await drag(from, { x: from.x, y: from.y + (touch ? 150 : 110) }, 'drop', 'tree-carry')
+  const headNow = await knot('m0')
+  const underNow = await knot('m1')
+  expect(tag, 'dragging the head carries the family', headNow.join() !== headWas.join() && underNow.join() !== under.join() && (await task('m1')).tied === 'm0', { headWas, headNow, under, underNow })
+  const moved = await spots()
+  expect(tag, 'and nobody else moves', ['m2', 'm3', 'm4'].every((id) => moved[id] === first[id]), { first, moved })
+  await page.reload()
+  await openTree(page)
+  await page.waitForTimeout(900)
+  expect(tag, 'after a reload the family, its name and its places are as they were', JSON.stringify(await spots()) === JSON.stringify(moved) && (await task('m1')).tied === 'm0' && (await ask.textContent()) === 'The trip', { moved, now: await spots() })
+
+  if (touch) {
+    // A finger that moves at once is scrolling, also from a board.
+    await bring('m2')
+    const at = await middle('m2')
+    const top = () => page.evaluate(() => document.querySelector('.tp-view').scrollTop)
+    const before = await top()
+    const way = before > 300 ? 1 : -1
+    await finger('touchStart', at)
+    for (let i = 1; i <= 8; i++) await finger('touchMove', { x: at.x, y: at.y + way * i * 25 })
+    await finger('touchEnd')
+    await page.waitForTimeout(600)
+    expect(tag, 'a swipe that starts on a board scrolls, and moves nothing', Math.abs((await top()) - before) > 60 && (await spots()).m2 === moved.m2 && (await quiet()), { before, after: await top() })
+
+    // Near the foot the view scrolls under a carried board.
+    await page.evaluate(() => (document.querySelector('.tp-view').scrollTop = 0))
+    await page.waitForTimeout(300)
+    await bring('m2')
+    const start = await middle('m2')
+    const was = await top()
+    await finger('touchStart', start)
+    await page.waitForTimeout(550)
+    await finger('touchMove', { x: start.x, y: 700 })
+    await finger('touchMove', { x: start.x, y: 780 })
+    await page.waitForTimeout(500)
+    expect(tag, 'near the foot the view scrolls while a board is carried', (await top()) > was + 40, { was, now: await top() })
+    await finger('touchCancel')
+    await page.waitForTimeout(600)
+  }
+
+  // ---- the keyboard's way ----
+  const menu = page.getByRole('menu')
+  await board('m2').focus()
+  await page.keyboard.press('Shift+F10')
+  await menu.getByRole('menuitem', { name: 'Tie to…' }).waitFor({ timeout: 3000 })
+  await page.keyboard.press('Enter')
+  await page.screenshot({ path: `${out}/${tag}-tree-menu.png` })
+  await menu.getByRole('menuitem', { name: 'Send the invoice' }).focus()
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(700)
+  expect(tag, 'Shift+F10 and "Tie to…" ties by keyboard, and the board keeps the focus', (await task('m2')).tied === 'm3' && (await board('m2').evaluate((el) => el === document.activeElement)), await task('m2'))
+  await page.keyboard.press('Shift+F10')
+  await menu.getByRole('menuitem', { name: 'Hang by itself' }).focus()
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(700)
+  expect(tag, '"Hang by itself" unties it', !(await task('m2')).tied && !!(await task('m2')).spots?.[slot], await task('m2'))
+  await page.keyboard.press('Shift+F10')
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(300)
+  expect(tag, 'Escape closes the menu and stays on the tree', (await menu.count()) === 0 && (await quiet()))
+
+  // Asked to keep still, a drop simply lands.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await bring('m1', 'm4')
+  await drag(await middle('m4'), await middle('m1'), 'drop', 'tree-still')
+  const moving = await page.evaluate(() => document.getAnimations().filter((a) => a.effect?.target?.matches?.('.hang, .leaf-tag') && a.playState === 'running').length)
+  expect(tag, 'with reduced motion it lands without swinging', (await task('m4')).tied === 'm1' && moving === 0, { moving, task: await task('m4') })
+  expect(tag, 'no page errors while moving and tying', errors.length === 0, errors)
+  await context.close()
+}
+
 function treeSection(h) {
   const { newPage, openTree, openLeaf, expect, out, emptySpot, tapAt, doubleTap, chooseTool, thingsOnScreen, savedState } = h
 
@@ -240,6 +434,8 @@ function treeSection(h) {
       expect(tag, 'no page errors with twelve closed leaves', many.errors.length === 0, many.errors)
       await many.context.close()
     }
+
+    await handSection(h, browser, size)
 
     // ---- nothing open: he says so ----
     {

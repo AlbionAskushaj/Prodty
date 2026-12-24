@@ -8,6 +8,8 @@ import { readSummary } from '../board/storage'
 import type { Task, Tree } from '../state/types'
 import { Closer } from '../tree/Closer'
 import { useLight } from '../tree/daylight'
+import { carriedWith, useDrag } from '../tree/drag'
+import type { Dropped } from '../tree/drag'
 import { FEW, heldBig, isBigPeek, ownContent, progressOf } from '../tree/Glimpse'
 import type { Had } from '../tree/Glimpse'
 import { grow } from '../tree/grow'
@@ -15,6 +17,8 @@ import { Hanging, Ropes } from '../tree/Hanging'
 import type { Look } from '../tree/Hanging'
 import { Bundle, HollowTag, ParchmentList, placed } from '../tree/Hollow'
 import { layout } from '../tree/layout'
+import { NameTag } from '../tree/NameTag'
+import { TieMenu } from '../tree/TieMenu'
 import { Place, useSize } from '../tree/Place'
 import type { ToScreen } from '../tree/Place'
 import type { PlaceName } from '../tree/places'
@@ -38,6 +42,10 @@ interface TreeViewProps {
   onOpenLeaf: (taskId: string) => void
   /** Keeps where each board was hung. */
   onHang: (size: Size, spots: Record<string, Spot>) => void
+  /** A board let go on the wood: it hangs there by itself. */
+  onHangAt: (taskId: string, size: Size, spot: Spot) => void
+  onTie: (taskId: string, host: string) => void
+  onName: (taskId: string, name: string) => void
 }
 
 /** Finished this recently, a board is still here to be seen going. */
@@ -152,7 +160,7 @@ function EmptySheet({ at, scene, light, size, scale, wizardName }: { at: Hung; s
   )
 }
 
-export function TreeView({ tree, place, tasks, closed, wizardName, onBack, onOpenLeaf, onHang }: TreeViewProps) {
+export function TreeView({ tree, place, tasks, closed, wizardName, onBack, onOpenLeaf, onHang, onHangAt, onTie, onName }: TreeViewProps) {
   const size = useSize()
   const light = useLight()
   const root = useRef<HTMLDivElement>(null)
@@ -210,15 +218,15 @@ export function TreeView({ tree, place, tasks, closed, wizardName, onBack, onOpe
   const bigs = new Map(shown.map((t) => [t.id, heldBig(had.get(t.id), own.get(t.id)!, few || isBigPeek(lookOf(t).peek))]))
   // Hanging them can take a moment, so it is done again only when something that could move one changes.
   const asked = JSON.stringify([place, size, few, shown.map((t) => [t.id, t.createdAt, t.tied, t.spots?.[size], bigs.get(t.id)])])
-  const { hung, rest } = useMemo(() => {
-    // With only a few, a phone hangs them small first, round where the screen opens, so that they are
-    // all to be seen; each then takes the large sheet where it hangs.
-    const big = (task: Task) => !!bigs.get(task.id) && !(few && size === 'phone')
+  // With only a few, a phone hangs them small first, round where the screen opens, so that they are
+  // all to be seen; each then takes the large sheet where it hangs.
+  const big = (task: Task) => !!bigs.get(task.id) && !(few && size === 'phone')
+  const { hung, rest, clear: kept } = useMemo(() => {
     const clear = { ...scene, keepClear: [...scene.keepClear, nooks.hollow] }
     const first = layout(shown, clear, size, big, nooks.bundle)
     // What grows must leave the bundle its place too.
     const kept = first.rest.length ? { ...clear, keepClear: [...clear.keepClear, nooks.bundle] } : clear
-    return { ...first, hung: grow(first.hung, shown, kept, size, (id) => !!bigs.get(id)) }
+    return { ...first, clear: kept, hung: grow(first.hung, shown, kept, size, (id) => !!bigs.get(id)) }
     // `asked` says all of what these are made from.
   }, [asked])
   if (ready) for (const h of hung) had.set(h.id, { own: own.get(h.id)!, big: h.big })
@@ -247,9 +255,70 @@ export function TreeView({ tree, place, tasks, closed, wizardName, onBack, onOpe
     if (Object.keys(found).length) onHang(size, found)
   }, [newSpots, size])
 
+  // ---- moving and tying ----
+  /** Where boards were when they were let go, to swing from there to where they now hang. */
+  const flight = useRef<Dropped | null>(null)
+  const [drops, setDrops] = useState(0)
+  const drag = useDrag({
+    tasks: shown,
+    hung,
+    scene: kept,
+    size,
+    // As large as it is drawn, so that where it is let go is room enough for it.
+    isBig: (task) => places.get(task.id)?.big ?? big(task),
+    boards,
+    view: () => root.current?.querySelector<HTMLElement>('.tp-view'),
+    onDropped: (dropped) => {
+      flight.current = dropped
+      setDrops((n) => n + 1)
+      const { id, target } = dropped
+      if (target?.host) onTie(id, target.host)
+      else if (target) onHangAt(id, size, target.spot)
+    },
+  })
+  useLayoutEffect(() => {
+    const dropped = flight.current
+    flight.current = null
+    if (!dropped || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    for (const [id, was] of dropped.from) {
+      const now = places.get(id)
+      const element = boards.current?.querySelector<HTMLElement>(`[data-hang="${id}"]`)
+      if (!now || !element) continue
+      const frames = [{ transform: `translate(${was.x - now.x}px, ${was.y - now.y}px)` }, { transform: 'translate(0px, 0px)' }]
+      element.animate(frames, { duration: 520, easing: 'cubic-bezier(.3,1.35,.5,1)' })
+    }
+    // The bough, or the board that took it, gives under the weight.
+    const taker = dropped.target && (dropped.target.host ?? dropped.id)
+    const element = taker && boards.current?.querySelector<HTMLElement>(`[data-hang="${taker}"] .leaf-tag`)
+    if (element) element.animate([{ translate: '0 0' }, { translate: '0 8px' }, { translate: '0 1px' }, { translate: '0 4px' }, { translate: '0 0' }], { duration: 1100, delay: 200, easing: 'ease-in-out' })
+  }, [drops, places])
+
+  // ---- the keyboard's way to the same ----
+  const [menu, setMenu] = useState<{ id: string; from: DOMRect } | null>(null)
+  const menuTask = menu ? byId.get(menu.id) : undefined
+  const closeMenu = () => {
+    const id = menu?.id
+    setMenu(null)
+    if (id) root.current?.querySelector<HTMLElement>(`.leaf-tag[data-task="${id}"]`)?.focus({ preventScroll: true })
+  }
+  /** Where a board would hang if it were let loose: on wood, clear of all the rest. */
+  const alone = (id: string) => {
+    const loose = shown.map((t) => (t.id === id ? { ...t, tied: undefined, spots: undefined } : t))
+    const found = layout(loose, kept, size, big).hung.find((h) => h.id === id)
+    if (found) onHangAt(id, size, [found.x, found.y])
+  }
+  const hasKin = new Set(shown.filter((t) => t.status === 'open' && t.tied).map((t) => t.tied))
+
+  /** The head of a family wears its name; until it has one the tag only asks. */
+  const nameTag = (task: Task, h: Hung) => {
+    const head = task.status === 'open' && !(task.tied && byId.get(task.tied)?.status === 'open')
+    if (!ready || !head || !(task.family || hasKin.has(task.id))) return null
+    return <NameTag of={task.title} name={task.family} x={h.x} y={h.y} font={Math.max(14, (size === 'wide' ? 14.5 : 13.5) / scale)} onName={(name) => onName(task.id, name)} />
+  }
+
   // ---- looking closer ----
   const openRef = useRef<(id: string) => void>(() => {})
-  const pointing = usePointing(useCallback((id: string) => openRef.current(id), []))
+  const pointing = usePointing(useCallback((id: string) => openRef.current(id), []), drag)
   const { near, sendHome } = pointing
   const [trouble, setTrouble] = useState<string | null>(null)
   const nearId = near?.id
@@ -343,10 +412,17 @@ export function TreeView({ tree, place, tasks, closed, wizardName, onBack, onOpe
                 order={i}
                 away={near?.id === task.id}
                 handlers={pointing.handlers(task.id)}
+                onMenu={(from) => {
+                  sendHome()
+                  setMenu({ id: task.id, from })
+                }}
                 onTucked={task.status === 'done' ? () => setTucked((was) => new Set(was).add(task.id)) : undefined}
-              />
+              >
+                {nameTag(task, h)}
+              </Hanging>
             )
           })}
+          <div className="drop-glow" aria-hidden="true" />
           {emptyAt && <EmptySheet at={emptyAt} scene={scene} light={light} size={size} scale={scale} wizardName={wizardName} />}
           {ready && waiting.length > 0 && <Bundle size={size} scale={scale} nooks={nooks} count={waiting.length} onOpen={() => openList('rest')} />}
         </div>
@@ -373,6 +449,23 @@ export function TreeView({ tree, place, tasks, closed, wizardName, onBack, onOpe
           onGone={pointing.closer.onGone}
           onPointerEnter={pointing.closer.onPointerEnter}
           onPointerLeave={pointing.closer.onPointerLeave}
+        />
+      )}
+      {menu && menuTask && (
+        <TieMenu
+          task={menuTask}
+          from={menu.from}
+          hosts={shown.filter((t) => t.status === 'open' && t.id !== menuTask.tied && !carriedWith(shown, menuTask.id).has(t.id))}
+          tied={!!menuTask.tied && byId.get(menuTask.tied)?.status === 'open'}
+          onTie={(host) => {
+            onTie(menuTask.id, host)
+            closeMenu()
+          }}
+          onAlone={() => {
+            alone(menuTask.id)
+            closeMenu()
+          }}
+          onClose={closeMenu}
         />
       )}
       {trouble && !near && (
