@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=overlays-content">
+<meta name="theme-color" content="#000000">
+<title>The way in</title>
+<meta name="claude:search" content="A playable sketch of a game opening: a cold lantern lies in dark moss, you hold to breathe on its last ember, a lantern-headed wizard wakes, you name him, follow his light through a giant forest and arrive at a valley of magical trees. Painted storybook style with sound. Also: intro, title sequence, interactive mockup.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="stage" aria-label="A lantern lies in the moss at night">
+  <div id="still" hidden aria-hidden="true"><img id="s0" alt=""><img id="s1" alt=""><img id="him" alt=""><i id="glow"></i></div>
+  <canvas id="gl" aria-hidden="true"></canvas>
+
+  <div id="shade" aria-hidden="true"></div>
+  <p id="say" aria-live="polite"></p>
+  <p id="hint" aria-live="polite"></p>
+
+  <form id="name" autocomplete="off" hidden>
+    <span id="letters" aria-hidden="true"></span>
+    <input id="nameIn" type="text" maxlength="14" aria-label="What shall he answer to?" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="done">
+    <button id="give" type="submit"><i aria-hidden="true"></i>Give it to him</button>
+  </form>
+
+  <form id="sheet" autocomplete="off" hidden>
+    <div class="paper" aria-hidden="true"></div>
+    <div class="ink">
+      <label for="mind">What is on your mind?<span> Tell me all of it, in any order.</span></label>
+      <textarea id="mind" rows="2" maxlength="600" spellcheck="false" enterkeyhint="send"></textarea>
+      <button id="tell" type="submit">Tell him<svg viewBox="0 0 80 8" aria-hidden="true"><path d="M2 5C18 2 34 6 50 4S72 3 78 5" /></svg></button>
+    </div>
+    <b class="roll l" aria-hidden="true"></b><b class="roll r" aria-hidden="true"></b>
+  </form>
+
+  <div id="end" hidden>
+    <p>That is as far as this sketch goes.</p>
+    <button id="again" type="button">Play it again</button>
+  </div>
+
+  <button id="bell" type="button" aria-label="Quiet the forest" aria-pressed="false" hidden>
+    <svg viewBox="0 0 60 120" aria-hidden="true">
+      <defs>
+        <linearGradient id="br" x1="0" x2="1"><stop offset="0" stop-color="#e9d08a"/><stop offset=".3" stop-color="#b8954a"/><stop offset=".7" stop-color="#5d4c2a"/><stop offset="1" stop-color="#26302b"/></linearGradient>
+      </defs>
+      <path class="cord" d="M30 0C29 20 31 38 30 56"/>
+      <g class="swing">
+        <circle cx="30" cy="60" r="4.5" fill="none" stroke="url(#br)" stroke-width="2.6"/>
+        <ellipse class="clap" cx="30" cy="103" rx="4.6" ry="5" fill="#3b3320"/>
+        <path d="M30 64c11 0 13 9 14 18 .7 8 3 11 7 15 1 2-.4 3-2 3H11c-1.600 0-3-1-2-3 4-4 6.300-7 7-15 1-9 3-18 14-18z" fill="url(#br)" stroke="#141a17" stroke-width="1.6"/>
+        <path d="M22 70c-3 6-2 14-5 21" stroke="#fff1bd" stroke-opacity=".6" stroke-width="2" fill="none" stroke-linecap="round"/>
+        <path d="M13 94c10 3 24 3 34 0" stroke="#141a17" stroke-opacity=".5" stroke-width="1.300" fill="none"/>
+        <g class="tie"><path d="M8 88c13 6 31 6 44 0l1 8c-14 6-32 6-46 0z" fill="#5f7050" stroke="#141a17" stroke-width="1.400"/><path d="M40 95c5 5 5 11 9 15M37 96c0 6-3 9-2 15" stroke="#5f7050" stroke-width="4" fill="none" stroke-linecap="round"/></g>
+      </g>
+    </svg>
+  </button>
+</main>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="torn" x="-5%" y="-15%" width="110%" height="130%"><feTurbulence type="fractalNoise" baseFrequency=".035 .05" numOctaves="4" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="11" xChannelSelector="R" yChannelSelector="G" result="d"/><feTurbulence type="fractalNoise" baseFrequency=".012 .3" numOctaves="3" seed="3"/><feColorMatrix values="0 0 0 0 .22  0 0 0 0 .17  0 0 0 0 .08  0 0 0 .55 -.16"/><feComposite in2="d" operator="in"/><feMerge><feMergeNode in="d"/><feMergeNode/></feMerge></filter></svg>
+<script src="sound.js"></script>
+<script src="shaders.js"></script>
+<script src="play.js"></script>
+</body>
+</html>
