@@ -1,5 +1,7 @@
 import { resetBoards } from '../board/reset'
+import { dropPeeks } from '../board/storage'
 import type { Action } from '../brain/types'
+import type { Size, Spot } from '../tree/types'
 import type { AppState, LogEvent, Task, Tree, TreeColor } from './types'
 
 const STATE_KEY = 'prodty.state.v1'
@@ -20,9 +22,13 @@ function newId(): string {
     : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
 }
 
+/** What the device was holding when this tab last read or wrote it, so a change made in another tab shows. */
+let lastSeen: string | null = null
+
 export function loadState(): AppState {
   try {
     const raw = localStorage.getItem(STATE_KEY)
+    lastSeen = raw
     if (raw) return { ...initialState(), ...(JSON.parse(raw) as Partial<AppState>) }
   } catch {
     // Storage can be unavailable (private windows). Start fresh; the app still works for the session.
@@ -30,11 +36,32 @@ export function loadState(): AppState {
   return initialState()
 }
 
-export function saveState(state: AppState): void {
+/** The saved camp, when another tab has changed it since this one last looked. Null when it is as it was. */
+export function changedElsewhere(): AppState | null {
   try {
-    localStorage.setItem(STATE_KEY, JSON.stringify(state))
+    const raw = localStorage.getItem(STATE_KEY)
+    return raw !== null && raw !== lastSeen ? loadState() : null
   } catch {
-    // See loadState.
+    return null
+  }
+}
+
+export function saveState(state: AppState): void {
+  const text = JSON.stringify(state)
+  const write = () => {
+    localStorage.setItem(STATE_KEY, text)
+    lastSeen = text
+  }
+  try {
+    write()
+  } catch {
+    // A full device: the small pictures of boards can be drawn again, the tasks cannot.
+    try {
+      dropPeeks()
+      write()
+    } catch {
+      // See loadState.
+    }
   }
 }
 
@@ -88,6 +115,122 @@ export function ensureBoard(state: AppState, taskId: string): { state: AppState;
   return { state: { ...state, tasks: state.tasks.map((t) => (t.id === taskId ? { ...t, boardId } : t)) }, boardId }
 }
 
+/** Keeps where boards were hung. The same state comes back when nothing is new, so it is safe to call often. */
+export function hangTasks(state: AppState, size: Size, spots: Record<string, Spot>): AppState {
+  let changed = false
+  const tasks = state.tasks.map((task) => {
+    const spot = spots[task.id]
+    const was = task.spots?.[size]
+    if (!spot || (was && was[0] === spot[0] && was[1] === spot[1])) return task
+    changed = true
+    return { ...task, spots: { ...task.spots, [size]: spot } }
+  })
+  return changed ? { ...state, tasks } : state
+}
+
+export const FAMILY_LETTERS = 28
+
+/** Everything tied beneath a task, however far down. A ring of ties ends where it began. */
+function beneathOf(tasks: Task[], id: string): Set<string> {
+  const found = new Set<string>([id])
+  for (let grew = true; grew; ) {
+    grew = false
+    for (const t of tasks) {
+      if (t.tied && found.has(t.tied) && !found.has(t.id)) {
+        found.add(t.id)
+        grew = true
+      }
+    }
+  }
+  found.delete(id)
+  return found
+}
+
+/** The open task this one hangs from, on the same tree. */
+function hostOf(tasks: Task[], task: Task): Task | undefined {
+  return task.tied ? tasks.find((t) => t.id === task.tied && t.treeId === task.treeId && t.status === 'open') : undefined
+}
+
+/** A copy of the task with these put on it, and whatever is given as undefined taken off. */
+function changed(task: Task, patch: Partial<Task>): Task {
+  const next: Record<string, unknown> = { ...task, ...patch }
+  for (const [key, value] of Object.entries(patch)) if (value === undefined) delete next[key]
+  return next as unknown as Task
+}
+
+/** Hangs a board by itself where it was let go. What is tied beneath it comes along, to be hung afresh. */
+export function hangAt(state: AppState, id: string, size: Size, spot: Spot): AppState {
+  const task = state.tasks.find((t) => t.id === id)
+  if (!task || task.status !== 'open') return state
+  const was = task.spots?.[size]
+  if (!task.tied && was && was[0] === spot[0] && was[1] === spot[1]) return state
+  const along = beneathOf(state.tasks, id)
+  const tasks = state.tasks.map((t) => {
+    // A tied board's place at the other size was beneath what it has now left.
+    if (t.id === id) return changed(t, { tied: undefined, spots: { ...(task.tied ? {} : t.spots), [size]: spot } })
+    return along.has(t.id) ? changed(t, { spots: undefined }) : t
+  })
+  return { ...state, tasks }
+}
+
+/** Ties a board, and what hangs beneath it, under another. Refused: the same state comes back. */
+export function tieTo(state: AppState, id: string, host: string): AppState {
+  const task = state.tasks.find((t) => t.id === id)
+  const above = state.tasks.find((t) => t.id === host)
+  if (!task || !above || id === host || task.tied === host) return state
+  if (task.status !== 'open' || above.status !== 'open' || task.treeId !== above.treeId) return state
+  const along = beneathOf(state.tasks, id)
+  if (along.has(host)) return state
+  let tasks = state.tasks.map((t) => {
+    if (t.id === id) return changed(t, { tied: host, spots: undefined, family: undefined })
+    return along.has(t.id) ? changed(t, { spots: undefined }) : t
+  })
+  if (task.family) {
+    // The name goes on to the new head, unless that family has one of its own.
+    const head = headOf(tasks, id)
+    if (head && !head.family) tasks = tasks.map((t) => (t.id === head.id ? { ...t, family: task.family } : t))
+  }
+  return { ...state, tasks }
+}
+
+/** The top of the family a task is in. */
+function headOf(tasks: Task[], id: string): Task | undefined {
+  let at = tasks.find((t) => t.id === id)
+  const seen = new Set<string>()
+  while (at && !seen.has(at.id)) {
+    seen.add(at.id)
+    const above = hostOf(tasks, at)
+    if (!above) break
+    at = above
+  }
+  return at
+}
+
+/** Names the family a task is in. An empty name takes it off. */
+export function nameFamily(state: AppState, id: string, name: string): AppState {
+  const head = headOf(state.tasks, id)
+  if (!head) return state
+  const family = [...name.trim()].slice(0, FAMILY_LETTERS).join('').trim() || undefined
+  if (head.family === family) return state
+  return { ...state, tasks: state.tasks.map((t) => (t.id === head.id ? changed(t, { family }) : t)) }
+}
+
+/**
+ * Takes a task that has just closed out of its family, moving nobody. What hung from a middle one is
+ * tied to the one above. A head's place, and the family's name, go to the oldest tied to it.
+ */
+function leaveFamily(tasks: Task[], closed: Task): Task[] {
+  const own = tasks.filter((t) => t.tied === closed.id && t.status === 'open').sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+  const above = hostOf(tasks, closed)
+  const heir = above ? undefined : own[0]
+  const to = above?.id ?? heir?.id
+  return tasks.map((t) => {
+    if (t.id === closed.id) return changed(t, { tied: undefined, ...(heir ? { family: undefined } : {}) })
+    if (heir && t.id === heir.id) return changed(t, { tied: undefined, family: closed.family ?? t.family })
+    return own.includes(t) ? changed(t, { tied: to }) : t
+  })
+}
+
 /** Finished and let-go tasks of one tree, most recently closed first. */
 export function closedTasks(state: AppState, treeId: string): Task[] {
   return state.tasks
@@ -137,6 +280,7 @@ export function applyActions(state: AppState, actions: Action[]): Applied {
       if (!task || task.status !== 'open') continue
       const done = action.type === 'complete_task'
       tasks = tasks.map((t) => (t.id === task.id ? { ...t, status: done ? 'done' : 'dropped', closedAt: now } : t))
+      tasks = leaveFamily(tasks, task)
       if (done) embersGained += FLAT_EMBERS
       logEvent(done ? 'task_done' : 'task_dropped', {
         taskId: task.id,

@@ -1,0 +1,340 @@
+/* The six places: the picture, what moves in it, and the plants close by. */
+.tree-place {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #07222b;
+  --px: 0;
+  --py: 0;
+  --sc: 0;
+}
+.tree-place[data-light='dawn'] {
+  background: #a9c6da;
+}
+.tp-view {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  scrollbar-width: none;
+  overscroll-behavior: none;
+  touch-action: pan-x pan-y;
+}
+.tp-view::-webkit-scrollbar {
+  display: none;
+}
+.tp-size {
+  position: relative;
+  overflow: clip;
+}
+.tp-world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+.tp-scene,
+.tp-layer,
+.tp-things,
+.tp-drift {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+.tp-scene,
+.tp-layer,
+.tp-drift,
+.tp-sprig,
+.tp-puff,
+.tp-mist,
+.tp-flame,
+.tp-plant,
+.tp-book,
+.tp-whale,
+.tp-streak,
+.tp-string {
+  pointer-events: none;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+.tp-sprig,
+.tp-puff,
+.tp-mist,
+.tp-flame,
+.tp-fly,
+.tp-petal {
+  position: absolute;
+}
+.tp-arrive {
+  animation: tp-arrive 2s ease-in-out;
+}
+@keyframes tp-arrive {
+  from { opacity: 0; }
+}
+
+/* the runes beat like a slow heart */
+.tp-runes {
+  mix-blend-mode: screen;
+  animation: tp-beat 5.2s ease-in-out infinite;
+}
+@keyframes tp-beat {
+  0%, 100% { opacity: 0.06; }
+  10% { opacity: 0.95; }
+  19% { opacity: 0.4; }
+  29% { opacity: 1; }
+  62% { opacity: 0.08; }
+}
+
+/* one slow breath out every seven seconds */
+.tp-puff {
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(226, 240, 250, 0.5), rgba(210, 232, 246, 0.2) 52%, transparent);
+  opacity: 0;
+  animation: tp-breath 7s linear infinite;
+}
+@keyframes tp-breath {
+  0% { opacity: 0; translate: 0 0; scale: 0.22; }
+  20% { opacity: 0.45; translate: calc(var(--dx) * 0.2 + var(--wob)) calc(var(--dy) * 0.2); scale: 0.45; }
+  43% { opacity: 0.62; translate: calc(var(--dx) * 0.43 - var(--wob)) calc(var(--dy) * 0.43); scale: 0.75; }
+  65% { opacity: 0.45; translate: calc(var(--dx) * 0.65 + var(--wob)) calc(var(--dy) * 0.65); scale: 1; }
+  87%, 100% { opacity: 0; translate: var(--dx) var(--dy); scale: 1.36; }
+}
+
+.tp-mist {
+  background:
+    radial-gradient(50% 50% at 50% 50%, rgba(150, 196, 220, 0.34), transparent),
+    radial-gradient(34% 40% at 22% 60%, rgba(170, 210, 230, 0.3), transparent);
+  animation: tp-mist 34s ease-in-out infinite alternate;
+}
+@keyframes tp-mist {
+  from { translate: -9% 0; }
+  to { translate: 11% 0; }
+}
+
+.tp-flame {
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 226, 140, 0.1), rgba(255, 214, 110, 0.3) 48%, rgba(255, 206, 100, 0.12) 72%, transparent);
+  mix-blend-mode: screen;
+  animation: tp-flicker 1.6s ease-in-out infinite alternate;
+}
+@keyframes tp-flicker {
+  from { opacity: 0.7; }
+  to { opacity: 1; }
+}
+
+.tp-fly {
+  width: 6px;
+  height: 6px;
+  margin: -3px;
+  border-radius: 50%;
+  background: #fdf6b8;
+  box-shadow: 0 0 9px 4px rgba(226, 240, 120, 0.5);
+  scale: var(--s);
+  animation:
+    tp-wander 17s ease-in-out infinite alternate,
+    tp-wink 5s ease-in-out infinite;
+}
+@keyframes tp-wander {
+  33% { translate: var(--dx) calc(var(--dy) * 0.3); }
+  66% { translate: calc(var(--dx) * 0.2) var(--dy); }
+  100% { translate: calc(var(--dx) * -0.7) calc(var(--dy) * -0.5); }
+}
+@keyframes tp-wink {
+  50% { scale: calc(var(--s) + 0.4); opacity: 0.55; }
+}
+
+.tp-petal {
+  top: -20px;
+  width: 9px;
+  height: 7px;
+  border-radius: 80% 10% 80% 30%;
+  background: linear-gradient(120deg, #fff, #f6dfe2);
+  box-shadow: 0 1px 1px rgba(90, 70, 60, 0.25);
+  scale: var(--s);
+  animation: tp-fall 30s linear infinite;
+}
+@keyframes tp-fall {
+  0% { translate: 0 0; rotate: 0deg; }
+  25% { translate: calc(var(--dx) * 0.25 + 26px) calc(var(--fall) * 0.25); rotate: 220deg; }
+  50% { translate: calc(var(--dx) * 0.5 - 22px) calc(var(--fall) * 0.5); rotate: 400deg; }
+  75% { translate: calc(var(--dx) * 0.75 + 24px) calc(var(--fall) * 0.75); rotate: 640deg; }
+  100% { translate: var(--dx) var(--fall); rotate: 900deg; }
+}
+
+/* the turtle's whole place rises and sinks a little with the sea */
+[data-place='turtle'] .tp-world {
+  animation: tp-swell 9s ease-in-out infinite alternate;
+}
+@keyframes tp-swell {
+  to { translate: 0 var(--swell); }
+}
+
+/* leaf-winged books drift and flap */
+.tp-book {
+  position: absolute;
+  aspect-ratio: 155 / 80;
+  animation: tp-book 20s ease-in-out infinite alternate;
+}
+.tp-book img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 80%;
+  animation: tp-flap 2.6s ease-in-out infinite alternate;
+}
+.tp-book img.tp-arrive {
+  animation:
+    tp-flap 2.6s ease-in-out infinite alternate,
+    tp-arrive 2s ease-in-out;
+}
+@keyframes tp-book {
+  50% { translate: 26px -20px; }
+  100% { translate: -22px 8px; }
+}
+@keyframes tp-flap {
+  to { scale: 0.94 0.66; }
+}
+
+/* the sky whale glides very slowly */
+.tp-whale {
+  position: absolute;
+  animation: tp-glide 48s ease-in-out -24s infinite alternate;
+}
+[data-size='phone'] .tp-whale {
+  --reach: 0.45;
+}
+@keyframes tp-glide {
+  from { translate: calc(var(--reach, 1) * -62px) 3px; }
+  50% { translate: 0 -5px; }
+  to { translate: calc(var(--reach, 1) * 62px) 2px; }
+}
+
+/* falling water catches the light */
+.tp-streak {
+  position: absolute;
+  width: 3px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: linear-gradient(transparent, rgba(225, 255, 252, 0.95), transparent);
+  mix-blend-mode: screen;
+  opacity: 0;
+  animation: tp-pour 1.6s linear infinite;
+}
+[data-size='phone'] .tp-streak {
+  width: 2px;
+}
+@keyframes tp-pour {
+  0% { opacity: 0; translate: 0 0; }
+  30%, 70% { opacity: 0.95; }
+  100% { opacity: 0; translate: 0 var(--fall); }
+}
+
+/* the harp's strings glow in turn */
+.tp-string {
+  position: absolute;
+  width: 8px;
+  margin-left: -4px;
+  transform-origin: 50% 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 214, 120, 0.85) 35%, #fff6d0 50%, rgba(255, 214, 120, 0.85) 65%, transparent);
+  -webkit-mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent);
+  mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent);
+  opacity: 0;
+  animation: tp-pluck 6.3s ease-in-out infinite;
+}
+[data-size='phone'] .tp-string {
+  width: 4px;
+  margin-left: -2px;
+}
+@keyframes tp-pluck {
+  0%, 30%, 100% { opacity: 0; }
+  7% { opacity: 1; }
+}
+
+/* motes of daylight, where nothing is in flower */
+.tp-mote {
+  background: #fffbe8;
+  box-shadow: 0 0 8px 3px rgba(255, 236, 170, 0.6);
+}
+[data-place='song'] .tp-petal {
+  background: linear-gradient(120deg, #fff, #e4cdf6);
+}
+
+/* more of the place lies that way */
+.tp-more {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 72px;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+.tp-more-left {
+  left: 0;
+  background: linear-gradient(90deg, rgba(255, 232, 170, 0.5), rgba(255, 232, 170, 0.14) 40%, transparent);
+}
+.tp-more-right {
+  right: 0;
+  background: linear-gradient(270deg, rgba(255, 232, 170, 0.5), rgba(255, 232, 170, 0.14) 40%, transparent);
+}
+[data-more-left] .tp-more-left,
+[data-more-right] .tp-more-right {
+  opacity: 1;
+}
+
+/* plants close by: they sway, lean from the pointer, and pass by as a phone scrolls */
+.tp-plants {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+.tp-plant {
+  position: absolute;
+  translate: calc(var(--px) * var(--depth) * -44px) calc(var(--py) * var(--depth) * -18px);
+  transition: translate 0.8s ease-out;
+  transform: translateY(calc(var(--sc) * -1.3px));
+  animation: tp-sway 11s ease-in-out infinite alternate;
+}
+.tp-plant.tp-top {
+  transform: translateY(calc(var(--sc) * -0.12px));
+}
+.tp-plant.tp-arrive {
+  animation:
+    tp-sway 11s ease-in-out infinite alternate,
+    tp-arrive 2s ease-in-out;
+}
+@keyframes tp-sway {
+  from { rotate: -0.7deg; }
+  to { rotate: 0.7deg; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tree-place .tp-arrive,
+  .tree-place .tp-runes,
+  .tree-place .tp-mist,
+  .tree-place .tp-flame,
+  .tree-place .tp-fly,
+  .tree-place .tp-plant,
+  .tree-place .tp-world,
+  .tree-place .tp-book,
+  .tree-place .tp-book img,
+  .tree-place .tp-whale,
+  .tree-place .tp-more {
+    animation: none;
+    transition: none;
+  }
+  .tp-runes {
+    opacity: 0.6;
+  }
+  .tp-puff,
+  .tp-petal,
+  .tp-streak,
+  .tp-string {
+    display: none;
+  }
+}

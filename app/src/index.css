@@ -237,41 +237,8 @@ button.tree:active {
   transform: scale(0.97);
 }
 
-.tree-item {
-  position: absolute;
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%);
-}
-
-.tree-item.tagged {
-  z-index: 2;
-}
-
-.leaf {
-  animation: sway 6s ease-in-out infinite alternate;
-  transform-origin: 50% 85%;
-}
-
-.leaf.fresh,
-.blossom.fresh {
-  animation: bloom 0.7s cubic-bezier(0.2, 1.6, 0.4, 1) both;
-}
-
-.leaf-teal {
-  filter: hue-rotate(95deg) saturate(0.9);
-}
-
-.leaf-rose {
-  filter: hue-rotate(-38deg) saturate(0.85) brightness(1.08);
-}
-
-.leaf-violet {
-  filter: hue-rotate(-105deg) saturate(0.7);
-}
-
-/* Paper tags: a ring at the top as if hung from a thread. */
-.tree-tag,
-.leaf-tag {
+/* A paper tag: a ring at the top as if hung from a thread. */
+.tree-tag {
   background: var(--paper);
   border: 1.5px solid var(--ink);
   border-radius: 3px;
@@ -280,8 +247,7 @@ button.tree:active {
   text-align: center;
 }
 
-.tree-tag::before,
-.leaf-tag::before {
+.tree-tag::before {
   content: '';
   position: absolute;
   left: 50%;
@@ -311,38 +277,6 @@ button.tree:active {
   font-size: 0.8em;
   color: var(--rust);
   font-variant-numeric: lining-nums;
-}
-
-.leaf-tag {
-  position: absolute;
-  left: 50%;
-  top: 82%;
-  transform: translateX(-50%);
-  z-index: 3;
-  width: max-content;
-  max-width: 34cqw;
-  padding: 0.35em 0.6em 0.38em;
-  font-size: clamp(12px, 3.5cqw, 17px);
-  display: -webkit-box;
-  -webkit-line-clamp: 4;
-  -webkit-box-orient: vertical;
-  overflow: visible;
-}
-
-.edge-left .leaf-tag {
-  transform: translateX(-24%);
-}
-
-.edge-left .leaf-tag::before {
-  left: 24%;
-}
-
-.edge-right .leaf-tag {
-  transform: translateX(-76%);
-}
-
-.edge-right .leaf-tag::before {
-  left: 76%;
 }
 
 .lantern {
@@ -393,102 +327,6 @@ button.tree:active {
   animation-delay: -11s;
 }
 
-/* ---- one tree up close ---- */
-
-.tree-view {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.tree-header {
-  position: relative;
-  margin-top: -50px;
-  padding: 0 64px;
-  text-align: center;
-}
-
-/* The back arrow sits under the ember count, clear of the title. */
-.tree-header .icon-button {
-  position: absolute;
-  left: -10px;
-  top: 46px;
-  z-index: 6;
-}
-
-.tree-header h1 {
-  margin: 0;
-  font-size: 2.5rem;
-  font-weight: 500;
-  line-height: 1.1;
-  letter-spacing: 0.005em;
-  text-wrap: balance;
-}
-
-.rule {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 6px auto 0;
-  max-width: 260px;
-}
-
-.rule::before,
-.rule::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: var(--ink);
-}
-
-.rule i {
-  width: 8px;
-  height: 8px;
-  background: var(--gold);
-  border: 1px solid var(--ink);
-  transform: rotate(45deg);
-}
-
-.overflow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 8px;
-  align-items: center;
-  padding: 6px 0 2px;
-}
-
-.overflow p {
-  width: 100%;
-  margin: 0;
-  font-style: italic;
-  color: var(--ink-soft);
-  font-size: 0.95rem;
-}
-
-.overflow .leaf-tag {
-  position: relative;
-  left: auto;
-  top: auto;
-  transform: none;
-  max-width: 100%;
-  font-size: 0.9rem;
-}
-
-.ember-rise {
-  position: absolute;
-  left: 50%;
-  top: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  font-size: clamp(15px, 4.4cqw, 22px);
-  font-weight: 600;
-  white-space: nowrap;
-  animation: rise 2.2s ease-out both;
-  pointer-events: none;
-}
 
 .pill {
   min-height: 46px;
@@ -597,15 +435,6 @@ button.tree:active {
 
 /* ---- motion ---- */
 
-@keyframes sway {
-  from {
-    transform: rotate(-4deg);
-  }
-  to {
-    transform: rotate(4deg);
-  }
-}
-
 @keyframes breathe {
   50% {
     transform: scaleY(1.014);
@@ -637,27 +466,6 @@ button.tree:active {
   }
   94% {
     transform: rotate(3deg);
-  }
-}
-
-@keyframes bloom {
-  from {
-    transform: scale(0.2) rotate(-40deg);
-    opacity: 0;
-  }
-}
-
-@keyframes rise {
-  0% {
-    transform: translate(-50%, 0);
-    opacity: 0;
-  }
-  15% {
-    opacity: 1;
-  }
-  100% {
-    transform: translate(-50%, -260%);
-    opacity: 0;
   }
 }
 
@@ -845,25 +653,7 @@ body {
     wink ease-in-out infinite;
 }
 
-/* ---- top bar and titles on dark paper ---- */
-
-.tree-header,
-.tree-header .icon-button {
-  color: var(--moon);
-}
-
-.rule::before,
-.rule::after {
-  background: var(--moon-soft);
-}
-
-.rule i {
-  background: var(--amber);
-  border-color: var(--night);
-}
-
-.hint,
-.overflow p {
+.hint {
   color: var(--moon-soft);
 }
 
@@ -871,10 +661,6 @@ body {
 
 .tree.unlit {
   filter: brightness(0.17) saturate(0.5);
-}
-
-.tree.unlit .leaf {
-  animation: none;
 }
 
 .taper.sitting .sprite {
@@ -981,18 +767,6 @@ body {
   animation: twinkle 1.6s ease-in-out infinite alternate;
 }
 
-/* ---- a tree up close: he lifts the lantern into its branches ---- */
-
-.tree-view .scene::before {
-  content: '';
-  position: absolute;
-  inset: -1% -7% 1%;
-  border-radius: 48% 48% 44% 44% / 40% 40% 30% 30%;
-  background: var(--paper);
-  box-shadow: 0 0 0 1.4cqw color-mix(in srgb, var(--amber) 40%, var(--night));
-  animation: ring-flicker 3.1s ease-in-out infinite;
-}
-
 /* ---- boxes that sit over the dark ---- */
 
 .cut-1 {
@@ -1022,8 +796,7 @@ body {
 }
 
 .pill,
-.tree-tag,
-.leaf-tag {
+.tree-tag {
   color: var(--ink);
 }
 
@@ -1071,19 +844,6 @@ body {
   }
   79% {
     opacity: 0.4;
-  }
-}
-
-@keyframes ring-flicker {
-  0%,
-  100% {
-    box-shadow: 0 0 0 1.4cqw color-mix(in srgb, var(--amber) 40%, var(--night));
-  }
-  30% {
-    box-shadow: 0 0 0 1cqw color-mix(in srgb, var(--amber) 28%, var(--night));
-  }
-  62% {
-    box-shadow: 0 0 0 1.8cqw color-mix(in srgb, var(--amber) 46%, var(--night));
   }
 }
 
@@ -1325,14 +1085,6 @@ body {
     flame-leap-b 0.9s cubic-bezier(0.2, 1.6, 0.4, 1);
 }
 
-.stage.fed-0 .tree-view .taper .sprite {
-  animation: lantern-leap-a 0.7s cubic-bezier(0.2, 1.6, 0.4, 1);
-}
-
-.stage.fed-1 .tree-view .taper .sprite {
-  animation: lantern-leap-b 0.7s cubic-bezier(0.2, 1.6, 0.4, 1);
-}
-
 @keyframes draw-line {
   from {
     stroke-dashoffset: 1;
@@ -1352,126 +1104,4 @@ body {
   35% {
     scale: 1.55;
   }
-}
-
-@keyframes lantern-leap-a {
-  35% {
-    transform: scale(1.06);
-  }
-}
-
-@keyframes lantern-leap-b {
-  35% {
-    transform: scale(1.06);
-  }
-}
-
-/* ---- what a task carries besides its name ---- */
-
-.tag-due {
-  display: block;
-  margin-top: 1px;
-  font-size: 0.82em;
-  font-style: italic;
-  color: var(--rust);
-}
-
-/* Checklist progress on a tag: plain words in the tag's own ink, never a warning. */
-.tag-progress {
-  display: block;
-  margin-top: 1px;
-  font-size: 0.82em;
-  font-variant-numeric: lining-nums;
-  color: inherit;
-}
-
-/* A finished leaf is pressed where its blossom is. */
-.blossom-press {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  padding: 0;
-  background: none;
-  border: 0;
-  border-radius: 50%;
-  cursor: pointer;
-}
-
-/* The quiet list under the tree: what has been finished or let go. */
-.old-boards {
-  margin: 6px 0 4px;
-  color: var(--moon-soft);
-}
-
-.old-boards summary {
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-style: italic;
-  font-size: 0.95rem;
-  cursor: pointer;
-  gap: 6px;
-}
-
-.old-boards summary::-webkit-details-marker {
-  display: none;
-}
-
-.old-boards summary:focus-visible {
-  outline: 2px solid var(--rust);
-  outline-offset: 2px;
-}
-
-/* Whatever sits under the tree, the round paper keeps below the title and the back arrow. */
-.tree-view .scene-fit {
-  padding-top: 40px;
-}
-
-/* A small mark that turns when the list is open. */
-.old-chevron {
-  flex: none;
-  transition: transform 0.2s ease;
-}
-
-.old-boards[open] .old-chevron {
-  transform: rotate(90deg);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .old-chevron {
-    transition: none;
-  }
-}
-
-.old-boards ul {
-  max-height: 22vh;
-  overflow-y: auto;
-  margin: 0;
-  padding: 0 0 8px;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.old-boards li button {
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 4px 14px;
-  font-size: 1rem;
-  color: var(--moon-soft);
-  text-align: left;
-}
-
-.old-mark {
-  flex: none;
-  width: 22px;
-  height: 22px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  object-fit: contain;
 }

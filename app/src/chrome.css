@@ -6,19 +6,20 @@
 
 /* ---- the camp fills the window ---- */
 
-.app.in-camp {
+.app.is-place {
   max-width: none;
   padding: 0 env(safe-area-inset-right, 0px) max(16px, env(safe-area-inset-bottom, 0px)) env(safe-area-inset-left, 0px);
 }
 
 /* The page itself keeps clear of a phone's notch and home bar (index.html). The camp runs under
    both, so the valley and its dark foot reach the edges of the window, and keeps clear by itself. */
-html:has(.app.in-camp) {
+html:has(.app.is-place) {
   padding-block: 0 !important;
 }
 
 /* Its own layer, so nothing inside the valley can climb over the controls. It only fades in. */
-.stage.camp-stage {
+.stage.camp-stage,
+.stage.tree-stage {
   position: absolute;
   inset: 0;
   z-index: 0;
@@ -43,7 +44,7 @@ html:has(.app.in-camp) {
   pointer-events: none;
 }
 
-.in-camp .hud {
+.is-place .hud {
   margin-top: env(safe-area-inset-top, 0px);
   padding-top: 0;
 }
@@ -110,19 +111,8 @@ html:has(.app.in-camp) {
   transform: translateY(1px) scale(0.95);
 }
 
-/* The tree view keeps a narrow column, with its back arrow under the sign. */
-.in-tree .embers {
-  top: -8px;
-  left: -8px;
-}
-
-.in-tree .sound {
-  top: 0;
-  right: -6px;
-}
-
 @media (min-width: 700px) and (min-height: 500px) {
-  .in-camp .embers {
+  .is-place .embers {
     left: 26px;
     min-width: 106px;
     height: 64px;
@@ -131,11 +121,11 @@ html:has(.app.in-camp) {
     line-height: 32px;
   }
 
-  .in-camp .ember-flame {
+  .is-place .ember-flame {
     height: 31px;
   }
 
-  .in-camp .sound {
+  .is-place .sound {
     top: 14px;
     right: 28px;
   }
@@ -160,7 +150,7 @@ html:has(.app.in-camp) {
   display: contents;
 }
 
-.in-camp .foot {
+.is-place .foot {
   position: relative;
   z-index: 10;
   display: flex;
@@ -170,18 +160,18 @@ html:has(.app.in-camp) {
   pointer-events: none;
 }
 
-.in-camp .input-bar {
+.is-place .input-bar {
   pointer-events: auto;
 }
 
-.in-camp .dialogue-wrap,
-.in-camp .wake-hint {
+.is-place .dialogue-wrap,
+.is-place .wake-hint {
   width: min(760px, 100% - 24px);
   margin-inline: auto;
 }
 
 /* A soft pool of dark behind the words and the log, gone before it reaches the plants at the sides. */
-.in-camp .foot::before {
+.is-place .foot::before {
   content: '';
   position: absolute;
   z-index: -1;
@@ -219,8 +209,9 @@ html:has(.app.in-camp) {
 }
 
 /* With choices under them his words climb over his feet and the fire. The dark follows the letters themselves, so the
-   words stand clear and the fire beside them stays lit. */
-.in-camp .dialogue-wrap:has(.choices) .dialogue p {
+   words stand clear and the fire beside them stays lit. A tree by day has pale cloud and water there instead. */
+.app.in-tree .dialogue p,
+.is-place .dialogue-wrap:has(.choices) .dialogue p {
   text-shadow:
     0 0 3px #0a0a20,
     0 0 5px #0a0a20,
@@ -349,7 +340,7 @@ html:has(.app.in-camp) {
   color: #4a3222;
 }
 
-.in-camp .input-bar {
+.is-place .input-bar {
   width: min(640px, 100% - 24px);
   margin-inline: auto;
 }
@@ -504,16 +495,16 @@ html:has(.app.in-camp) {
 /* ---- a wide window with little height (a phone on its side): the fire stays in view ---- */
 
 @media (max-height: 500px) and (min-aspect-ratio: 1/1) {
-  .app.in-camp {
+  .app.is-place {
     padding-bottom: max(8px, env(safe-area-inset-bottom, 0px));
   }
 
-  .in-camp .foot::before {
+  .is-place .foot::before {
     top: -14px;
     bottom: calc(-1 * max(8px, env(safe-area-inset-bottom, 0px)));
   }
 
-  .in-camp .dialogue-wrap {
+  .is-place .dialogue-wrap {
     width: calc(100% - 24px);
     margin-top: 0;
     /* Short choices sit beside a short line, so the two take one row. */
@@ -529,43 +520,135 @@ html:has(.app.in-camp) {
     font-size: 1rem;
   }
 
-  .in-camp .dialogue {
+  .is-place .dialogue {
     min-height: 0;
   }
 
-  .in-camp .dialogue p {
+  .is-place .dialogue p {
     font-size: 16px;
     line-height: 1.2;
   }
 
-  .in-camp .input-bar {
+  .is-place .input-bar {
     min-height: 56px;
     margin-top: 3px;
     padding-block: 4px;
   }
 
-  .in-camp .wake-hint {
+  .is-place .wake-hint {
     padding-bottom: 12px;
   }
 }
 
-/* ---- a tree's name keeps clear of the sign and the brass button ---- */
+/* ---- under the stag: the same controls, a little cooler at night ---- */
 
-.in-tree .tree-header {
-  padding-inline: 86px;
+.in-tree .sign-board,
+.in-tree .brass,
+.in-tree .log-frame,
+.in-tree .ember-flame {
+  filter: saturate(0.72) brightness(0.9);
+  transition: filter 2s;
 }
 
-.in-tree .tree-header h1 {
-  overflow-wrap: anywhere;
+.in-tree .wax-seal {
+  filter: hue-rotate(95deg) saturate(0.5) brightness(0.95);
 }
 
-@media (max-width: 599px) {
-  .in-tree .tree-header h1 {
-    /* The room left between the sign and the button, shared out over a long word. */
-    font-size: clamp(1.2rem, (100vw - 216px) / 6.2, 2rem);
-    line-height: 1.15;
-    /* A smaller title keeps the old height, so the picture still starts below the back arrow. */
-    min-height: 2.75rem;
-    align-content: center;
+.app.in-tree:has(.tree-view[data-light='dawn']) :is(.sign-board, .brass, .log-frame, .ember-flame) {
+  filter: saturate(0.85);
+}
+
+.app.in-tree .foot::before {
+  top: -58px;
+}
+
+/* ---- the tree's name on a hanging sign, and the sign back to camp ---- */
+
+.tree-header {
+  position: absolute;
+  inset: env(safe-area-inset-top, 0px) 0 auto;
+  z-index: 3;
+  height: 0;
+}
+
+.tree-sign {
+  position: absolute;
+  top: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  margin: 0;
+  color: #24130a;
+  font-weight: 500;
+  line-height: 1.1;
+}
+
+.tree-sign > span {
+  position: relative;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.camp-sign {
+  left: 110px;
+  width: 80px;
+  height: 52px;
+  padding: 0 8px 10px 12px;
+  font-size: 18px;
+}
+
+.name-sign {
+  left: 198px;
+  width: min(128px, 100vw - 268px);
+  height: 62px;
+  padding: 0 10px 11px;
+  font-size: 23px;
+}
+
+@media (min-width: 700px) and (min-height: 500px) {
+  .camp-sign {
+    left: 150px;
+    width: 112px;
+    height: 60px;
+    padding-bottom: 11px;
+    font-size: 22px;
   }
+
+  .name-sign {
+    left: 50%;
+    translate: -50% 0;
+    width: max-content;
+    min-width: 160px;
+    max-width: min(420px, 100vw - 420px);
+    height: 86px;
+    padding: 0 30px 18px;
+    font-size: 36px;
+  }
+
+  .tree-header .name-sign[data-long] {
+    font-size: 30px;
+  }
+}
+
+/* A long name on a narrow sign takes two lines, in smaller letters. */
+.name-sign[data-long] {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.name-sign[data-long] > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.camp-sign:focus-visible {
+  outline: 3px solid #ffd070;
+  outline-offset: 2px;
 }

@@ -1,0 +1,185 @@
+/**
+ * What is not hanging: the hollow at the roots of the antlers, and the rolled bundle for what found no room.
+ * Each opens the same kind of parchment list.
+ */
+import { useEffect, useRef } from 'react'
+import type { CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
+import { FallIcon } from '../board/icons'
+import type { Task } from '../state/types'
+import { TallPaper } from './Closer'
+import { coil, LOOP, Rope } from './Rope'
+import { BUNDLES, HOLLOWS, PLACES } from './places'
+import type { PlaceName } from './places'
+import { PARCH } from './stag'
+import type { Box, Light, Scene, Size } from './types'
+
+/** Where the small tag is tied and the bundle hangs, in scene units. No board is hung over either. */
+export interface Nooks {
+  hollow: Box
+  /** The root the tag's rope is tied to. */
+  root: [number, number]
+  bundle: Box & { bough: [number, number] }
+}
+/** Roots measured by eye where the painting has one; elsewhere the tag hangs from just above itself. */
+const ROOTS: Partial<Record<PlaceName, Record<Size, [number, number]>>> = { stag: { wide: [446, 470], phone: [58, 1474] } }
+
+/** The wood of a place, and its two nooks. */
+export function placed(name: PlaceName, size: Size): Nooks & { scene: Scene } {
+  const hollow = HOLLOWS[name][size]
+  return { scene: PLACES[name][size], hollow, bundle: BUNDLES[name][size], root: ROOTS[name]?.[size] ?? [hollow.x + hollow.w * 0.35, hollow.y - 34] }
+}
+
+const type = (size: Size, scale: number) => Math.max(17, (size === 'wide' ? 16.4 : 15.4) / scale)
+const at = (box: Box, font: number) => ({ left: box.x, top: box.y, minWidth: box.w, height: box.h, fontSize: font }) as CSSProperties
+
+/** A little wooden tag, tied to a root. */
+export function HollowTag({ size, scale, nooks, onOpen }: { size: Size; scale: number; nooks: Nooks; onOpen: () => void }) {
+  const box = nooks.hollow
+  const [x, y] = nooks.root
+  const thick = size === 'wide' ? 3 : 2.4
+  return (
+    <>
+      <svg className="ropes tag-ropes" style={{ left: x, top: y }} width="1" height="1" fill="none" strokeLinecap="butt" aria-hidden="true">
+        {[0.2, 0.8].map((part) => (
+          <Rope key={part} d={`M${box.x + box.w * part - x} ${box.y - y + 10}L${part < 0.5 ? -3 : 3} 3`} width={thick} />
+        ))}
+        <g strokeLinecap="round">
+          {coil(0, 7, -8).map((d) => (
+            <Rope key={d} d={d} width={thick} />
+          ))}
+        </g>
+      </svg>
+      <button type="button" className="hollow-tag" style={at(box, type(size, scale))} onClick={onOpen}>
+        <svg viewBox="0 0 150 44" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M5 4 52 2 98 5 145 2 149 21 146 40 100 42 56 39 6 42 1 24Z" fill="#5d3823" stroke="#1c120d" strokeWidth="2.2" />
+          <path d="M9 8 62 6 141 7 142 36 96 38 10 37Z" fill="#cfa76b" />
+          <path d="M16 13q34 -4 70 0t50 -1M12 32q48 4 120 -1" stroke="#8d6432" strokeWidth="1.3" fill="none" opacity="0.6" />
+          <path d="M30 9h.1M120 9h.1" stroke="#1c120d" strokeWidth="6" strokeLinecap="round" />
+        </svg>
+        <span>Tucked away</span>
+      </button>
+    </>
+  )
+}
+
+/** What found no room, as a sheet rolled up and tied to its bough. */
+export function Bundle({ size, scale, nooks, count, onOpen }: { size: Size; scale: number; nooks: Nooks; count: number; onOpen: () => void }) {
+  const box = nooks.bundle
+  const centre = box.x + box.w / 2
+  const x = box.bough[0] - centre
+  const y = box.bough[1] - box.y
+  const thick = size === 'wide' ? 3 : 2.4
+  return (
+    <>
+      <svg className="ropes" style={{ left: centre, top: box.y }} width="1" height="1" fill="none" strokeLinecap="butt" aria-hidden="true">
+        {[-1, 1].map((side) => (
+          <Rope key={side} d={`M${side * box.w * 0.34} 8L${x + side * 3} ${y + 9}`} width={thick} />
+        ))}
+        <g strokeLinecap="round">
+          {coil(x, y + 11, y - 9).map((d) => (
+            <Rope key={d} d={d} width={thick} />
+          ))}
+        </g>
+      </svg>
+      <button type="button" className="bundle" style={at(box, type(size, scale))} onClick={onOpen}>
+        <svg viewBox="0 0 148 44" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="roll-paper" x1="0" y1="0" x2="0" y2="1">
+              <stop stopColor="#f7e0a8" />
+              <stop offset="0.35" stopColor="#fff0c6" />
+              <stop offset="1" stopColor="#b88a4c" />
+            </linearGradient>
+          </defs>
+          <path d="M10 5Q74 1 138 5Q147 22 138 39Q74 43 10 39Q1 22 10 5Z" fill="url(#roll-paper)" stroke="#2a160b" strokeWidth="2" />
+          {/* the rolled ends, seen a little from the side */}
+          {[11, 137].map((cx) => (
+            <g key={cx} stroke="#2a160b" strokeWidth="1.5">
+              <ellipse cx={cx} cy="22" rx="8" ry="17" fill="#dcb471" />
+              <path d={`M${cx} 22c3 -3 4 4 0 5c-5 1 -5 -11 1 -12c6 0 6 18 -1 18`} fill="none" />
+            </g>
+          ))}
+          {[28, 120].map((bx) => (
+            <path key={bx} d={`M${bx - 3} 4q4 18 0 36M${bx + 3} 3q4 19 0 38`} stroke="#8a5f30" strokeWidth="3" fill="none" />
+          ))}
+        </svg>
+        <span>and {count} more</span>
+      </button>
+    </>
+  )
+}
+
+function Mark({ task }: { task: Task }) {
+  if (task.status === 'dropped') {
+    return (
+      <span className="list-mark">
+        <FallIcon />
+      </span>
+    )
+  }
+  return <img className="list-mark" src={task.status === 'done' ? 'art/blossom.webp' : 'art/bud.webp'} alt="" draggable={false} />
+}
+
+interface ListProps {
+  title: string
+  tasks: Task[]
+  size: Size
+  light: Light
+  onOpen: (id: string) => void
+  onClose: () => void
+}
+
+export function ParchmentList({ title, tasks, size, light, onOpen, onClose }: ListProps) {
+  const sheet = useRef<HTMLDivElement>(null)
+  const close = useRef(onClose)
+  useEffect(() => {
+    close.current = onClose
+  })
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null
+    sheet.current?.querySelector('button')?.focus({ preventScroll: true })
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close.current()
+    }
+    document.addEventListener('keydown', key)
+    return () => {
+      document.removeEventListener('keydown', key)
+      before?.focus({ preventScroll: true })
+    }
+  }, [])
+  const wide = size === 'wide'
+  const width = wide ? 430 : Math.min(346, window.innerWidth - 20)
+  const paper = PARCH['l-2']
+  const rod = paper.top * ((width * paper.h) / paper.w)
+  return createPortal(
+    <div className="list-veil" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="list-sheet" role="dialog" aria-modal="true" aria-label={title} ref={sheet} data-light={light} style={{ width }}>
+        <svg className="ropes" style={{ left: width * paper.knot, top: 0 }} width="1" height="1" fill="none" aria-hidden="true">
+          <Rope d={LOOP} width={4.5} />
+        </svg>
+        <TallPaper sheet="l-2" light={light} width={width} />
+        <div className="list-writing" style={{ marginLeft: width * 0.12, width: width * 0.77, paddingTop: rod + 4, paddingBottom: width * 0.14, maxHeight: `calc(100dvh - ${wide ? 90 : 110}px)`, minHeight: (width * 250) / 430 }}>
+          <header>
+            <h2>{title}</h2>
+            <button type="button" className="list-close" onClick={onClose} aria-label="Close">
+              <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </button>
+          </header>
+          <ul>
+            {tasks.map((task) => (
+              <li key={task.id}>
+                <button type="button" onClick={() => onOpen(task.id)} aria-label={`${task.title}${task.status === 'done' ? ', finished' : task.status === 'dropped' ? ', let go' : ''}`}>
+                  <Mark task={task} />
+                  <span>{task.title}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  )
+}

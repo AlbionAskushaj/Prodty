@@ -1,0 +1,625 @@
+/*
+ * The boards under the stag, the one swung close, and the two parchment lists. Sizes among the boards
+ * are in scene units; everything else is in window pixels.
+ */
+
+.tree-view {
+  position: absolute;
+  inset: 0;
+  animation: tree-arrive 0.4s ease-out both;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+@keyframes tree-arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---- a board where it hangs ---- */
+
+.boards,
+.hollow,
+.hang {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+.ropes,
+.hang .leaf-tag,
+.hollow-tag,
+.bundle {
+  position: absolute;
+}
+
+/* Every rope passes behind every board. */
+.hang .leaf-tag {
+  z-index: 2;
+}
+
+.hang.tied .leaf-tag {
+  z-index: 3;
+}
+
+.ropes {
+  z-index: 1;
+  overflow: visible;
+  pointer-events: none;
+  filter: brightness(0.93) saturate(0.7);
+}
+
+[data-light='dawn'] .ropes {
+  filter: saturate(0.8);
+}
+
+.leaf-tag {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #1f0f07;
+  font-weight: 500;
+  text-align: center;
+  touch-action: pan-x pan-y;
+}
+
+.leaf-tag:focus-visible {
+  outline: 3px solid #fff3c4;
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+
+.sway {
+  position: absolute;
+  inset: 0;
+  rotate: var(--turn);
+  animation: board-sway ease-in-out infinite alternate;
+}
+
+.sway.away {
+  visibility: hidden;
+}
+
+@keyframes board-sway {
+  from {
+    rotate: calc(var(--turn) - var(--swing));
+  }
+  to {
+    rotate: calc(var(--turn) + var(--swing));
+  }
+}
+
+.paper {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+}
+
+.paper-arrive {
+  animation: tree-arrive 2s ease-in-out both;
+}
+
+.writing {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* A title with nothing under it sits in the middle of its sheet. */
+.writing.bare {
+  justify-content: center;
+  padding-bottom: 0.3em;
+}
+
+.writing {
+  font-weight: 500;
+}
+
+.writing .title {
+  flex: none;
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+  /* Room for the tails of the last line, which would otherwise be sliced. */
+  padding-bottom: 0.14em;
+  margin-bottom: -0.14em;
+}
+
+.meta {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 0.9em;
+  max-width: 100%;
+}
+
+.meta > span {
+  max-width: 100%;
+  overflow: hidden;
+  line-height: 1.05;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tag-due {
+  display: block;
+  font-style: italic;
+  color: #2f1a0c;
+}
+
+.tag-progress {
+  display: block;
+  font-style: italic;
+  font-variant-numeric: lining-nums;
+  color: #24130a;
+}
+
+.meta {
+  font-weight: 600;
+}
+
+.glimpse {
+  display: flex;
+  justify-content: center;
+  margin-top: 3px;
+}
+
+.glimpse svg {
+  display: block;
+  flex: none;
+}
+
+.glimpse-list {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+}
+
+.glimpse-line {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+}
+
+.glimpse-line > span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.glimpse-words {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  font-style: italic;
+  overflow-wrap: break-word;
+}
+
+.glimpse-photo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.glimpse-caption {
+  font-size: 11px;
+  font-style: italic;
+  line-height: 13px;
+  text-align: left;
+}
+
+.paper-photo {
+  display: block;
+  object-fit: cover;
+  border: 3px solid #fff8e6;
+  outline: 1.4px solid #2a160b;
+  box-shadow: 0 3px 5px rgba(60, 30, 10, 0.4);
+  rotate: -3deg;
+  pointer-events: none;
+}
+
+/* ---- finished: gilded for a moment, then down into the hollow ---- */
+
+.hang.gilded .paper {
+  filter: sepia(0.35) saturate(1.7) brightness(1.08);
+}
+
+.halo {
+  position: absolute;
+  inset: -22% -40% -46%;
+  background: radial-gradient(closest-side, rgba(255, 232, 150, 1), rgba(255, 214, 110, 0.55) 56%, rgba(250, 196, 90, 0.16) 80%, transparent);
+  pointer-events: none;
+}
+
+.gild-spark {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  margin: -2px;
+  border-radius: 50%;
+  background: #fffbe0;
+  box-shadow: 0 0 6px 3px rgba(255, 214, 96, 0.9);
+  opacity: 0;
+  animation: gild-spark 2.4s ease-in-out infinite;
+}
+
+@keyframes gild-spark {
+  0% {
+    opacity: 0;
+    translate: 0 4px;
+    scale: 0.4;
+  }
+  40% {
+    opacity: 1;
+    translate: 0 -5px;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+    translate: 0 -20px;
+    scale: 0.3;
+  }
+}
+
+.hang .leaf-tag,
+.hang .ropes {
+  transition:
+    translate 0.9s ease-in,
+    opacity 0.9s ease-in;
+}
+
+.hang.lowering .leaf-tag,
+.hang.lowering .ropes {
+  translate: 0 130px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---- the hollow's tag and the rolled bundle ---- */
+
+.hollow-tag,
+.bundle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 1em 0.1em;
+  border: 0;
+  background: none;
+  white-space: nowrap;
+  z-index: 2;
+  font-weight: 500;
+  color: #1f0f07;
+  filter: drop-shadow(0 4px 4px rgba(3, 16, 22, 0.55));
+}
+
+.bundle {
+  padding: 0 2em 0.1em;
+}
+
+.hollow-tag > svg,
+.bundle > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.hollow-tag > span,
+.bundle > span {
+  position: relative;
+}
+
+.hollow-tag:focus-visible,
+.bundle:focus-visible {
+  outline: 3px solid #fff3c4;
+  outline-offset: 3px;
+}
+
+[data-light='night'] .hollow-tag,
+[data-light='night'] .bundle {
+  filter: brightness(0.92) saturate(0.8) drop-shadow(0 4px 4px rgba(3, 16, 22, 0.55));
+}
+
+/* ---- a phone: boards fade out before they reach his words below and the signs above ---- */
+
+.boards {
+  pointer-events: none;
+}
+
+.hollow {
+  width: 0;
+  height: 0;
+}
+
+.boards :is(.leaf-tag, .bundle),
+.hollow-tag {
+  pointer-events: auto;
+}
+
+.tree-view .tree-place[data-size='phone'] .boards {
+  mask-image: linear-gradient(to bottom, transparent var(--cut-top, -999px), #000 calc(var(--cut-top, -999px) + 34px), #000 calc(var(--cut-foot, 9999px) - 34px), transparent var(--cut-foot, 9999px));
+}
+
+/* ---- nothing on the tree: one sheet on a bough says so ---- */
+
+.tree-empty {
+  position: absolute;
+  margin: 0;
+  color: #1f0f07;
+  font-weight: 500;
+  text-align: center;
+  line-height: 1.12;
+}
+
+.tree-empty .writing {
+  justify-content: center;
+  text-wrap: balance;
+}
+
+/* ---- swung close ---- */
+
+.closer {
+  position: fixed;
+  z-index: 40;
+  color: #24130a;
+  font-weight: 500;
+  cursor: pointer;
+  transform-origin: 50% 0;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.closer.leaving {
+  pointer-events: none;
+}
+
+/* What is behind a close-up steps back a little. It takes no presses. */
+.closer-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 39;
+  background: rgba(4, 20, 30, 0.34);
+  backdrop-filter: blur(1.6px);
+  pointer-events: none;
+  animation: tree-arrive 0.25s ease-out both;
+}
+
+.closer-veil.leaving {
+  opacity: 0;
+  animation: none;
+  transition: opacity 0.25s ease-in;
+}
+
+/* A tick that did not stick, said after its close-up has gone. */
+.tick-trouble {
+  position: fixed;
+  z-index: 30;
+  left: 50%;
+  bottom: 150px;
+  translate: -50% 0;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  padding: 8px 14px;
+  color: #24130a;
+  font-style: italic;
+  text-align: center;
+  background: #fbe9bd;
+  border: 1.6px solid #2a160b;
+  border-radius: 5px 9px 6px 8px;
+  box-shadow: 0 4px 8px rgba(3, 16, 22, 0.55);
+}
+
+.tall-paper {
+  position: absolute;
+  border-style: solid;
+  border-color: transparent;
+  pointer-events: none;
+}
+
+.closer-writing {
+  position: relative;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  font-size: 19px;
+  line-height: 1.25;
+}
+
+.closer-title {
+  margin: 0 0 8px;
+  font-size: 27px;
+  font-weight: 500;
+  line-height: 1.08;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+
+.closer-title .tag-due {
+  font-size: 0.72em;
+}
+
+.line {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 0;
+  text-align: left;
+}
+
+.line svg {
+  flex: none;
+}
+
+.line span {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.line.done span {
+  color: #6b5336;
+}
+
+.line:focus-visible {
+  outline: 2px solid #6b4326;
+  outline-offset: 2px;
+}
+
+.closer-words {
+  margin: 4px 0;
+  font-style: italic;
+  text-wrap: pretty;
+  overflow-wrap: break-word;
+}
+
+.closer-photo {
+  width: 76%;
+  height: 130px;
+  margin: 4px auto 12px;
+}
+
+.closer-picture {
+  display: flex;
+  justify-content: center;
+}
+
+.closer-cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.closer-cards li {
+  padding: 6px 10px;
+  background: #fff3d2;
+  border: 1.2px solid #2a160b;
+}
+
+.closer .tag-progress {
+  margin: 6px 0 0;
+  text-align: center;
+  font-size: 0.85em;
+}
+
+.closer-trouble {
+  margin: 8px 0 0;
+  font-style: italic;
+  font-size: 0.85em;
+  text-align: center;
+}
+
+/* ---- the parchment lists ---- */
+
+.list-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(3, 18, 28, 0.7);
+  animation: tree-arrive 0.25s ease-out both;
+}
+
+.list-sheet {
+  position: relative;
+  color: #24130a;
+  font-weight: 500;
+}
+
+.list-writing {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.list-sheet header {
+  display: flex;
+  align-items: center;
+  flex: none;
+  padding-left: 40px;
+}
+
+.list-sheet h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 26px;
+  font-weight: 500;
+  text-align: center;
+}
+
+.list-close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -4px;
+}
+
+.list-sheet ul {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list-sheet li button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 46px;
+  padding: 6px 4px;
+  text-align: left;
+  border-top: 1px solid rgba(90, 55, 20, 0.28);
+}
+
+.list-sheet li span {
+  overflow-wrap: anywhere;
+}
+
+.list-mark {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sway,
+  .tree-view,
+  .paper-arrive,
+  .list-veil,
+  .closer-veil,
+  .gild-spark {
+    animation: none;
+  }
+  .hang .leaf-tag,
+  .hang .ropes {
+    transition: none;
+  }
+}

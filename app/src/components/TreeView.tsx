@@ -1,131 +1,395 @@
-import art from '../data/art.json'
-import { FallIcon } from '../board/icons'
+/**
+ * One tree up close: under the sleeping stag, every open task a board hanging in the antlers.
+ * The place draws the scene; this hangs the boards in it and looks after what can be done to them.
+ */
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { fillPeeks, peekFor } from '../board/peek'
 import { readSummary } from '../board/storage'
-import { FLAT_EMBERS } from '../state/store'
 import type { Task, Tree } from '../state/types'
-import { EmberIcon } from './Icons'
-import { ANCHORS, TASK_ANCHORS, TASK_SLOTS, TreeItem, TreeSprite, standing } from './TreeSprite'
+import { Closer } from '../tree/Closer'
+import { useLight } from '../tree/daylight'
+import { FEW, heldBig, isBigPeek, ownContent, progressOf } from '../tree/Glimpse'
+import type { Had } from '../tree/Glimpse'
+import { grow } from '../tree/grow'
+import { Hanging, Ropes } from '../tree/Hanging'
+import type { Look } from '../tree/Hanging'
+import { Bundle, HollowTag, ParchmentList, placed } from '../tree/Hollow'
+import { layout } from '../tree/layout'
+import { Place, useSize } from '../tree/Place'
+import type { ToScreen } from '../tree/Place'
+import type { PlaceName } from '../tree/places'
+import { PARCH, parchUrl } from '../tree/stag'
+import { usePointing } from '../tree/pointing'
+import { tick } from '../tree/tick'
+import type { Hung, Light, Scene, Sheet, Size, Spot } from '../tree/types'
+import { SignBoard } from './Icons'
+import '../tree/boards.css'
 
 interface TreeViewProps {
   tree: Tree
+  /** Which of the painted places this tree stands in. */
+  place: PlaceName
   /** Open tasks and those finished today, oldest first. */
   tasks: Task[]
   /** Finished and let-go tasks, the most recently closed first. */
   closed: Task[]
+  wizardName: string | null
   onBack: () => void
   onOpenLeaf: (taskId: string) => void
+  /** Keeps where each board was hung. */
+  onHang: (size: Size, spots: Record<string, Spot>) => void
 }
 
-function isFresh(iso: string | undefined): boolean {
-  return !!iso && Date.now() - Date.parse(iso) < 2500
+/** Finished this recently, a board is still here to be seen going. */
+const JUST_MS = 4000
+/** How long the plain line about a lost tick stays once its close-up has gone. */
+const TROUBLE_MS = 6000
+const NOT_KEPT = 'That tick did not stick. The line is as it was.'
+
+/** Where each tree was scrolled when a board was opened from it, so coming back finds the same place. */
+const scrolled = new Map<string, { left: number; top: number }>()
+
+function lookAt(task: Task): Look {
+  const peek = peekFor(task)
+  return { peek, progress: progressOf(readSummary(task.boardId ?? task.id), peek) }
 }
 
-/** The board's checklist progress, read when the tree shows. Nothing is said until a list has a line. */
-function Progress({ task }: { task: Task }) {
-  const summary = task.boardId ? readSummary(task.boardId) : null
-  if (!summary || summary.total <= 0) return null
-  return <span className="tag-progress">{`${summary.done} of ${summary.total}`}</span>
+const justDone = (task: Task) => task.status === 'done' && !!task.closedAt && Date.now() - Date.parse(task.closedAt) < JUST_MS
+
+/** Whether a board made earlier has never been looked at for the tree. */
+const unlooked = (task: Task) => task.status === 'open' && !!task.boardId && !('peek' in (readSummary(task.boardId) ?? {}))
+
+/**
+ * What each board shows. Read at once, then again as late writes and old boards come in. `ready` is false
+ * only while boards made earlier are first being looked at, so none is hung before its size is known.
+ */
+function useLooks(tasks: Task[]) {
+  const [changed, setChanged] = useState<Record<string, Look>>({})
+  const [round, setRound] = useState(0)
+  const [ready, setReady] = useState(() => !tasks.some(unlooked))
+  const latest = useRef(tasks)
+  useEffect(() => {
+    latest.current = tasks
+  })
+  useEffect(() => {
+    let here = true
+    const again = () => {
+      if (!here) return
+      setChanged({})
+      setRound((n) => n + 1)
+    }
+    // A board just left writes its look as it closes, a picture a little after.
+    const timers = [0, 700, 2500].map((ms) => window.setTimeout(again, ms))
+    // A device that is slow to answer must not leave the tree bare.
+    timers.push(window.setTimeout(() => here && setReady(true), 1500))
+    // Read again whatever it answers: an earlier call may have been the one that wrote them.
+    void fillPeeks(latest.current.filter((t) => t.status === 'open')).then(() => {
+      if (!here) return
+      again()
+      setReady(true)
+    })
+    return () => {
+      here = false
+      timers.forEach((t) => window.clearTimeout(t))
+    }
+  }, [])
+  // `round` is only there to have everything read again.
+  const read = useMemo(() => new Map(tasks.map((t) => [t.id, lookAt(t)])), [tasks, round])
+  const lookOf = (task: Task): Look => changed[task.id] ?? read.get(task.id) ?? { peek: null, progress: null }
+  const change = useCallback((task: Task, how: (look: Look) => Look) => {
+    setChanged((all) => ({ ...all, [task.id]: how(all[task.id] ?? lookAt(task)) }))
+  }, [])
+  return { lookOf, change, ready }
 }
 
-export function TreeView({ tree, tasks, closed, onBack, onOpenLeaf }: TreeViewProps) {
-  const onTree = tasks.slice(0, TASK_SLOTS)
-  const overflow = tasks.slice(TASK_SLOTS).filter((t) => t.status === 'open')
+/** One line set to `done`, with the count moved to match. */
+function ticked(look: Look, item: string, done: boolean): Look {
+  if (look.peek?.kind !== 'list') return look
+  const line = look.peek.items.find((i) => i.id === item)
+  if (!line || line.done === done) return look
+  const peek = { ...look.peek, items: look.peek.items.map((i) => (i.id === item ? { ...i, done } : i)) }
+  const progress = look.progress && { ...look.progress, done: look.progress.done + (done ? 1 : -1) }
+  return { peek, progress }
+}
+
+/** The wooden sign that points the way back. */
+function ArrowBoard() {
+  return (
+    <svg className="sign-board" viewBox="0 0 122 64" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="tree-arrow-wood" x2="1" y2="1">
+          <stop stopColor="#f7dca0" />
+          <stop offset="1" stopColor="#d9a55e" />
+        </linearGradient>
+      </defs>
+      <path d="M30 28V-80M94 28V-80" stroke="#1c120d" strokeWidth="5" />
+      <path d="M30 28V-80M94 28V-80" stroke="#d3a968" strokeWidth="2.4" strokeDasharray="3 1.6" />
+      <path d="M0 41 20 19 119 18 121 40 118 62 60 64 20 62Z" fill="#5d3823" stroke="#1c120d" strokeWidth="2.2" />
+      <path d="M7 41 23 24 114 23 115 57 58 60 23 57Z" fill="url(#tree-arrow-wood)" />
+    </svg>
+  )
+}
+
+/** The empty tree's sheet: hung from real wood where a board would hang, and a little larger. */
+function EmptySheet({ at, scene, light, size, scale, wizardName }: { at: Hung; scene: Scene; light: Light; size: Size; scale: number; wizardName: string | null }) {
+  const paper = PARCH[at.sheet]
+  // A little larger than a board, as far as the edge of the picture allows.
+  const edge = size === 'wide' ? 80 : 4
+  const larger = Math.max(1, Math.min(1.3, (at.x - edge) / (paper.knot * at.w), (scene.w - edge - at.x) / ((1 - paper.knot) * at.w)))
+  const w = at.w * larger
+  const h = at.h * larger
+  const out = paper.pad * w
+  return (
+    <>
+      <Ropes hung={at} size={size} />
+      <p className="tree-empty" style={{ left: at.x - paper.knot * w, top: at.y, width: w, height: h, fontSize: Math.max(19, (size === 'wide' ? 17 : 16) / scale) }}>
+        <img className="paper" style={{ left: -out, top: -out, width: w + out * 2, height: h + out * 2 }} src={parchUrl(at.sheet, light)} alt="" draggable={false} />
+        <span className="writing" style={{ left: paper.left * w, width: paper.width * w, top: paper.top * h, height: h * 0.93 - paper.top * h }}>
+          Nothing on this tree yet. Tell {wizardName ?? 'the wizard'} what belongs here.
+        </span>
+      </p>
+    </>
+  )
+}
+
+export function TreeView({ tree, place, tasks, closed, wizardName, onBack, onOpenLeaf, onHang }: TreeViewProps) {
+  const size = useSize()
+  const light = useLight()
+  const root = useRef<HTMLDivElement>(null)
+  const boards = useRef<HTMLDivElement>(null)
+  const nooks = useMemo(() => placed(place, size), [place, size])
+  const { scene } = nooks
+  const [scale, setScale] = useState(() => (size === 'wide' ? Math.max(window.innerWidth / scene.w, window.innerHeight / scene.h) : window.innerWidth / scene.w))
+
+  // On a phone the boards fade out before they reach his words and the signs, wherever it is scrolled to.
+  const fade = useCallback(() => {
+    const element = boards.current
+    if (!element) return
+    const drawn = element.getBoundingClientRect()
+    const unit = drawn.width / scene.w
+    if (!unit) return
+    const signs = Math.max(0, ...[...document.querySelectorAll('.tree-view .tree-sign')].map((s) => s.getBoundingClientRect().bottom))
+    const words = Math.min(window.innerHeight, ...[...document.querySelectorAll('.dialogue p, .input-bar')].map((s) => s.getBoundingClientRect().top))
+    element.style.setProperty('--cut-top', `${(signs - 22 - drawn.top) / unit}px`)
+    element.style.setProperty('--cut-foot', `${(words - 4 - drawn.top) / unit}px`)
+  }, [scene])
+  const onView = useCallback(
+    (toScreen: ToScreen) => {
+      setScale(Math.round(toScreen(0, 0).scale * 1000) / 1000)
+      fade()
+    },
+    [fade],
+  )
+  // His words grow and shrink without the scene moving.
+  useEffect(() => {
+    const foot = document.querySelector('.dialogue')?.parentElement?.parentElement
+    if (!foot) return
+    const watch = new MutationObserver(fade)
+    watch.observe(foot, { childList: true, subtree: true, characterData: true })
+    const sized = new ResizeObserver(fade)
+    sized.observe(foot)
+    return () => {
+      watch.disconnect()
+      sized.disconnect()
+    }
+  }, [fade])
+
+  // A board just finished hangs on until it has been lowered into the hollow, however long that takes.
+  const [tucked, setTucked] = useState<Set<string>>(() => new Set())
+  const [seen] = useState(() => new Set<string>())
+  const shown = tasks.filter((t) => t.status === 'open' || (t.status === 'done' && !tucked.has(t.id) && (seen.has(t.id) || justDone(t))))
+  for (const t of shown) seen.add(t.id)
+  const byId = new Map(shown.map((t) => [t.id, t]))
+  const inHollow = closed.filter((t) => !byId.has(t.id))
+
+  const { lookOf, change, ready } = useLooks(tasks)
+  // Each board keeps the size it has had while this screen is open, unless what is on it changes.
+  const [had] = useState(() => new Map<string, Had>())
+  const few = shown.filter((t) => t.status === 'open').length <= FEW
+  const own = new Map(shown.map((t) => [t.id, ownContent(t.title, t.due, lookOf(t).peek)]))
+  const bigs = new Map(shown.map((t) => [t.id, heldBig(had.get(t.id), own.get(t.id)!, few || isBigPeek(lookOf(t).peek))]))
+  // Hanging them can take a moment, so it is done again only when something that could move one changes.
+  const asked = JSON.stringify([place, size, few, shown.map((t) => [t.id, t.createdAt, t.tied, t.spots?.[size], bigs.get(t.id)])])
+  const { hung, rest } = useMemo(() => {
+    // With only a few, a phone hangs them small first, round where the screen opens, so that they are
+    // all to be seen; each then takes the large sheet where it hangs.
+    const big = (task: Task) => !!bigs.get(task.id) && !(few && size === 'phone')
+    const clear = { ...scene, keepClear: [...scene.keepClear, nooks.hollow] }
+    const first = layout(shown, clear, size, big, nooks.bundle)
+    // What grows must leave the bundle its place too.
+    const kept = first.rest.length ? { ...clear, keepClear: [...clear.keepClear, nooks.bundle] } : clear
+    return { ...first, hung: grow(first.hung, shown, kept, size, (id) => !!bigs.get(id)) }
+    // `asked` says all of what these are made from.
+  }, [asked])
+  if (ready) for (const h of hung) had.set(h.id, { own: own.get(h.id)!, big: h.big })
+  const places = new Map(hung.map((h) => [h.id, h]))
+  const waiting = shown.filter((t) => rest.includes(t.id)).reverse()
+  const bare = shown.length === 0
+  // Where the sheet that says there is nothing would hang.
+  const emptyAt = useMemo(() => {
+    if (!bare) return undefined
+    const sheet: Task = { id: 'nothing', treeId: tree.id, title: '', createdAt: '', status: 'open' }
+    const sides = [{ x: 0, y: 0, w: scene.w * 0.25, h: scene.h }, { x: scene.w * 0.75, y: 0, w: scene.w * 0.25, h: scene.h }]
+    // Toward the middle where there is wood for it: on a phone the whole width is the middle.
+    const middle = size === 'wide' ? layout([sheet], { ...scene, keepClear: [...scene.keepClear, ...sides] }, size, () => true).hung[0] : undefined
+    return middle ?? layout([sheet], scene, size, () => true).hung[0]
+  }, [bare, scene, size, tree.id])
+
+  // Where a board first hangs, it stays.
+  const spots: Record<string, Spot> = {}
+  for (const h of hung) {
+    const was = byId.get(h.id)?.spots?.[size]
+    if (!was || was[0] !== h.x || was[1] !== h.y) spots[h.id] = [h.x, h.y]
+  }
+  const newSpots = ready ? JSON.stringify(spots) : '{}'
+  useEffect(() => {
+    const found = JSON.parse(newSpots) as Record<string, Spot>
+    if (Object.keys(found).length) onHang(size, found)
+  }, [newSpots, size])
+
+  // ---- looking closer ----
+  const openRef = useRef<(id: string) => void>(() => {})
+  const pointing = usePointing(useCallback((id: string) => openRef.current(id), []))
+  const { near, sendHome } = pointing
+  const [trouble, setTrouble] = useState<string | null>(null)
+  const nearId = near?.id
+  useEffect(() => {
+    if (nearId) setTrouble(null)
+  }, [nearId])
+  useEffect(() => {
+    if (!trouble || nearId) return
+    const timer = window.setTimeout(() => setTrouble(null), TROUBLE_MS)
+    return () => window.clearTimeout(timer)
+  }, [trouble, nearId])
+
+  // ---- coming back to the same place ----
+  const view = () => root.current?.querySelector<HTMLElement>('.tp-view')
+  useLayoutEffect(() => {
+    const spot = scrolled.get(tree.id)
+    if (!spot) return
+    // After the place has put itself where it opens.
+    const frame = requestAnimationFrame(() => {
+      view()?.scrollTo(spot.left, spot.top)
+      scrolled.delete(tree.id)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [tree.id])
+
+  const open = (id: string) => {
+    const at = view()
+    if (at) scrolled.set(tree.id, { left: at.scrollLeft, top: at.scrollTop })
+    onOpenLeaf(id)
+  }
+  useEffect(() => {
+    openRef.current = open
+  })
+
+  const onTick = (task: Task, thing: string, item: string, done: boolean) => {
+    // Nor is it one on the closer board that has just arrived under it.
+    if (pointing.closer.stillHeld()) return
+    setTrouble(null)
+    change(task, (look) => ticked(look, item, done))
+    tick(task, thing, item, done).then(
+      (kept) => change(task, (look) => ({ peek: look.peek, progress: progressOf(kept, look.peek) })),
+      () => {
+        change(task, (look) => ticked(look, item, !done))
+        setTrouble(NOT_KEPT)
+      },
+    )
+  }
+
+  // ---- the parchment lists ----
+  const [list, setList] = useState<'hollow' | 'rest' | null>(null)
+  const openList = (which: 'hollow' | 'rest') => {
+    sendHome()
+    setList(which)
+  }
+
+  const nearTask = near ? byId.get(near.id) : undefined
+  const nearHung = near ? places.get(near.id) : undefined
+
+  const front = (
+    <>
+      <header className="tree-header">
+        <button type="button" className="tree-sign camp-sign" onClick={onBack} aria-label="Back to the camp">
+          <ArrowBoard />
+          <span>Camp</span>
+        </button>
+        <h1 className="tree-sign name-sign" data-long={tree.name.length > 9 || undefined}>
+          <SignBoard />
+          <span>{tree.name}</span>
+        </h1>
+      </header>
+    </>
+  )
 
   return (
-    <div className="tree-view">
-      <header className="tree-header">
-        <button type="button" className="icon-button" onClick={onBack} aria-label="Back to the forest">
-          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M20 12H5M11 6l-6 6 6 6" />
-          </svg>
-        </button>
-        <h1>{tree.name}</h1>
-        <div className="rule" aria-hidden="true">
-          <i />
+    <div className="tree-view" ref={root} data-light={light} onContextMenu={(e) => e.preventDefault()}>
+      <Place place={place} size={size} light={light} front={front} onView={onView}>
+        <div className="boards" ref={boards} style={{ width: scene.w, height: scene.h }}>
+          {ready && shown.map((task, i) => {
+            const h = places.get(task.id)
+            if (!h) return null
+            return (
+              <Hanging
+                key={task.id}
+                hung={h}
+                host={h.under ? places.get(h.under) : undefined}
+                task={task}
+                look={lookOf(task)}
+                light={light}
+                size={size}
+                scale={scale}
+                order={i}
+                away={near?.id === task.id}
+                handlers={pointing.handlers(task.id)}
+                onTucked={task.status === 'done' ? () => setTucked((was) => new Set(was).add(task.id)) : undefined}
+              />
+            )
+          })}
+          {emptyAt && <EmptySheet at={emptyAt} scene={scene} light={light} size={size} scale={scale} wizardName={wizardName} />}
+          {ready && waiting.length > 0 && <Bundle size={size} scale={scale} nooks={nooks} count={waiting.length} onOpen={() => openList('rest')} />}
         </div>
-      </header>
-
-      <div className="scene-fit">
-        <div className="scene">
-          <TreeSprite footX={525} footY={1140} width={790}>
-            {ANCHORS.map((_, slot) => {
-              const task = onTree[TASK_ANCHORS.indexOf(slot)]
-              if (!task) return <TreeItem key={slot} anchor={slot} size={0.15} kind="leaf" color={tree.color} />
-              const done = task.status === 'done'
-              return (
-                <TreeItem
-                  key={task.id}
-                  taskId={task.id}
-                  anchor={slot}
-                  size={0.2}
-                  exact
-                  kind={done ? 'blossom' : 'leaf'}
-                  color={tree.color}
-                  fresh={done ? isFresh(task.closedAt) : isFresh(task.createdAt)}
-                >
-                  {done ? (
-                    <>
-                      <button type="button" className="blossom-press" aria-label={`${task.title}, finished`} onClick={() => onOpenLeaf(task.id)} />
-                      {isFresh(task.closedAt) && (
-                        <span className="ember-rise">
-                          <EmberIcon size={18} /> +{FLAT_EMBERS}
-                        </span>
-                      )}
-                    </>
-                  ) : (
-                    <button type="button" className="leaf-tag" onClick={() => onOpenLeaf(task.id)}>
-                      {task.title}
-                      {task.due && <span className="tag-due">{task.due}</span>}
-                      <Progress task={task} />
-                    </button>
-                  )}
-                </TreeItem>
-              )
-            })}
-          </TreeSprite>
-          <div className="piece taper" style={{ ...standing(art['taper-idle'], 140, 1168, 200), zIndex: 2000 }}>
-            <img className="sprite" src="art/taper-idle.webp" alt="" draggable={false} />
-            {/* Where a flying ember lands: the flame in his lantern. */}
-            <span className="lantern-target" style={{ left: '60%', top: '17%' }} />
+        {inHollow.length > 0 && (
+          <div className="hollow">
+            <HollowTag size={size} scale={scale} nooks={nooks} onOpen={() => openList('hollow')} />
           </div>
-        </div>
-      </div>
-
-      {overflow.length > 0 && (
-        <div className="overflow">
-          <p>{overflow.length} more on this tree</p>
-          {overflow.map((task) => (
-            <button key={task.id} type="button" className="leaf-tag" onClick={() => onOpenLeaf(task.id)}>
-              {task.title}
-              <Progress task={task} />
-            </button>
-          ))}
-        </div>
+        )}
+      </Place>
+      {near && nearTask && nearHung && (
+        <Closer
+          key={near.id}
+          task={nearTask}
+          look={lookOf(nearTask)}
+          light={light}
+          size={size}
+          sheet={`l-${nearHung.sheet.slice(-1)}` as Sheet}
+          from={near.from}
+          leaving={near.leaving}
+          trouble={trouble}
+          unmoved={pointing.closer.unmoved}
+          onTick={(thing, item, done) => onTick(nearTask, thing, item, done)}
+          onOpen={() => !pointing.closer.stillHeld() && open(nearTask.id)}
+          onGone={pointing.closer.onGone}
+          onPointerEnter={pointing.closer.onPointerEnter}
+          onPointerLeave={pointing.closer.onPointerLeave}
+        />
       )}
-
-      {tasks.length === 0 && <p className="hint">Nothing on this tree yet. Tell the wizard what belongs here.</p>}
-
-      {closed.length > 0 && (
-        <details className="old-boards">
-          <summary>
-            <svg className="old-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M9 5l7 7-7 7" />
-            </svg>
-            Finished and let go
-          </summary>
-          <ul>
-            {closed.map((task) => (
-              <li key={task.id}>
-                <button type="button" onClick={() => onOpenLeaf(task.id)}>
-                  {task.status === 'done' ? <img className="old-mark" src="art/blossom.webp" alt="" draggable={false} /> : <span className="old-mark"><FallIcon /></span>}
-                  <span>{task.title}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </details>
+      {trouble && !near && (
+        <p className="tick-trouble" role="status">
+          {trouble}
+        </p>
       )}
-
+      {list && (
+        <ParchmentList
+          title={list === 'hollow' ? 'Tucked away' : 'More on this tree'}
+          size={size}
+          light={light}
+          tasks={list === 'hollow' ? inHollow : waiting}
+          onOpen={open}
+          onClose={() => setList(null)}
+        />
+      )}
     </div>
   )
 }

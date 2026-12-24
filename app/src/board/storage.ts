@@ -1,6 +1,7 @@
 import * as Y from 'yjs'
 import { IndexeddbPersistence } from 'y-indexeddb'
 import { initBoard } from './doc'
+import type { Peek } from '../tree/types'
 import { boardDbName, PROBE_DB, SUMMARY_KEY } from './reset'
 
 export { SUMMARY_KEY }
@@ -22,6 +23,8 @@ export interface BoardSummary {
   done: number
   total: number
   camera?: { x: number; y: number; z: number }
+  /** A true look at what is on the board, for the tree. Missing on summaries written before there was one. */
+  peek?: Peek | null
 }
 
 /** y-indexeddb leaves a refused open unanswered, so ask the device ourselves first. Writes nothing. */
@@ -219,4 +222,144 @@ export function writeSummary(boardId: string, patch: Partial<BoardSummary>): voi
   } catch {
     // See readAll. The summary is only a convenience for the tree view.
   }
+}
+
+/** Lets go of every small preview, to make room. Progress and cameras stay, and each preview is made again when next needed. */
+export function dropPeeks(): void {
+  const all = readAll()
+  for (const summary of Object.values(all)) if (summary && typeof summary === 'object') delete summary.peek
+  localStorage.setItem(SUMMARY_KEY, JSON.stringify(all))
+}
+
+/** A saved board read straight from the device, without y-indexeddb, so that looking changes nothing. */
+export interface KeptBoard {
+  doc: Y.Doc
+  /** Adds one change to what the device holds. Resolves once it has landed. */
+  write(update: Uint8Array): Promise<void>
+  close(): void
+}
+
+/** Null when there is no such board, and none is made. Rejects when the device refuses or does not answer. */
+export function openKept(boardId: string): Promise<KeptBoard | null> {
+  return new Promise((resolve, reject) => {
+    let over = false
+    let db: IDBDatabase | null = null
+    const settle = (then: () => void) => {
+      if (over) return
+      over = true
+      clearTimeout(timer)
+      then()
+    }
+    const fail = (error: unknown) =>
+      settle(() => {
+        db?.close()
+        reject(error ?? new Error('refused'))
+      })
+    const none = () =>
+      settle(() => {
+        db?.close()
+        resolve(null)
+      })
+    const timer = setTimeout(() => fail(new Error('too slow')), GIVE_UP_MS)
+    try {
+      // No version asked for: a board that is there opens as it is, and one that is not asks to be made.
+      const request = indexedDB.open(boardDbName(boardId))
+      let missing = false
+      request.onupgradeneeded = () => {
+        missing = true
+        // Calling off the upgrade leaves the device with no such database at all.
+        request.transaction?.abort()
+      }
+      request.onerror = (event) => {
+        event.preventDefault()
+        if (missing) none()
+        else fail(request.error)
+      }
+      request.onsuccess = () => {
+        db = request.result
+        if (over) return db.close()
+        db.onversionchange = () => db?.close()
+        if (!db.objectStoreNames.contains('updates')) return none()
+        try {
+          const all = db.transaction('updates').objectStore('updates').getAll()
+          all.onerror = () => fail(all.error)
+          all.onsuccess = () => {
+            const updates = all.result as Uint8Array[]
+            if (updates.length === 0) return none()
+            const doc = new Y.Doc()
+            try {
+              for (const update of updates) Y.applyUpdate(doc, update)
+            } catch (error) {
+              return fail(error)
+            }
+            const held = db as IDBDatabase
+            settle(() =>
+              resolve({
+                doc,
+                write: (update) => addUpdate(held, update),
+                close: () => {
+                  held.close()
+                  doc.destroy()
+                },
+              }),
+            )
+          }
+        } catch (error) {
+          fail(error)
+        }
+      }
+    } catch (error) {
+      fail(error)
+    }
+  })
+}
+
+function addUpdate(db: IDBDatabase, update: Uint8Array): Promise<void> {
+  return new Promise((resolve, reject) => {
+    let tx: IDBTransaction | null = null
+    // A write still waiting when we give up is called off, so it cannot land after we have said it did not.
+    const timer = setTimeout(() => {
+      try {
+        tx?.abort()
+      } catch {
+        // Already finished: its own answer is on the way.
+      }
+    }, GIVE_UP_MS)
+    const over = (error?: unknown) => {
+      clearTimeout(timer)
+      if (error === undefined) resolve()
+      else reject(error ?? new Error('not kept'))
+    }
+    try {
+      tx = db.transaction('updates', 'readwrite')
+      tx.oncomplete = () => over()
+      tx.onabort = () => over(tx?.error ?? null)
+      tx.objectStore('updates').add(update)
+    } catch (error) {
+      over(error)
+    }
+  })
+}
+
+const TICKS = 'prodty-ticks'
+
+/** Tells a board that is open in another tab about a change made from the tree, so it does not write over it. */
+export function announce(boardId: string, update: Uint8Array): void {
+  try {
+    const channel = new BroadcastChannel(TICKS)
+    channel.postMessage({ boardId, update })
+    channel.close()
+  } catch {
+    // No way to tell other tabs here. The change is kept all the same.
+  }
+}
+
+/** Takes such changes into an open board. Call the answer when the board closes. */
+export function heed(boardId: string, doc: Y.Doc): () => void {
+  if (typeof BroadcastChannel !== 'function') return () => {}
+  const channel = new BroadcastChannel(TICKS)
+  channel.onmessage = (event: MessageEvent<{ boardId: string; update: Uint8Array }>) => {
+    if (event.data?.boardId === boardId) Y.applyUpdate(doc, event.data.update, TICKS)
+  }
+  return () => channel.close()
 }

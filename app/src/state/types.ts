@@ -1,3 +1,5 @@
+import type { Spot } from '../tree/types'
+
 export type TreeColor = 'rust' | 'moss' | 'gold' | 'teal' | 'rose' | 'violet'
 
 export interface Tree {
@@ -22,6 +24,12 @@ export interface Task {
   said?: string
   /** The leaf board kept for this task. Made the first time the leaf is opened, then kept for good. */
   boardId?: string
+  /** The task this one is tied beneath. */
+  tied?: string
+  /** The name of the family this one heads. */
+  family?: string
+  /** Where its board was hung, on each size of screen, so it stays there. */
+  spots?: { wide?: Spot; phone?: Spot }
 }
 
 /** A task as first described, before it has a tree to hang on. */

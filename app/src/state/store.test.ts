@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it } from 'vitest'
-import { closedTasks, ensureBoard, initialState, loadState } from './store'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { readSummary, writeSummary } from '../board/storage'
+import { changedElsewhere, closedTasks, ensureBoard, hangTasks, initialState, loadState, saveState } from './store'
 import type { AppState, Task } from './types'
 
 function task(over: Partial<Task> & { id: string }): Task {
@@ -65,5 +66,61 @@ describe('older saved state', () => {
     expect(loaded.tasks).toHaveLength(1)
     expect(loaded.tasks[0].boardId).toBeUndefined()
     expect(ensureBoard(loaded, 'a').boardId).toBeTruthy()
+  })
+})
+
+describe('hangTasks', () => {
+  const task = { id: 'a', treeId: 't', title: 'x', createdAt: '2026-01-01', status: 'open' as const }
+  const state = { ...initialState(), tasks: [task] }
+
+  it('keeps a spot for each size', () => {
+    const wide = hangTasks(state, 'wide', { a: [10, 20] })
+    const both = hangTasks(wide, 'phone', { a: [1, 2], nobody: [0, 0] })
+    expect(both.tasks[0].spots).toEqual({ wide: [10, 20], phone: [1, 2] })
+  })
+
+  it('gives the same state back when nothing is new', () => {
+    const wide = hangTasks(state, 'wide', { a: [10, 20] })
+    expect(hangTasks(wide, 'wide', { a: [10, 20] })).toBe(wide)
+    expect(hangTasks(state, 'wide', {})).toBe(state)
+  })
+
+  it('loads state saved before there were spots as it was', () => {
+    localStorage.setItem('prodty.state.v1', JSON.stringify(state))
+    expect(loadState().tasks).toEqual([task])
+    localStorage.clear()
+  })
+})
+
+describe('two tabs and a full device', () => {
+  it('hears of a change another tab made, once, and not of its own', () => {
+    saveState(stateWith([task({ id: 'a' })]))
+    expect(changedElsewhere()).toBeNull()
+    localStorage.setItem('prodty.state.v1', JSON.stringify(stateWith([task({ id: 'a' }), task({ id: 'b' })])))
+    expect(changedElsewhere()?.tasks.map((t) => t.id)).toEqual(['a', 'b'])
+    expect(changedElsewhere()).toBeNull()
+  })
+
+  it('gives up the previews, not the tasks, when there is no room', () => {
+    writeSummary('a', { done: 1, total: 2, peek: { kind: 'picture', thumb: 'x'.repeat(500) } })
+    const real = localStorage.setItem.bind(localStorage)
+    const full = vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+      if (key === 'prodty.state.v1' && JSON.stringify(readSummary('a')).includes('xxxx')) throw new DOMException('full', 'QuotaExceededError')
+      real(key, value)
+    })
+    saveState(stateWith([task({ id: 'new' })]))
+    full.mockRestore()
+    expect(loadState().tasks.map((t) => t.id)).toEqual(['new'])
+    expect(readSummary('a')).toEqual({ done: 1, total: 2 })
+  })
+
+  it('a save that could not land is not mistaken for news from another tab', () => {
+    saveState(stateWith([task({ id: 'a' })]))
+    const full = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError')
+    })
+    saveState(stateWith([task({ id: 'a' }), task({ id: 'b' })]))
+    full.mockRestore()
+    expect(changedElsewhere()).toBeNull()
   })
 })

@@ -38,3 +38,10 @@ Shared shapes are in `app/src/tree/types.ts` (nobody changes it without saying).
 - Remove what only the old tree screen used: `TreeSprite.tsx`, `Forest.tsx` and their styles, if nothing else needs them.
 
 Everyone: about 45 moving layers on a phone, 70 wide; move only position, size and opacity; all of it still under reduced motion. No package added.
+
+## What the review said the next pieces must handle
+
+- Drag: `touch-action: pan-x pan-y` on a board gives a held finger's movement to scrolling; with a mouse the close-up covers the board after 170 ms.
+- A dropped spot that does not fit is replaced and saved over; tying: old spots win over `tied`, and `hangTasks` cannot clear them for either size.
+- Fire: `visibleTasks` removes a let-go task at once, leaving nothing to burn.
+- The first time a tree overflows, making room for the bundle can move one hung board.

@@ -7,7 +7,7 @@ import type { Camera, View } from './camera'
 import { BoardContext, BoardRefContext } from './context'
 import type { BoardApi, ToolId } from './context'
 import { Controls } from './Controls'
-import { addThing, createUndo, fallThings, growSheet, patchThings, pickUp, progress, raise } from './doc'
+import { addThing, createUndo, fallThings, growSheet, patchThings, pickUp, raise } from './doc'
 import type { Patch } from './doc'
 import { FallenTray } from './FallenTray'
 import { bounds, boxOf, carried, intersects, sheetFor, turnedBounds, viewBox, within } from './geometry'
@@ -32,7 +32,8 @@ import { MiniMap } from './MiniMap'
 import { Sheet } from './Sheet'
 import { caught, contentOf, endsOf, extentOf, lineBox, movedBy } from './strings'
 import type { Carry, Ends, StringThing } from './strings'
-import { askToKeep, deviceKeeps, openBoard, readSummary, writeSummary } from './storage'
+import { writeLook } from './peek'
+import { askToKeep, deviceKeeps, heed, openBoard, readSummary, writeSummary } from './storage'
 import type { OpenBoard } from './storage'
 import { ThingView } from './things/ThingView'
 import { useKettleChimes } from './kettleChimes'
@@ -125,12 +126,15 @@ export function Board(props: BoardProps): JSX.Element {
       if (held) {
         // The last change may still be waiting on its debounce. A fresh sheet standing in for the
         // saved board says nothing about it: the tree keeps its last true reading.
-        if (held.loaded) writeSummary(boardId, progress(held.doc))
+        if (held.loaded) void writeLook(boardId, held.doc)
         releasePictures()
         void held.close()
       }
     }
   }, [boardId])
+
+  // A line ticked from the tree in another tab lands on this board too, so it is not written over.
+  useEffect(() => (opened?.loaded ? heed(boardId, opened.doc) : undefined), [opened, boardId])
 
   // Map names and writing on the paper use these. Loading them now spares a jump when the first one appears.
   useEffect(() => {
@@ -261,7 +265,7 @@ function OpenedBoard({ board, boardId, props }: { board: OpenBoard; boardId: str
   useEffect(() => {
     growSheet(doc, sheetFor(contentOf(snap, sizes), snap.meta.sheet))
     if (!loaded) return
-    const later = window.setTimeout(() => writeSummary(boardId, progress(doc)), SUMMARY_AFTER_MS)
+    const later = window.setTimeout(() => void writeLook(boardId, doc), SUMMARY_AFTER_MS)
     return () => clearTimeout(later)
   }, [snap, doc, sizes, boardId, loaded])
   // And once the changes pause, whether the device takes writes. Only a settled answer changes what the

@@ -32,7 +32,7 @@ const out = process.argv[2];
   console.log('tap in tree view  | mid-flight:', JSON.stringify(mid), '| landed:', JSON.stringify(after));
 
   // 2. Back at camp, finish one by telling him: the ember flies from the tree to his lantern.
-  await page.click('.tree-header .icon-button'); await settle();
+  await page.click('.camp-sign'); await settle();
   await say('done book dentist'); await page.waitForTimeout(820);
   const mid2 = await page.evaluate(() => ({ flying: document.querySelectorAll('.flying-ember').length, count: document.querySelector('.ember-count').textContent.trim() }));
   await page.screenshot({ path: `${out}/2-ember-at-camp.png` });

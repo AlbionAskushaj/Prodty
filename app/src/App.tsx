@@ -5,14 +5,14 @@ import { Valley, windowsLit } from './camp/Valley'
 import { Dialogue } from './components/Dialogue'
 import { BrassSound, SignBoard } from './components/Icons'
 import { InputBar } from './components/InputBar'
-import { Constellations, Stars } from './components/Night'
 import { TreeView } from './components/TreeView'
 import { Board } from './board/Board'
 import { flyEmber } from './lib/ember'
 import { chime, setSoundEnabled, startMusic, swell } from './lib/sound'
 import { CUP_LINE, QUIET_DAYS, greeting } from './state/greeting'
-import { applyActions, closedTasks, cupSetOut, daysLit, daysQuiet, ensureBoard, loadState, logEvent, resetAll, saveState, visibleTasks, wokenAt } from './state/store'
+import { applyActions, changedElsewhere, closedTasks, cupSetOut, daysLit, daysQuiet, ensureBoard, hangTasks, loadState, logEvent, resetAll, saveState, visibleTasks, wokenAt } from './state/store'
 import type { AppState } from './state/types'
+import { placesFor } from './tree/which'
 import './chrome.css'
 
 interface Speech {
@@ -71,9 +71,35 @@ export default function App() {
   const [fault, setFault] = useState<string | null>(null)
   const stateRef = useRef(state)
   stateRef.current = state
+  const shownEmbersRef = useRef(shownEmbers)
+  shownEmbersRef.current = shownEmbers
   const appRef = useRef<HTMLElement>(null)
 
-  useEffect(() => saveState(state), [state])
+  // Another tab may have the newer camp. Taking it up before anything is saved here keeps this tab's old copy
+  // from being written over it.
+  const heard = useRef<AppState | null>(null)
+  useEffect(() => {
+    if (state !== heard.current) saveState(state)
+  }, [state])
+  useEffect(() => {
+    const listen = () => {
+      const newer = changedElsewhere()
+      if (!newer) return
+      heard.current = newer
+      const more = newer.embers - stateRef.current.embers
+      shownEmbersRef.current = Math.max(0, shownEmbersRef.current + more)
+      setShownEmbers(shownEmbersRef.current)
+      setState(newer)
+    }
+    window.addEventListener('storage', listen)
+    window.addEventListener('pageshow', listen)
+    document.addEventListener('visibilitychange', listen)
+    return () => {
+      window.removeEventListener('storage', listen)
+      window.removeEventListener('pageshow', listen)
+      document.removeEventListener('visibilitychange', listen)
+    }
+  }, [])
   useEffect(() => setSoundEnabled(state.soundOn), [state.soundOn])
   useEffect(() => logEvent('app_opened'), [])
   const opening = useRef(speech.text)
@@ -117,9 +143,6 @@ export default function App() {
     const arrived = windowsLit(now) - windowsLit(before)
     say(arrived > 0 ? `${line} ${ARRIVALS[Math.min(windowsLit(now), ARRIVALS.length) - 1]}` : line)
   }
-  const shownEmbersRef = useRef(shownEmbers)
-  shownEmbersRef.current = shownEmbers
-
   function wake() {
     startMusic()
     setState((s) => ({ ...s, phase: 'naming' }))
@@ -209,17 +232,7 @@ export default function App() {
   const leap = fed > 0 ? `fed-${fed % 2}` : ''
 
   return (
-    <main ref={appRef} className={`app ${tree ? 'in-tree' : 'in-camp'}`} onPointerDown={startMusic}>
-      {tree && (
-        <>
-          <div className="backdrop" aria-hidden="true">
-            <Stars count={Math.min(14 + days * 3, 80)} />
-            <Constellations days={days} />
-          </div>
-          <div className="frame" aria-hidden="true" />
-        </>
-      )}
-
+    <main ref={appRef} className={`app is-place ${tree ? 'in-tree' : 'in-camp'}`} onPointerDown={startMusic}>
       <div className="hud">
         <span className="embers" aria-label={`${shownEmbers} embers`}>
           <SignBoard />
@@ -239,13 +252,16 @@ export default function App() {
       </div>
 
       {tree ? (
-        <div className={`stage ${leap}`} key={tree.id}>
+        <div className={`stage tree-stage ${leap}`} key={tree.id}>
           <TreeView
             tree={tree}
+            place={placesFor(state.trees)[tree.id]}
             tasks={visibleTasks(state, tree.id)}
             closed={closedTasks(state, tree.id)}
             onBack={() => setOpenTree(null)}
             onOpenLeaf={openLeaf}
+            wizardName={state.wizardName}
+            onHang={(size, spots) => setState((s) => hangTasks(s, size, spots))}
           />
         </div>
       ) : (
@@ -254,7 +270,7 @@ export default function App() {
         </div>
       )}
 
-      {/* His words and the log, at the foot of the camp. In a tree the wrapper takes no part in the layout. */}
+      {/* His words and the log, at the foot of the camp. A tree keeps them the same, over its own foot. */}
       <div className="foot">
         {asleep ? (
           <p className="hint wake-hint">Something lies in the dark grass. Tap it.</p>
