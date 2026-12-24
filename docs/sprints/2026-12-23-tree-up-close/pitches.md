@@ -68,6 +68,10 @@ Stag scenes with nothing hanging, night and dawn, both sizes, are in `assets/art
 
 To settle before building: today a tree's kind comes from the order it was planted. It has to come from what the tree is about (work, home, school, health, travel, music), with an answer for a tree that is none of the six.
 
-Clickable mockup of the stag, both sizes, night and dawn, 20 notes: `stag/mockup/index.html`, pictures in `stag/`, private link https://claude.ai/artifact/2Pg2ZMyq5Evy7cxxvYffBG. **Waiting for the owner's yes.** Works: look closer and tick, open, tie together, hang alone, the lantern and its gold mark, night to dawn. Known weak: titles about 15 px at 1280x720 and the smallest sketches vanish there. Not in it yet: letting go in the fire, finished things tucked away, naming a group, Camp and the talk bar.
+Clickable mockup of the stag, both sizes, night and dawn, 20 notes: `stag/mockup/index.html`, pictures in `stag/`, private link https://claude.ai/artifact/2Pg2ZMyq5Evy7cxxvYffBG. The owner: "It's absolutely beautiful". Building. Works: look closer and tick, open, tie together, hang alone, the lantern and its gold mark, night to dawn. Known weak: titles about 15 px at 1280x720 and the smallest sketches vanish there. Not in it yet: letting go in the fire, finished things tucked away, naming a group, Camp and the talk bar.
 
 The other five trees need the same scenes (two sizes, night and day): about 8 credits each, 40 in all, which would pass the 80 by about 3.
+
+The owner said yes to painting all five other trees (about 40 credits, passing the 80 to about 83). Day scenes first, then nights painted from them so they line up.
+
+Painted: all five, day and night, wide and phone (`five/*.jpg`; full size in `assets/art/tree/<name>/`). 40 credits, 158 left. Night and day line up within 2 px, so one set of hanging points serves both.
