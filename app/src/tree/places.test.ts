@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Task } from '../state/types'
 import { crosses, layout, solid } from './layout'
-import { BUNDLES, FLAMES, HOLLOWS, PLACES, PLACE_NAMES } from './places'
+import { BUNDLES, FLAMES, HOLLOWS, PLACES, PLACE_NAMES, UNLIT } from './places'
 import type { Box, Size } from './types'
 
 const SIZES: Size[] = ['wide', 'phone']
@@ -26,6 +26,13 @@ describe.each(PLACE_NAMES.flatMap((name) => SIZES.map((size) => [name, size] as 
     expect(FLAMES[name][size][0]).toBeLessThan(scene.w)
     expect(FLAMES[name][size][1]).toBeLessThan(scene.h)
     expect(meet(hollow, bundle)).toBe(false)
+  })
+
+  it('puts its dark lamp inside the scene, round the flame it covers', () => {
+    const [x, y, w, h] = UNLIT[name][size]
+    const [fx, fy] = FLAMES[name][size]
+    expect(x >= 0 && y >= 0 && x + w <= scene.w + 0.5 && y + h <= scene.h + 0.5).toBe(true)
+    expect(fx > x && fx < x + w && fy > y && fy < y + h).toBe(true)
   })
 
   it('hangs twenty loose tasks on short ropes, never over anything kept clear', () => {

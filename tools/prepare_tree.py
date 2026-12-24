@@ -11,16 +11,20 @@ scene is the tall painting with its crown carried up by repeats of its own
 branches. The harbour's whale and one of the library's books are cut out to move.
 Takes a few minutes.
 
+Last come the lantern you carry and, over each scene, his lamp gone dark.
+
 Run from the repository root:  python3 tools/prepare_tree.py
 """
 
 import os
+import sys
+from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
 
 SRC = "assets/art/tree/stag/pieces"
-OUT = "app/public/art/tree/stag"
+OUT = Path("app/public/art/tree/stag")
 
 # The tall picture is drawn 477 wide, 62 off the left of a phone scene 390 wide.
 PHONE_CUT = (62 / 477, (62 + 390) / 477)
@@ -404,6 +408,247 @@ def trees() -> None:
                 picture(pictures[i], width, f"../{tree}/scene-{light}-{shape}", quality)
 
 
+# ---- the lantern he hands over: each lamp dark where he stands, and the one in your hand ----
+# `box` is (left, top, side) in scene units. `lamp` and `figure` are outlines in the pixels of
+# that box blown up to 900 square. `lens` is (x, y, side, shown) of a closer look inside it, and
+# `glass` and `bars` are marked on that look, `shown` pixels wide: the panes, then the frame
+# that crosses them.
+UNLIT = {
+    ("turtle", "wide"): dict(box=(1069, 530, 120), lens=(330, 60, 280, 784),
+        lamp=[(455,25),(500,40),(580,135),(550,160),(580,240),(590,330),(500,355),(430,355),(355,335),(375,240),(355,150),(440,70)],
+        figure=[[(360,320),(585,320),(560,420),(690,430),(690,500),(770,560),(880,640),(860,680),(780,670),(780,730),(700,740),(620,640),(360,620),(360,520),(385,380)],
+                [(130,190),(220,160),(295,200),(285,270),(240,250),(250,330),(345,610),(310,620),(200,340),(140,280)]],
+        glass=[(190,275),(575,262),(600,360),(655,530),(590,640),(520,680),(270,680),(215,620),(155,535),(180,380)],
+        bars=[([(278,275),(262,420),(250,520),(318,650)], 32), ([(500,268),(520,380),(560,520),(470,660)], 32)]),
+    ("library", "wide"): dict(ink=46, box=(1285, 385, 150), lens=(220, 40, 340, 800),
+        lamp=[(290,5),(340,40),(520,115),(510,145),(450,310),(280,370),(170,225),(145,200),(240,90)],
+        figure=[[(250,350),(450,320),(560,290),(640,220),(640,290),(560,350),(540,420),(520,460),(640,500),(580,580),(520,590),(500,800),(470,900),(330,900),(300,860),(170,820),(210,660),(270,520)]],
+        glass=[(100,412),(250,325),(630,215),(688,578),(470,615),(320,690),(200,540)],
+        bars=[([(245,320),(290,420),(345,560),(385,650)], 36), ([(415,250),(470,390),(520,530),(550,610)], 32)]),
+    ("waterfall", "wide"): dict(box=(910, 500, 200), lens=(320, 90, 300, 784),
+        lamp=[(470,15),(545,25),(595,190),(550,200),(525,340),(420,375),(340,335),(335,190),(345,140)],
+        figure=[[(270,350),(340,320),(540,340),(560,420),(640,640),(700,720),(600,725),(500,650),(420,650),(380,700),(300,840),(240,900),(90,900),(100,760),(40,730),(50,690),(200,620),(300,420)]],
+        glass=[(150,180),(625,215),(585,330),(540,470),(470,600),(330,575),(110,580),(70,450),(110,300)],
+        bars=[([(495,185),(450,400),(400,590)], 36), ([(262,140),(205,340)], 28)]),
+    ("harbour", "wide"): dict(box=(1228, 560, 190), lens=(330, 90, 240, 784),
+        lamp=[(475,50),(520,65),(570,140),(550,170),(555,280),(570,300),(480,325),(390,315),(365,290),(385,270),(385,160),(385,130),(450,80)],
+        figure=[[(390,290),(550,290),(700,220),(890,290),(820,380),(660,360),(580,380),(620,720),(560,860),(480,860),(340,850),(340,740),(350,600),(230,470),(230,370),(320,400),(390,350)]],
+        glass=[(262,218),(680,218),(705,470),(640,600),(270,600),(205,470)],
+        bars=[([(355,215),(340,320),(298,470),(345,600)], 30), ([(578,215),(590,330),(608,470),(570,600)], 30)]),
+    ("song", "wide"): dict(box=(310, 540, 160), lens=(200, 140, 280, 784),
+        lamp=[(320,60),(380,100),(455,200),(430,215),(440,340),(485,365),(330,395),(255,385),(245,340),(210,235),(280,130),(260,100)],
+        figure=[[(200,380),(260,370),(480,370),(450,420),(580,420),(660,360),(660,390),(590,470),(480,530),(520,610),(650,650),(700,780),(690,820),(740,900),(580,900),(480,830),(300,760),(150,750),(130,730),(170,620),(230,450)]],
+        glass=[(140,250),(600,205),(625,380),(610,560),(215,585),(170,430)],
+        bars=[([(260,230),(290,420),(325,580)], 28), ([(525,205),(545,350),(560,560)], 20)]),
+    ("turtle", "phone"): dict(box=(285, 1408, 60), lens=(390, 90, 260, 784),
+        lamp=[(520,65),(555,100),(630,185),(600,210),(630,320),(635,370),(540,395),(440,385),(415,360),(425,210),(415,185),(500,100)],
+        figure=[[(430,360),(620,360),(640,420),(720,470),(900,300),(900,330),(730,520),(720,540),(800,560),(900,690),(860,710),(820,700),(840,770),(770,780),(660,660),(440,670),(420,600),(440,500)],
+                [(180,240),(260,200),(340,250),(330,310),(290,300),(310,380),(400,690),(370,690),(250,400),(190,320)]],
+        glass=[(160,320),(645,310),(690,450),(710,640),(620,720),(540,760),(250,760),(130,650),(125,520)],
+        bars=[([(290,310),(270,450),(245,590),(330,730)], 34), ([(525,310),(560,450),(590,590),(510,730)], 34)]),
+    ("library", "phone"): dict(box=(45, 1350, 80), lens=(230, 40, 320, 800),
+        lamp=[(390,0),(440,60),(505,170),(510,190),(460,200),(450,325),(350,335),(265,325),(245,290),(245,190),(255,130),(340,55)],
+        figure=[[(270,320),(440,320),(490,430),(460,560),(530,750),(450,770),(430,900),(320,900),(290,800),(190,730),(200,600),(180,420),(110,330),(120,250),(200,320)]],
+        glass=[(95,250),(360,245),(620,385),(540,650),(340,605),(95,600)],
+        bars=[([(240,250),(180,595)], 30), ([(375,250),(310,600)], 30), ([(530,300),(440,625)], 30)]),
+    ("waterfall", "phone"): dict(box=(205, 1325, 90), lens=(330, 80, 280, 784),
+        lamp=[(500,45),(550,70),(575,180),(555,200),(545,320),(470,355),(380,345),(350,300),(365,190),(385,140),(460,90)],
+        figure=[[(310,340),(370,310),(540,320),(540,380),(600,560),(660,620),(580,640),(480,600),(430,640),(340,860),(280,880),(120,880),(180,740),(170,650),(130,620),(130,600),(210,560),(320,450)]],
+        glass=[(170,255),(610,305),(590,470),(500,645),(190,645),(110,520),(120,400)],
+        bars=[([(262,260),(215,360),(190,500),(230,640)], 32), ([(492,280),(465,450),(430,645)], 34)]),
+    ("harbour", "phone"): dict(box=(280, 1430, 80), lens=(310, 110, 220, 784),
+        lamp=[(415,75),(465,130),(505,165),(485,190),(495,290),(505,310),(420,325),(330,315),(315,290),(335,260),(335,180),(335,160),(390,120)],
+        figure=[[(330,300),(490,300),(650,230),(760,300),(690,390),(560,360),(490,380),(520,560),(560,660),(480,680),(490,780),(300,790),(310,690),(300,560),(210,460),(210,350),(250,370),(350,380)]],
+        glass=[(165,258),(590,258),(612,430),(545,610),(170,610),(122,450)],
+        bars=[([(268,250),(245,430),(232,600)], 32), ([(478,250),(490,430),(465,600)], 32)]),
+    ("song", "phone"): dict(box=(68, 1488, 66), lens=(160, 110, 300, 784),
+        lamp=[(290,25),(355,60),(445,180),(420,195),(430,340),(470,365),(320,390),(230,380),(195,330),(175,210),(260,120),(235,60)],
+        figure=[[(170,380),(230,370),(460,370),(440,420),(560,430),(640,360),(670,370),(600,480),(480,550),(520,620),(650,660),(720,830),(640,850),(660,900),(520,900),(480,840),(300,820),(110,800),(100,770),(140,740),(190,520),(200,450)]],
+        glass=[(150,240),(670,205),(700,400),(660,610),(230,640),(160,440)],
+        bars=[([(275,215),(290,420),(345,625)], 30), ([(580,200),(615,380),(605,600)], 18)]),
+}
+UNIT = {"wide": 2240 / 1592, "phone": 936 / 390}   # picture pixels to one scene unit
+PHONE_TALL = {"turtle": 1625, "library": 1633, "waterfall": 1517, "harbour": 1576, "song": 1709}
+INK = 70   # darker than this is one of his outlines (less where the night behind him is dark too)
+SEAL = 7
+CORE = 24   # how far inside a `figure` outline (900px box) is certainly him
+OVER = 4   # outlines are drawn this much larger, then shrunk, so their edges are smooth
+
+
+def lens_point(spec, p):
+    """A point marked on the closer look, in scene units."""
+    x, y, side, shown = spec["lens"]
+    bx, by, n = spec["box"]
+    return (bx + (x + p[0] * side / shown) * n / 900, by + (y + p[1] * side / shown) * n / 900)
+
+
+def glass_middle(tree, size):
+    """The middle of the glass, in scene units: where the lantern is taken from."""
+    spec = UNLIT[(tree, size)]
+    pts = [lens_point(spec, p) for p in spec["glass"]]
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    return round((min(xs) + max(xs)) / 2), round((min(ys) + max(ys)) / 2)
+
+
+def ramp(a, lo, hi):
+    t = np.clip((a - lo) / (hi - lo), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def silhouette(a, loose, sure, dark):
+    """Him, cut close. The outlines in UNLIT are generous, so background is let in from outside
+    them until it meets his ink line; what it cannot reach is him. `sure` is never let go."""
+    big = (a.shape[1] * 3, a.shape[0] * 3)
+    pic = Image.fromarray(a.astype(np.uint8)).resize(big, Image.BICUBIC)
+    lum = np.asarray(pic, np.float32) @ np.array([0.3, 0.55, 0.15], np.float32)
+    at = lambda m: np.asarray(Image.fromarray((m * 255).astype(np.uint8)).resize(big, Image.BILINEAR)) > 128
+    inside, keep = at(loose), at(sure)
+    # his lines are thickened while the background comes in, so it cannot slip through a gap
+    ink = Image.fromarray(((lum < dark) * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(SEAL))
+    free = (np.asarray(ink) < 128) & ~keep
+    bg = ~inside
+    for _ in range(400):
+        grown = bg.copy()
+        grown[1:] |= bg[:-1]
+        grown[:-1] |= bg[1:]
+        grown[:, 1:] |= bg[:, :-1]
+        grown[:, :-1] |= bg[:, 1:]
+        grown &= free | ~inside
+        if (grown == bg).all():
+            break
+        bg = grown
+    him = Image.fromarray((~bg * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(SEAL)).filter(ImageFilter.MaxFilter(3))
+    return np.asarray(him.resize((a.shape[1], a.shape[0]), Image.LANCZOS), np.float32) / 255
+
+
+def put_out(a, spec, size, light, flame):
+    """`a` is a window of the scene (floats) starting at flame - half. Returns it with the lamp out."""
+    px = UNIT[size]
+    H, W = a.shape[:2]
+    ox, oy = flame[2], flame[3]   # window's top left, in picture pixels
+
+    def mask(shapes=(), lines=(), soft=0.0):
+        m = Image.new("L", (W * OVER, H * OVER), 0)
+        d = ImageDraw.Draw(m)
+        at = lambda p: ((p[0] * px - ox) * OVER, (p[1] * px - oy) * OVER)
+        for poly in shapes:
+            d.polygon([at(p) for p in poly], fill=255)
+        for pts, width in lines:
+            d.line([at(p) for p in pts], fill=0, width=max(1, round(width * px * OVER)), joint="curve")
+        m = m.resize((W, H), Image.LANCZOS)
+        if soft:
+            m = m.filter(ImageFilter.GaussianBlur(soft * px))
+        return np.asarray(m, np.float32) / 255
+
+    bx, by, n = spec["box"]
+    crop = lambda poly: [(bx + x * n / 900, by + y * n / 900) for x, y in poly]
+    lamp_w = crop(spec["lamp"])
+    lamp_h = max(p[1] for p in lamp_w) - min(p[1] for p in lamp_w)
+    loose = mask([lamp_w] + [crop(f) for f in spec["figure"]])
+    # the glass, and the middle of him well inside the outlines, are him whatever the lines say
+    deep = Image.fromarray((loose * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(2 * round(CORE * n / 900 * px) + 1))
+    # but only in the colours he wears (olive, brown, gold), so no sky is taken in with his coat
+    cr, cg, cb = a[..., 0], a[..., 1], a[..., 2]
+    worn = ((cg - cb > 14) | (cr - cb > 14)) & (cr * 0.3 + cg * 0.55 + cb * 0.15 < 170)
+    sure = np.maximum(mask([[lens_point(spec, p) for p in spec["glass"]]]), np.asarray(deep, np.float32) / 255 * worn)
+    body = silhouette(a, loose, sure, spec.get("ink", INK))
+    _, _, side, shown = spec["lens"]
+    bars = [([lens_point(spec, p) for p in pts], w * side / shown * n / 900) for pts, w in spec["bars"]]
+    glass = mask([[lens_point(spec, p) for p in spec["glass"]]], bars, soft=0.25)
+
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    r = np.hypot(xx - (flame[0] * px - ox), yy - (flame[1] * px - oy)) / (lamp_h * px)
+    lum = a @ np.array([0.3, 0.55, 0.15], np.float32)
+
+    # 1. the halo painted round the lamp: what each ring has over the far ring, taken away
+    free = (body < 0.05) & (lum > 80)
+    radii = np.arange(0.3, 2.01, 0.1)
+    meds = []
+    for c in radii:
+        ring = free & (np.abs(r - c) < 0.08)
+        meds.append(np.median(a[ring], axis=0) if ring.sum() > 20 else (meds[-1] if meds else np.array([200.0, 190, 150])))
+    meds = np.array(meds)
+    far = meds[(radii > 1.55)].mean(axis=0)
+    over = np.maximum(meds - far, 0)
+    over = np.maximum.accumulate(over[::-1], axis=0)[::-1]   # only ever falls away from the lamp
+    over *= ramp(-radii, -1.9, -1.2)[:, None]
+    excess = np.stack([np.interp(r, radii, over[:, i], right=0) for i in range(3)], axis=-1)
+    paint = ramp(lum, 60, 150)[..., None]   # ink lines stay ink
+    out = a - 0.9 * excess * paint * (1 - body[..., None])
+
+    # the white rim drawn round him, and the warm cast on what is close by
+    near = ramp(-r, -1.35, -0.35)[..., None]
+    night = light == "night"
+    cool = np.array([0.80, 0.88, 1.0] if night else [0.90, 0.94, 1.0], np.float32)
+    out *= 1 - near * (1 - cool) * 0.6 * (1 - body[..., None])
+
+    # 2. the light he throws on himself
+    dim = np.array([0.56, 0.64, 0.76] if night else [0.70, 0.74, 0.82], np.float32)
+    lo = out @ np.array([0.3, 0.55, 0.15], np.float32)
+    hot = ramp(lo, 140, 250)[..., None]   # highlights come down furthest
+    grey = lo[..., None]
+    lit = (out * 0.86 + grey * 0.14) * dim * (1 - 0.22 * hot)
+    out = out * (1 - body[..., None]) + lit * body[..., None]
+
+    # 3. the glass: dark, a little of the sky in it, one glint
+    gy = np.where(glass > 0.5)
+    top, bottom = gy[0].min(), gy[0].max()
+    left, right = gy[1].min(), gy[1].max()
+    v = np.clip((yy - top) / max(1, bottom - top), 0, 1)[..., None]
+    u = np.clip((xx - left) / max(1, right - left), 0, 1)
+    a0, a1 = ((46, 62, 76), (20, 27, 35)) if night else ((86, 104, 122), (46, 56, 70))
+    pane = np.array(a0, np.float32) * (1 - v) + np.array(a1, np.float32) * v
+    pane += (np.exp(-(((u + v[..., 0] * 0.45 - 0.42) / 0.07) ** 2)) * ramp(-v[..., 0], -0.75, -0.2) * 34)[..., None]
+    out = out * (1 - glass[..., None]) + pane * glass[..., None]
+    return np.clip(out, 0, 255)
+
+
+def unlit():
+    """A patch for each place, size and light, laid over the scene when he has given you his lamp."""
+    rects = {}
+    for (tree, size), spec in UNLIT.items():
+        px = UNIT[size]
+        middle = glass_middle(tree, size)
+        bx, by, n = spec["box"]
+        h = max(y for _, y in spec["lamp"]) - min(y for _, y in spec["lamp"])
+        half = max(2.05 * h * n / 900, n * 0.75)
+        wide = 1592 if size == "wide" else 390
+        tall = 900 if size == "wide" else PHONE_TALL[tree]
+        x0 = max(0, int((min(middle[0] - half, bx)) * px))
+        y0 = max(0, int((min(middle[1] - half, by)) * px))
+        x1 = min(round(wide * px), int(max(middle[0] + half, bx + n) * px))
+        y1 = min(int(tall * px), int(max(middle[1] + half, by + n) * px))
+        for light in ("night", "dawn"):
+            scene = Image.open(OUT.parent / tree / f"scene-{light}-{size}.webp").convert("RGB")
+            a = np.asarray(scene.crop((x0, y0, x1, y1)), np.float32)
+            out = put_out(a, spec, size, light, (*middle, x0, y0))
+            changed = Image.fromarray(((np.abs(out - a).max(axis=-1) > 2.5) * 255).astype(np.uint8))
+            changed = changed.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(2))
+            alpha = np.asarray(changed, np.float32)
+            edge = np.minimum.reduce(np.meshgrid(*(np.minimum(np.arange(s), np.arange(s)[::-1]) for s in (a.shape[1], a.shape[0]))))
+            alpha *= np.clip(edge / 3, 0, 1)
+            im = Image.fromarray(np.dstack([out, alpha]).astype(np.uint8), "RGBA")
+            save(im, f"../{tree}/unlit-{light}-{size}", 84)
+        rects[(tree, size)] = [round(x0 / px, 1), round(y0 / px, 1), round((x1 - x0) / px, 1), round((y1 - y0) / px, 1)]
+
+    # the stag's were painted: his lantern gone altogether, placed as the mockup places them
+    stag = {"wide": [260 / 2688 * 1592, 850 * 900 / 1520, 580 * 900 / 1520, 580 * 900 / 1520],
+            "phone": [-62, 1778 - 843.5 + 2027 * 0.3138, 577 * 0.3138, 580 * 0.3138]}
+    for size, (x, y, w, h) in stag.items():
+        for light in ("night", "dawn"):
+            im = load(f"unlit-{light}-{size}").convert("RGBA")
+            im = im.resize((round(w * UNIT[size]), round(h * UNIT[size])), Image.LANCZOS)
+            cut = round(max(0, -x) * UNIT[size])
+            save(im.crop((cut, 0, im.width, im.height)), f"unlit-{light}-{size}", 80)
+        rects[("stag", size)] = [round(max(0, x), 1), round(y, 1), round(w - max(0, -x), 1), round(h, 1)]
+
+    save(load("lantern").convert("RGBA"), "../lantern", 82)
+    flame = load("flame-1").convert("RGBA")
+    save(flame.resize((84, round(84 * flame.height / flame.width)), Image.LANCZOS), "../lantern-flame", 82)
+    for key in sorted(rects):
+        print(key, rects[key], "glass", glass_middle(*key) if key in UNLIT else "see stag.ts")
+
+
 def main() -> None:
     os.makedirs(OUT, exist_ok=True)
     scenes()
@@ -411,7 +656,9 @@ def main() -> None:
     for sheet in SHEETS:
         for light in ("night", "dawn"):
             save(parchment(sheet, light), f"parch-{sheet}-{light}", 82)
+    unlit()
 
 
 if __name__ == "__main__":
-    main()
+    # `unlit` alone redoes only the dark lamps and the carried lantern, from the saved scenes.
+    unlit() if sys.argv[1:] == ["unlit"] else main()

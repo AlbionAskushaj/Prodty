@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { CSSProperties, ReactNode, WheelEvent } from 'react'
-import { FLAMES, PLACES } from './places'
+import { FLAMES, PLACES, UNLIT } from './places'
 import type { PlaceName } from './places'
 import { NOSE, STAG, fit } from './stag'
 import type { Light, Size } from './types'
@@ -32,6 +32,8 @@ export interface PlaceProps {
   place?: PlaceName
   size: Size
   light: Light
+  /** You are holding his lantern: his lamp is dark, and so is the light it threw. */
+  carried?: boolean
   /** Fixed on the screen, in front of everything: signs, words, the bar. */
   front?: ReactNode
   /** In scene units, among the antlers. */
@@ -272,7 +274,7 @@ function Life({ place, size, lights, shown }: { place: PlaceName; size: Size; li
 /** How much of the foot is held back while the turtle's place rides the swell, in scene units. */
 const SWELL = 6
 
-export function Place({ place = 'stag', size, light, front, children, onView }: PlaceProps) {
+export function Place({ place = 'stag', size, light, carried, front, children, onView }: PlaceProps) {
   const root = useRef<HTMLDivElement>(null)
   const view = useRef<HTMLDivElement>(null)
   const world = useRef<HTMLDivElement>(null)
@@ -353,10 +355,11 @@ export function Place({ place = 'stag', size, light, front, children, onView }: 
 
   const [flameX, flameY] = FLAMES[place][size]
   const glow = size === 'wide' ? 156 : 85
+  const [darkX, darkY, darkWidth, darkHeight] = UNLIT[place][size]
   const lit = (key: Light) => (lights.length > 1 && key === shown ? ' tp-arrive' : '')
 
   return (
-    <div ref={root} className="tree-place" data-place={place} data-size={size} data-light={shown}>
+    <div ref={root} className="tree-place" data-place={place} data-size={size} data-light={shown} data-carried={carried || undefined}>
       <div ref={view} className="tp-view" onScroll={() => settle.current()} onWheel={wheel}>
         <div className="tp-size" style={{ width: scene.w * scale, height: height * scale }}>
           <div ref={world} className="tp-world" style={{ width: scene.w, height: scene.h, transform: `scale(${scale})`, ...vars({ '--swell': `${-SWELL * scale}px` }) }}>
@@ -370,6 +373,16 @@ export function Place({ place = 'stag', size, light, front, children, onView }: 
                     <img className="tp-scene tp-runes" src={`${ART}runes-${l}-${size}.webp`} alt="" draggable={false} />
                   </div>
                 ))}
+              </>
+            )}
+            {/* His lamp gone dark, there and waiting, so that taking it only has to let it show. */}
+            <div className="tp-layer tp-dark">
+              {lights.map((l) => (
+                <img key={l} className={`tp-unlit${lit(l)}`} style={{ left: darkX, top: darkY, width: darkWidth, height: darkHeight }} src={`${art}unlit-${l}-${size}.webp`} alt="" draggable={false} />
+              ))}
+            </div>
+            {stag && (
+              <>
                 <Air size={size} />
                 {lights.map((l) => (
                   <div key={l} className={`tp-layer${lit(l)}`}>
@@ -381,7 +394,9 @@ export function Place({ place = 'stag', size, light, front, children, onView }: 
               </>
             )}
             <Life place={place} size={size} lights={lights} shown={shown} />
-            <i className="tp-flame" style={{ left: flameX - glow / 2, top: flameY - glow / 2, width: glow, height: glow }} />
+            <div className="tp-own">
+              <i className="tp-flame" style={{ left: flameX - glow / 2, top: flameY - glow / 2, width: glow, height: glow }} />
+            </div>
             <span className="lantern-target" style={{ left: flameX, top: flameY }} />
             <div className="tp-things">{children}</div>
             <div className="tp-drift">

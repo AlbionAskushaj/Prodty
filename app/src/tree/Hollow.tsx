@@ -2,12 +2,13 @@
  * What is not hanging: the hollow at the roots of the antlers, and the rolled bundle for what found no room.
  * Each opens the same kind of parchment list.
  */
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { FallIcon } from '../board/icons'
 import type { Task } from '../state/types'
 import { TallPaper } from './Closer'
+import { Plank } from './Plank'
 import { coil, LOOP, Rope } from './Rope'
 import { BUNDLES, HOLLOWS, PLACES } from './places'
 import type { PlaceName } from './places'
@@ -51,12 +52,7 @@ export function HollowTag({ size, scale, nooks, onOpen }: { size: Size; scale: n
         </g>
       </svg>
       <button type="button" className="hollow-tag" style={at(box, type(size, scale))} onClick={onOpen}>
-        <svg viewBox="0 0 150 44" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M5 4 52 2 98 5 145 2 149 21 146 40 100 42 56 39 6 42 1 24Z" fill="#5d3823" stroke="#1c120d" strokeWidth="2.2" />
-          <path d="M9 8 62 6 141 7 142 36 96 38 10 37Z" fill="#cfa76b" />
-          <path d="M16 13q34 -4 70 0t50 -1M12 32q48 4 120 -1" stroke="#8d6432" strokeWidth="1.3" fill="none" opacity="0.6" />
-          <path d="M30 9h.1M120 9h.1" stroke="#1c120d" strokeWidth="6" strokeLinecap="round" />
-        </svg>
+        <Plank />
         <span>Tucked away</span>
       </button>
     </>
@@ -127,17 +123,26 @@ interface ListProps {
   light: Light
   onOpen: (id: string) => void
   onClose: () => void
+  /** The keyboard starts on the first entry and not on the cross. */
+  pick?: boolean
 }
 
-export function ParchmentList({ title, tasks, size, light, onOpen, onClose }: ListProps) {
+export function ParchmentList({ title, tasks, size, light, onOpen, onClose, pick }: ListProps) {
   const sheet = useRef<HTMLDivElement>(null)
   const close = useRef(onClose)
+  const list = useRef<HTMLUListElement>(null)
+  const [more, setMore] = useState(false)
+  const look = () => {
+    const el = list.current
+    if (el) setMore(el.scrollHeight - el.clientHeight - el.scrollTop > 4)
+  }
   useEffect(() => {
     close.current = onClose
   })
+  useLayoutEffect(look)
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null
-    sheet.current?.querySelector('button')?.focus({ preventScroll: true })
+    sheet.current?.querySelector<HTMLElement>(pick ? 'li button' : 'button')?.focus({ preventScroll: true })
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') close.current()
     }
@@ -146,7 +151,7 @@ export function ParchmentList({ title, tasks, size, light, onOpen, onClose }: Li
       document.removeEventListener('keydown', key)
       before?.focus({ preventScroll: true })
     }
-  }, [])
+  }, [pick])
   const wide = size === 'wide'
   const width = wide ? 430 : Math.min(346, window.innerWidth - 20)
   const paper = PARCH['l-2']
@@ -167,7 +172,7 @@ export function ParchmentList({ title, tasks, size, light, onOpen, onClose }: Li
               </svg>
             </button>
           </header>
-          <ul>
+          <ul ref={list} onScroll={look} className={more ? 'has-more' : undefined}>
             {tasks.map((task) => (
               <li key={task.id}>
                 <button type="button" onClick={() => onOpen(task.id)} aria-label={`${task.title}${task.status === 'done' ? ', finished' : task.status === 'dropped' ? ', let go' : ''}`}>
@@ -177,6 +182,14 @@ export function ParchmentList({ title, tasks, size, light, onOpen, onClose }: Li
               </li>
             ))}
           </ul>
+          {more && (
+            <p className="list-more">
+              More below
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+                <path d="M6 9l6 6 6-6" />
+              </svg>
+            </p>
+          )}
         </div>
       </div>
     </div>,

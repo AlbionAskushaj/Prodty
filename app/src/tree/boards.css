@@ -66,10 +66,19 @@
   touch-action: pan-x pan-y;
 }
 
+/* The keyboard's ring goes round the parchment, not round the rope above it. */
 .leaf-tag:focus-visible {
-  outline: 3px solid #fff3c4;
-  outline-offset: 3px;
-  border-radius: 8px;
+  outline: none;
+}
+
+.leaf-tag:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: 20% -3px -3px;
+  border: 3px solid #ffd070;
+  border-radius: 10px;
+  box-shadow: 0 0 8px rgba(255, 208, 112, 0.7);
+  pointer-events: none;
 }
 
 .sway {
@@ -239,15 +248,27 @@
   transform-origin: 0 0;
 }
 
-/* Over a board that would take it, that board shows through. */
-.hang.lifted.over .leaf-tag {
-  opacity: 0.82;
+/* What is carried is drawn over the signs, his words and the bar. */
+.drag-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+  color: #1f0f07;
 }
 
-/* Over everything else on the tree, with whatever is tied beneath it. */
-.hang.lifted,
-.hang.carried {
-  z-index: 20;
+.drag-carried {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+
+.drag-layer * {
+  pointer-events: none;
 }
 
 .hang.lifted .ropes {
@@ -259,21 +280,15 @@
 }
 
 .hang.lifted .leaf-tag {
-  scale: 1.06;
   filter: drop-shadow(0 16px 12px rgba(3, 14, 22, 0.55));
 }
 
-.hang.lifted .leaf-tag,
-.hang.carried .leaf-tag {
-  cursor: grabbing;
+/* Over a board that would take it, that board shows through. */
+.drag-layer.over .leaf-tag {
+  opacity: 0.86;
 }
 
-.hang.lifted .name-tag,
-.hang.carried .name-tag {
-  pointer-events: none;
-}
-
-/* A board that may take it glows a little; the one that would now, more, and bows. */
+/* A board that may take it glows a little; the one that would now, more, and tips and dips its rope. */
 .hang .leaf-tag::before {
   content: '';
   position: absolute;
@@ -284,17 +299,30 @@
   transition: opacity 0.2s ease-out;
 }
 
-.dragging .hang:not(.lifted, .carried, .gilded) .leaf-tag::before {
-  opacity: 0.38;
+.dragging .hang:not(.gilded) .leaf-tag::before {
+  opacity: 0.3;
 }
 
 .dragging .hang.wants .leaf-tag::before {
+  inset: -18% -44% -46%;
+  background: radial-gradient(closest-side, #fff6c8, rgba(255, 224, 120, 0.85) 66%, transparent);
   opacity: 1;
 }
 
 .hang.wants .leaf-tag {
-  translate: 0 7px;
-  transition: translate 0.25s ease-out;
+  translate: 0 9px;
+  rotate: 4deg;
+  scale: 1.07;
+  transition:
+    translate 0.25s ease-out,
+    rotate 0.25s ease-out,
+    scale 0.25s ease-out;
+}
+
+.hang.wants .ropes {
+  transform-origin: 0 -60px;
+  scale: 1 1.15;
+  transition: scale 0.25s ease-out;
 }
 
 /* Where it would hang if let go on the branch. */
@@ -314,72 +342,120 @@
   opacity: 1;
 }
 
-/* His words may lie over a board while it is being carried past them: it is not to fade from the hand. */
-.tree-view.dragging .tree-place[data-size='phone'] .boards {
-  mask-image: none;
-}
-
 /* ---- a family's name ---- */
 
 .name-tag {
   position: absolute;
   z-index: 4;
-  translate: -50% -42%;
-  max-width: 14em;
-  padding: 0.14em 0.7em 0.24em;
-  overflow: visible;
+  translate: -50% -100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: max-content;
+  min-width: 4.6em;
+  max-width: 15em;
+  min-height: 1.85em;
+  margin: 0;
+  padding: 0.22em 0.85em 0.3em;
+  border: 0;
+  background: none;
   color: #1f0f07;
   font-weight: 600;
-  line-height: 1.1;
-  white-space: nowrap;
-  background: linear-gradient(135deg, #f3dca6, #c59c5f);
-  border: 1.6px solid #1c120d;
-  border-radius: 4px 9px 5px 8px;
-  box-shadow: 0 3px 5px rgba(3, 16, 22, 0.55);
+  line-height: 1.12;
+  text-align: center;
+  overflow-wrap: anywhere;
+  filter: drop-shadow(0 3px 4px rgba(3, 16, 22, 0.6));
   pointer-events: auto;
+}
+
+.name-tag > svg:not(.name-cords) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.name-cords {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  overflow: visible;
+}
+
+.name-words,
+.name-field {
+  position: relative;
+}
+
+/* Two lines at most, so that a long name does not bury the board above. */
+.name-words {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* The nails would sit on the letters of a small tag. */
+.name-tag > svg:not(.name-cords) path:last-child {
+  display: none;
 }
 
 /* A finger's worth of room round it. */
 button.name-tag::after {
   content: '';
   position: absolute;
-  inset: -12px -6px;
-}
-
-.name-tag.unnamed {
-  font-style: italic;
-  font-weight: 500;
-  opacity: 0.62;
-}
-
-.name-tag.unnamed:hover,
-.name-tag:focus-visible {
-  opacity: 1;
+  left: -6px;
+  right: -6px;
+  top: 50%;
+  height: max(100%, var(--touch));
+  translate: 0 -50%;
 }
 
 .name-tag:focus-visible {
-  outline: 3px solid #fff3c4;
+  outline: 3px solid #ffd070;
   outline-offset: 2px;
 }
 
-.name-tag input {
+/* The field and an unseen copy of its words share one cell, so the words set its width. */
+.name-field {
+  display: inline-grid;
+  min-width: 6em;
+}
+
+.name-field > * {
+  grid-area: 1 / 1;
+}
+
+.name-width {
+  visibility: hidden;
+  white-space: pre;
+  padding-right: 0.4em;
+}
+
+.name-field input {
   width: 100%;
+  min-width: 0;
   padding: 0;
   color: inherit;
+  caret-color: #1f0f07;
   font: inherit;
   text-align: center;
   background: none;
   border: 0;
   outline: 0;
   user-select: text;
+  -webkit-user-select: text;
 }
 
 .writing-name {
   z-index: 25;
+  max-width: none;
+  outline: 3px solid #ffd070;
+  outline-offset: 2px;
 }
 
 [data-light='night'] .name-tag {
-  filter: brightness(0.93) saturate(0.82);
+  filter: brightness(0.93) saturate(0.82) drop-shadow(0 3px 4px rgba(3, 16, 22, 0.6));
 }
 
 /* ---- the keyboard's menu ---- */
@@ -390,8 +466,6 @@ button.name-tag::after {
   display: flex;
   flex-direction: column;
   width: 240px;
-  max-height: 250px;
-  overflow-y: auto;
   padding: 6px;
   color: #24130a;
   font-weight: 500;
@@ -402,16 +476,14 @@ button.name-tag::after {
 }
 
 .tie-menu button {
-  flex: none;
-  min-height: 40px;
+  min-height: 44px;
   padding: 6px 10px;
   text-align: left;
-  overflow-wrap: anywhere;
 }
 
 .tie-menu button:focus-visible {
-  outline: 2px solid #6b4326;
-  outline-offset: -2px;
+  outline: 3px solid #b8801f;
+  outline-offset: -3px;
   background: #fff5d6;
 }
 
@@ -783,8 +855,28 @@ button.name-tag::after {
   border-top: 1px solid rgba(90, 55, 20, 0.28);
 }
 
+.list-sheet li button:focus-visible {
+  outline: 3px solid #b8801f;
+  outline-offset: -3px;
+}
+
 .list-sheet li span {
   overflow-wrap: anywhere;
+}
+
+.list-sheet ul.has-more {
+  mask-image: linear-gradient(#000 calc(100% - 34px), transparent);
+}
+
+.list-more {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 2px 0 0;
+  font-style: italic;
+  font-size: 18px;
 }
 
 .list-mark {
@@ -817,5 +909,12 @@ button.name-tag::after {
   }
   .hang.wants .leaf-tag {
     translate: none;
+    rotate: none;
+    scale: none;
+    transition: none;
+  }
+  .hang.wants .ropes {
+    scale: none;
+    transition: none;
   }
 }

@@ -158,39 +158,54 @@ function changed(task: Task, patch: Partial<Task>): Task {
   return next as unknown as Task
 }
 
-/** Hangs a board by itself where it was let go. What is tied beneath it comes along, to be hung afresh. */
-export function hangAt(state: AppState, id: string, size: Size, spot: Spot): AppState {
+/** Puts the spots a drop worked out on the boards of one tree, at the size it was done on. */
+function moved(tasks: Task[], treeId: string, size: Size, moves: Record<string, Spot>): Task[] {
+  return tasks.map((t) => {
+    const spot = Object.hasOwn(moves, t.id) ? moves[t.id] : undefined
+    if (!spot || t.treeId !== treeId || t.status !== 'open') return t
+    return { ...t, spots: { ...t.spots, [size]: spot } }
+  })
+}
+
+/**
+ * Hangs a board by itself where it was let go. What is tied beneath it comes along: to where `moves`
+ * says, or else to be hung afresh.
+ */
+export function hangAt(state: AppState, id: string, size: Size, spot: Spot, moves?: Record<string, Spot>): AppState {
   const task = state.tasks.find((t) => t.id === id)
   if (!task || task.status !== 'open') return state
   const was = task.spots?.[size]
-  if (!task.tied && was && was[0] === spot[0] && was[1] === spot[1]) return state
+  const stirs = Object.entries(moves ?? {}).some(([of, to]) => {
+    const at = state.tasks.find((t) => t.id === of)?.spots?.[size]
+    return of !== id && (!at || at[0] !== to[0] || at[1] !== to[1])
+  })
+  if (!task.tied && was && was[0] === spot[0] && was[1] === spot[1] && !stirs) return state
   const along = beneathOf(state.tasks, id)
   const tasks = state.tasks.map((t) => {
     // A tied board's place at the other size was beneath what it has now left.
     if (t.id === id) return changed(t, { tied: undefined, spots: { ...(task.tied ? {} : t.spots), [size]: spot } })
     return along.has(t.id) ? changed(t, { spots: undefined }) : t
   })
-  return { ...state, tasks }
+  return { ...state, tasks: moves ? moved(tasks, task.treeId, size, { ...moves, [id]: spot }) : tasks }
 }
 
-/** Ties a board, and what hangs beneath it, under another. Refused: the same state comes back. */
-export function tieTo(state: AppState, id: string, host: string): AppState {
+/**
+ * Ties a board, and what hangs beneath it, under another. `moves` says where the family is to hang at
+ * `size`. Refused: the same state comes back.
+ */
+export function tieTo(state: AppState, id: string, host: string, size?: Size, moves?: Record<string, Spot>): AppState {
   const task = state.tasks.find((t) => t.id === id)
   const above = state.tasks.find((t) => t.id === host)
   if (!task || !above || id === host || task.tied === host) return state
   if (task.status !== 'open' || above.status !== 'open' || task.treeId !== above.treeId) return state
   const along = beneathOf(state.tasks, id)
   if (along.has(host)) return state
-  let tasks = state.tasks.map((t) => {
-    if (t.id === id) return changed(t, { tied: host, spots: undefined, family: undefined })
+  // A family's name stays with its board, unseen while that board is not the head, so that untying gives it back.
+  const tasks = state.tasks.map((t) => {
+    if (t.id === id) return changed(t, { tied: host, spots: undefined })
     return along.has(t.id) ? changed(t, { spots: undefined }) : t
   })
-  if (task.family) {
-    // The name goes on to the new head, unless that family has one of its own.
-    const head = headOf(tasks, id)
-    if (head && !head.family) tasks = tasks.map((t) => (t.id === head.id ? { ...t, family: task.family } : t))
-  }
-  return { ...state, tasks }
+  return { ...state, tasks: size && moves ? moved(tasks, task.treeId, size, moves) : tasks }
 }
 
 /** The top of the family a task is in. */
@@ -206,13 +221,36 @@ function headOf(tasks: Task[], id: string): Task | undefined {
   return at
 }
 
+/** A head and every open task in its family, oldest first after it. */
+function familyOf(tasks: Task[], head: Task): Task[] {
+  const under = beneathOf(tasks, head.id)
+  const rest = tasks.filter((t) => t.id !== head.id && under.has(t.id) && t.status === 'open' && t.treeId === head.treeId)
+  return [head, ...rest.sort((a, b) => a.createdAt.localeCompare(b.createdAt))]
+}
+
+/** The name the family a task is in goes by: its head's own, or else one brought by a board tied into it. */
+export function familyName(tasks: Task[], id: string): string | undefined {
+  const head = headOf(tasks, id)
+  return head ? familyOf(tasks, head).find((t) => t.family)?.family : undefined
+}
+
 /** Names the family a task is in. An empty name takes it off. */
 export function nameFamily(state: AppState, id: string, name: string): AppState {
   const head = headOf(state.tasks, id)
   if (!head) return state
   const family = [...name.trim()].slice(0, FAMILY_LETTERS).join('').trim() || undefined
-  if (head.family === family) return state
-  return { ...state, tasks: state.tasks.map((t) => (t.id === head.id ? changed(t, { family }) : t)) }
+  if (family && head.family === family) return state
+  // Taking the name off takes off any that was waiting underneath, or it would show in its place.
+  const named = new Set(family ? [head.id] : familyOf(state.tasks, head).filter((t) => t.family).map((t) => t.id))
+  if (!named.size) return state
+  return { ...state, tasks: state.tasks.map((t) => (named.has(t.id) ? changed(t, { family }) : t)) }
+}
+
+/** Turns "this one matters" on and off. Only the person does this: nothing the wizard proposes can. */
+export function mark(state: AppState, id: string): AppState {
+  const task = state.tasks.find((t) => t.id === id)
+  if (!task || task.status !== 'open') return state
+  return { ...state, tasks: state.tasks.map((t) => (t.id === id ? changed(t, { matters: t.matters ? undefined : true }) : t)) }
 }
 
 /**
@@ -224,10 +262,14 @@ function leaveFamily(tasks: Task[], closed: Task): Task[] {
   const above = hostOf(tasks, closed)
   const heir = above ? undefined : own[0]
   const to = above?.id ?? heir?.id
+  // A name it brought into a family goes on showing there.
+  const head = above && closed.family ? headOf(tasks, above.id) : undefined
+  const bare = head && !head.family ? head.id : undefined
   return tasks.map((t) => {
-    if (t.id === closed.id) return changed(t, { tied: undefined, ...(heir ? { family: undefined } : {}) })
+    if (t.id === bare) t = { ...t, family: closed.family }
+    if (t.id === closed.id) return changed(t, { tied: undefined, ...(heir || above ? { family: undefined } : {}) })
     if (heir && t.id === heir.id) return changed(t, { tied: undefined, family: closed.family ?? t.family })
-    return own.includes(t) ? changed(t, { tied: to }) : t
+    return own.some((o) => o.id === t.id) ? changed(t, { tied: to }) : t
   })
 }
 

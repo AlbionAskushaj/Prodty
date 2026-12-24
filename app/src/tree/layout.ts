@@ -106,9 +106,25 @@ function sound(box: Box, knot: Point, bough: Bough, scene: Scene, size: Size, lo
   return !scene.keepClear.some((k) => meets(box, k, 0) || crosses(bough, knot, k))
 }
 
-const isUnder = (board: Point, host: Placed) => {
-  const fall = board.y - (host.y + host.h - TUCK)
-  return fall >= -2 && fall <= 24 && Math.abs(board.x - host.x) <= host.w * 0.75
+/** How far past a board's edge one tied to it may still begin. */
+const BESIDE = 22
+/** How far below its host's foot a tied knot may be, on a longer tie. */
+const SLACK = 62
+
+/** How far to the left or right of its host's knot a tied knot is when the two boards are side by side. */
+function aside(board: Placed, host: Placed): [left: number, right: number] {
+  const hk = PARCH[host.sheet].knot
+  const bk = PARCH[board.sheet].knot
+  return [hk * host.w + (1 - bk) * board.w, (1 - hk) * host.w + bk * board.w]
+}
+
+/** Whether a board reads as hanging from another: lower than it, and beneath it or close beside it. */
+function hangsFrom(board: Placed, host: Placed): boolean {
+  const fall = board.y - host.y
+  if (fall < host.h * 0.4 || fall > host.h + SLACK) return false
+  const [left, right] = aside(board, host)
+  const dx = board.x - host.x
+  return dx >= -left - BESIDE && dx <= right + BESIDE
 }
 
 /**
@@ -123,7 +139,7 @@ function stands(box: Box, knot: Point, scene: Scene, size: Size): boolean {
 /** A board that is up, with the wood its rope comes from. One tied beneath another has none. */
 interface Up extends Placed { from: Bough | null }
 
-const up = (board: Placed, scene: Scene, others: Up[], family: (task: Task) => boolean, isUp = (o: Up) => isUnder(board, o)): Up => ({
+const up = (board: Placed, scene: Scene, others: Up[], family: (task: Task) => boolean, isUp = (o: Up) => hangsFrom(board, o)): Up => ({
   ...board,
   from: board.task.tied && others.some((o) => family(o.task) && isUp(o)) ? null : boughFor(scene, board.x, board.y),
 })
@@ -307,6 +323,27 @@ function rootOf(task: Task, byId: Map<string, Task>): Task {
   return at
 }
 
+/** Moves what hangs where the bundle must. The newest tasks give up their places when there are no others. */
+function clearFor(bundle: Box, placed: Map<string, Up>, ordered: Task[], byId: Map<string, Task>, scene: Scene, size: Size) {
+  const round = { ...scene, keepClear: [...scene.keepClear, bundle] }
+  const inWay = () => ordered.find((t) => placed.has(t.id) && meets(solid(placed.get(t.id)!, size), bundle, 0))
+  for (let found = inWay(); found; found = inWay()) {
+    const root = rootOf(found, byId)
+    const members = familyFrom(ordered, placed.has(root.id) ? root : found).filter((m, i) => i === 0 || placed.has(m.task.id))
+    const ids = new Set(members.map((m) => m.task.id))
+    const others = [...placed.values()].filter((o) => !ids.has(o.task.id))
+    const at = placed.get(members[0].task.id)!
+    const boards = nearest(members, at, others, round, size, Infinity)
+    if (boards) {
+      for (const board of boards) placed.set(board.task.id, up(board, scene, [...others, ...boards.map((b) => ({ ...b, from: null }))], (t) => ids.has(t.id)))
+      continue
+    }
+    // No room: the newest with nothing tied beneath it goes in, which may be the one in the way.
+    const newest = [...ordered].reverse().find((t) => placed.has(t.id) && !ordered.some((o) => o.tied === t.id && placed.has(o.id)))
+    placed.delete((newest ?? found).id)
+  }
+}
+
 /**
  * Where every board hangs. Boards with a kept spot stay there while it still fits; the others are hung
  * in the order they were made, so a new one never moves an old one. What finds no room comes back in
@@ -346,7 +383,7 @@ export function layout(tasks: Task[], scene: Scene, size: Size, isBig: (task: Ta
     // ties boards to a neighbour without moving them, so how far apart they are says nothing.
     if (parent && !spots.has(parent.id)) return
     // What is above may not have grown to its full length yet.
-    const board = up(small, scene, all(), kin(task), (o) => isUnder(small, o) || isUnder(small, shape(o.task, 'l', size, o.x, o.y)))
+    const board = up(small, scene, all(), kin(task), (o) => hangsFrom(small, o) || hangsFrom(small, shape(o.task, 'l', size, o.x, o.y)))
     if (!free(board)) return
     placed.set(task.id, board)
     spots.set(task.id, spot)
@@ -421,11 +458,9 @@ export function layout(tasks: Task[], scene: Scene, size: Size, isBig: (task: Ta
     }
   }
   for (const task of ordered) hang(task)
-  // Once something is left over, the bundle that says so needs its place. Whatever hangs there goes
-  // into it: no other board moves to make room.
-  if (bundle && ordered.some((t) => !placed.has(t.id))) {
-    for (const [id, board] of placed) if (meets(solid(board, size), bundle, 0)) placed.delete(id)
-  }
+  // Once something is left over, the bundle that says so needs its place. A board already there moves,
+  // with its family, to the nearest free place, and the newest of the others goes into the bundle for it.
+  if (bundle && ordered.some((t) => !placed.has(t.id))) clearFor(bundle, placed, ordered, byId, scene, size)
 
   const hung: Hung[] = []
   const rest: string[] = []
@@ -438,8 +473,8 @@ export function layout(tasks: Task[], scene: Scene, size: Size, isBig: (task: Ta
     const { x, y, w, h, sheet, big, from } = board
     const family = task.tied && byId.has(task.tied) ? rootOf(task, byId).id : null
     const host =
-      family && !from
-        ? all().filter((o) => o !== board && rootOf(o.task, byId).id === family && isUnder(board, o))
+      family
+        ? all().filter((o) => o !== board && rootOf(o.task, byId).id === family && hangsFrom(board, o))
           .sort((a, b) => Number(b.task.id === task.tied) - Number(a.task.id === task.tied))[0]
         : undefined
     const turn = ((hash(`${task.id}~`) % 37) - 18) / 10
@@ -448,8 +483,10 @@ export function layout(tasks: Task[], scene: Scene, size: Size, isBig: (task: Ta
   return { hung, rest }
 }
 
-/** How far from the finger a board let go may land. */
-const REACH: Record<Size, number> = { wide: 220, phone: 170 }
+/** As many boards as a tree may hold with any two of them still sure to tie. */
+const SURE = 14
+/** How far from the finger a board let go may land: about a board's width. */
+const REACH: Record<Size, number> = { wide: 150, phone: 120 }
 /** How close round the finger places are tried before the scene's own. */
 const RINGS = [0, 14, 28, 44, 62]
 
@@ -465,9 +502,214 @@ function hanging(tasks: Task[], scene: Scene, size: Size, isBig: (task: Task) =>
   return hung
 }
 
+/** A board of the family being hung, and which of those before it the task is tied to. */
+interface Member { task: Task; parent: number }
+
+/** A task and all tied beneath it, each after what it is tied to. */
+function familyFrom(tasks: Task[], head: Task): Member[] {
+  const out: Member[] = [{ task: head, parent: -1 }]
+  const seen = new Set([head.id])
+  const made = [...tasks].sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+  for (let i = 0; i < out.length; i++) {
+    for (const t of made) {
+      if (t.status !== 'open' || t.tied !== out[i].task.id || seen.has(t.id)) continue
+      seen.add(t.id)
+      out.push({ task: t, parent: i })
+    }
+  }
+  return out
+}
+
+/** The places a board could hang from a host, the most natural first: beneath, then lower to either side. */
+function below(task: Task, size: Size, host: Placed): Placed[] {
+  const { rim, gap } = SIZING[size]
+  const probe = shape(task, 's', size, 0, 0)
+  const [left, right] = aside(probe, host)
+  const found: [number, number, number][] = []
+  // Beneath, from as tight as the two boards allow to a little slack.
+  const tight = host.h - rim + gap
+  for (const fall of [host.h - TUCK, host.h - TUCK + 10, tight, host.h + 22, host.h + 40, host.h + SLACK]) {
+    for (let dx = -Math.floor(left); dx <= right; dx += 11) {
+      found.push([dx, fall, Math.abs(dx) * 0.3 + Math.abs(fall - host.h + TUCK)])
+    }
+  }
+  // Beside it, lower down.
+  for (const part of [1, 0.82, 0.64, 0.45]) {
+    for (const out of [gap, gap + 12]) {
+      for (const dx of [-(left + out), right + out]) found.push([dx, host.h * part, 80 + (1 - part) * 80 + out])
+    }
+  }
+  return found
+    .sort((a, b) => a[2] - b[2])
+    .map(([dx, fall]) => ({ ...probe, x: Math.round(host.x + dx), y: Math.round(host.y + fall) }))
+}
+
+/** The most ways one board of a family is tried before the one above it is given another place. */
+const WAYS = 4
+/** The most places tried for a family from one place of its head. */
+const PATIENCE = 40
+
 /**
- * Where a board would go if let go with its knot at `at`: over a board that can take it, `host` and the
- * place beneath; otherwise the nearest place on a branch within easy reach. Null: it swings home.
+ * Hangs the rest of a family from its head, among boards that stay as they are. `stay` holds members
+ * that are not to move. Null when they cannot all hang from one another.
+ */
+function hangFamily(members: Member[], head: Placed, stay: Map<string, Placed>, others: Up[], scene: Scene, size: Size): Placed[] | null {
+  const { gap } = SIZING[size]
+  const done: Placed[] = [head]
+  let tries = 0
+  const loose = members.slice(1)
+  // Those that stay are up already, so the rest are hung round them.
+  for (const m of loose) {
+    const kept = stay.get(m.task.id)
+    if (kept) done.push(kept)
+  }
+  const waiting = loose.filter((m) => !stay.has(m.task.id))
+
+  const clear = (board: Placed, host: Placed) => {
+    const box = solid(board, size)
+    if (!stands(box, board, scene, size)) return false
+    if (done.some((d) => meets(box, solid(d, size), gap))) return false
+    const rope = { x: host.x, y: host.y + host.h * 0.9 }
+    return others.every((o) => !meets(box, solid(o, size), gap) && !(o.from && crosses(o.from, o, box)) && !crosses(rope, board, solid(o, size)))
+  }
+
+  const next = (i: number): boolean => {
+    if (i === waiting.length) return true
+    const { task, parent } = waiting[i]
+    const tiedTo = members[parent].task.id
+    const hosts = [...done].sort((a, b) => Number(b.task.id === tiedTo) - Number(a.task.id === tiedTo))
+    const taken: Placed[] = []
+    for (const host of hosts) {
+      for (const board of below(task, size, host)) {
+        // Ways that are nearly the same are not worth a second look.
+        if (taken.some((t) => Math.abs(t.x - board.x) < 40 && Math.abs(t.y - board.y) < 30)) continue
+        if (!clear(board, host)) continue
+        if (++tries > PATIENCE) return false
+        taken.push(board)
+        done.push(board)
+        if (next(i + 1)) return true
+        done.pop()
+        if (taken.length >= WAYS) return false
+      }
+    }
+    return false
+  }
+  return next(0) && reads(done) ? done : null
+}
+
+/** Whether every board of a family but its head is seen to hang from another of them. */
+const reads = (boards: Placed[]) => boards.every((b, i) => i === 0 || boards.some((host) => host !== b && hangsFrom(b, host)))
+
+/** What letting go would do. `moves` says where each board of the family is to hang, the dropped one too. */
+export interface Drop { spot: Spot; host?: string; moves?: Record<string, Spot> }
+
+const movesOf = (boards: Placed[]) => Object.fromEntries(boards.map((b) => [b.task.id, [b.x, b.y] as Spot]))
+
+const asUp = (h: Hung, task: Task): Up => ({ task, x: h.x, y: h.y, w: h.w, h: h.h, sheet: h.sheet, big: h.big, from: h.bough ?? null })
+
+/** Small steps from where a head hangs, out to about two boards. */
+const AROUND = Array.from({ length: 25 }, (_, i) => i - 12).flatMap((i) => Array.from({ length: 25 }, (_, j) => [i * 17, (j - 12) * 17] as const)).filter(([x, y]) => (x || y) && Math.hypot(x, y) <= 210)
+
+const ties = new WeakMap<object, Map<string, Drop | null>>()
+
+/**
+ * Where everything would go if `id` were tied under `host`. The family gives way, never its neighbours:
+ * first only what was dropped finds room, then the family is hung again, and last its head moves with
+ * it to the nearest place where all of them fit. Null: there is no such place, or the tie is refused.
+ */
+export function tieAt(
+  tasks: Task[],
+  scene: Scene,
+  size: Size,
+  isBig: (task: Task) => boolean,
+  id: string,
+  host: string,
+  shown?: Hung[],
+): Drop | null {
+  const key = `${size}:${id}>${host}:${scene.keepClear.length}`
+  const known = ties.get(shown ?? tasks) ?? new Map<string, Drop | null>()
+  ties.set(shown ?? tasks, known)
+  let found = known.get(key)
+  if (found === undefined) {
+    found = tie(tasks, scene, size, shown ?? hanging(tasks, scene, size, isBig), id, host)
+    known.set(key, found)
+  }
+  return found
+}
+
+function tie(tasks: Task[], scene: Scene, size: Size, now: Hung[], id: string, host: string): Drop | null {
+  const byId = new Map(tasks.map((t) => [t.id, t]))
+  const task = byId.get(id)
+  const above = byId.get(host)
+  if (!task || !above || id === host || task.status !== 'open' || above.status !== 'open') return null
+  const moved = new Set(familyFrom(tasks, task).map((m) => m.task.id))
+  if (moved.has(host)) return null
+  const drawn = new Map(now.map((h) => [h.id, h]))
+  if (task.tied === host) {
+    const own = drawn.get(id)
+    return own ? { spot: [own.x, own.y], host } : null
+  }
+  const after = tasks.map((t) => (t.id === id ? { ...t, tied: host } : t))
+  const afterById = new Map(after.map((t) => [t.id, t]))
+  let head = afterById.get(host)!
+  const seen = new Set<string>()
+  while (head.tied && afterById.get(head.tied)?.status === 'open' && !seen.has(head.id)) {
+    seen.add(head.id)
+    head = afterById.get(head.tied)!
+  }
+  const members = familyFrom(after, head)
+  const at = drawn.get(head.id)
+  if (!at) return null
+  const family = new Set(members.map((m) => m.task.id))
+  const others = now.filter((h) => byId.has(h.id) && !family.has(h.id)).map((h) => asUp(h, byId.get(h.id)!))
+  const stay = new Map<string, Placed>()
+  for (const m of members.slice(1)) {
+    const h = drawn.get(m.task.id)
+    if (h && !moved.has(m.task.id)) stay.set(m.task.id, asUp(h, m.task))
+  }
+  const answer = (boards: Placed[]): Drop => {
+    const moves = movesOf(boards)
+    return { spot: moves[id], host, moves }
+  }
+  // The head where it hangs, as large as it is drawn if that leaves room, and otherwise smaller.
+  const heads = [asUp(at, head), ...(at.big ? [shape(head, 's', size, at.x, at.y)] : [])]
+  for (const keeping of [stay, new Map<string, Placed>()]) {
+    for (const start of heads) {
+      const boards = hangFamily(members, start, keeping, others, scene, size)
+      if (boards) return answer(boards)
+    }
+  }
+  // Up to here a tie is always made. On a fuller tree, a family that would have to go far stays home.
+  const farthest = now.length <= SURE && members.length <= 4 ? Infinity : REACH[size] * 2
+  const boards = nearest(members, at, others, scene, size, farthest)
+  return boards ? answer(boards) : null
+}
+
+/** A family hung from the nearest place to `at`, no farther than `farthest`, where all of it fits. */
+function nearest(members: Member[], at: Point, others: Up[], scene: Scene, size: Size, farthest: number): Placed[] | null {
+  const head = members[0].task
+  const far = (p: Point) => Math.hypot(p.x - at.x, p.y - at.y)
+  const tried = (places: Point[]) => {
+    for (const place of places.filter((p) => far(p) <= farthest).sort((a, b) => far(a) - far(b))) {
+      const start = shape(head, 's', size, place.x, place.y)
+      if (!fits(start, others, scene, size)) continue
+      const boards = hangFamily(members, start, new Map(), others, scene, size)
+      if (boards) return boards
+    }
+    return null
+  }
+  // Close round where it hangs is looked at more finely than the plan's own places.
+  const spare = planFor(scene, size).spare
+  const thin = new Map(spare.map((p) => [`${Math.round(p.x / 26)},${Math.round(p.y / 26)}`, p]))
+  const found = tried([...AROUND.map(([dx, dy]) => ({ x: at.x + dx, y: at.y + dy })), ...thin.values()])
+  // Where any distance is allowed, none of the places is left out.
+  return found ?? (farthest === Infinity ? tried(spare) : null)
+}
+
+/**
+ * Where a board would go if let go with its knot at `at`: over a board, tied under it with `host`, as
+ * `tieAt` says, or home; on open wood, a place on a branch within a board's width, with all that is tied
+ * beneath it hung there too. Null: it swings home.
  */
 export function dropAt(
   tasks: Task[],
@@ -478,49 +720,63 @@ export function dropAt(
   at: Spot,
   /** The boards as they are drawn now, when that is not just as `layout` has them. */
   shown?: Hung[],
-): { spot: Spot; host?: string } | null {
+  /** The finger is still moving: where a tie is sure, say only which board would take it. */
+  moving?: boolean,
+): Drop | null {
   const task = tasks.find((t) => t.id === id)
   if (!task || task.status !== 'open') return null
   const byId = new Map(tasks.map((t) => [t.id, t]))
-  const carried = (other: Task) => {
-    const seen = new Set<string>()
-    for (let t: Task | undefined = other; t && !seen.has(t.id); t = t.tied ? byId.get(t.tied) : undefined) {
-      if (t.id === id) return true
-      seen.add(t.id)
-    }
-    return false
-  }
+  const members = familyFrom(tasks, task)
+  const carried = new Set(members.map((m) => m.task.id))
   const [x, y] = at
   const now = shown ?? hanging(tasks, scene, size, isBig)
-  const others = now.filter((h) => byId.has(h.id) && !carried(byId.get(h.id)!))
+  const others = now.filter((h) => byId.has(h.id) && !carried.has(h.id))
 
   const over = others.find((h) => {
     const box = solid(h, size)
     return byId.get(h.id)!.status === 'open' && x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h
   })
   if (over) {
-    if (task.tied === over.id) {
-      const own = now.find((h) => h.id === id)
-      if (own) return { spot: [own.x, own.y], host: over.id }
-    }
-    // Asked of the tree as it would be, so that it lands just where it is shown.
-    const after = tasks.map((t) => (t.id === id ? { ...t, tied: over.id, spots: undefined } : carried(t) ? { ...t, spots: undefined } : t))
-    const found = layout(after, scene, size, isBig).hung.find((h) => h.id === id)
-    if (found?.under) return { spot: [found.x, found.y], host: over.id }
+    // Sure only while the two families together are no more than four.
+    const kin = familyFrom(tasks, rootOf(byId.get(over.id)!, byId)).length
+    if (moving && now.length <= SURE && kin + members.length <= 4) return { spot: [over.x, over.y], host: over.id }
+    return tieAt(tasks, scene, size, isBig, id, over.id, now)
   }
 
-  const up: Up[] = others.map((h) => ({ task: byId.get(h.id)!, x: h.x, y: h.y, w: h.w, h: h.h, sheet: h.sheet, big: h.big, from: h.bough ?? null }))
+  const up = others.map((h) => asUp(h, byId.get(h.id)!))
   const reach = REACH[size]
   const far = (p: Point) => Math.hypot(p.x - x, p.y - y)
   const round = RINGS.flatMap((r) => (r === 0 ? [{ x, y }] : Array.from({ length: 12 }, (_, i) => ({ x: x + r * Math.cos((i * Math.PI) / 6), y: y + r * Math.sin((i * Math.PI) / 6) }))))
   const tried = [...round, ...planFor(scene, size).spare.filter((p) => far(p) <= reach).sort((a, b) => far(a) - far(b))]
   const lengths: Length[] = isBig(task) ? ['l', 's'] : ['s']
+  const mine = now.find((h) => h.id === id)
+  // How the family hangs now, carried as it is where there is room for that.
+  const formation = members.slice(1).flatMap((m) => {
+    const h = now.find((o) => o.id === m.task.id)
+    return h && mine ? [{ task: m.task, dx: h.x - mine.x, dy: h.y - mine.y }] : []
+  })
+  let families = 0
   for (const point of tried) {
     for (const length of lengths) {
       const board = shape(task, length, size, Math.round(point.x), Math.round(point.y))
       // A large one that only fits some way off is no better than a small one under the finger.
       if (length === 'l' && far(board) > RINGS[RINGS.length - 1]) continue
-      if (fits(board, up, scene, size)) return { spot: [board.x, board.y] }
+      if (!fits(board, up, scene, size)) continue
+      if (members.length === 1) return { spot: [board.x, board.y] }
+      const as: Placed[] = [board]
+      const whole =
+        formation.length === members.length - 1 &&
+        formation.every((f) => {
+          const next = shape(f.task, 's', size, board.x + f.dx, board.y + f.dy)
+          const box = solid(next, size)
+          const free = stands(box, next, scene, size) && as.every((o) => !meets(box, solid(o, size), SIZING[size].gap)) && up.every((o) => !meets(box, solid(o, size), SIZING[size].gap))
+          if (free) as.push(next)
+          return free
+        })
+      const boards = whole && reads(as) ? as : hangFamily(members, board, new Map(), up, scene, size)
+      if (boards) return { spot: [board.x, board.y], moves: movesOf(boards) }
+      // This is asked as the finger moves, so a family is not tried everywhere.
+      if (++families >= 24) return null
     }
   }
   return null

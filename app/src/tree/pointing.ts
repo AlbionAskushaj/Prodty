@@ -54,7 +54,7 @@ export interface Near {
 /** What a press that moves turns into. Points are in window pixels. */
 export interface DragHands {
   /** `onBoard`: it was taken by the board itself, not by its close-up. False: it cannot be dragged. */
-  start: (id: string, at: { x: number; y: number }, onBoard: boolean) => boolean
+  start: (id: string, at: { x: number; y: number }, onBoard: boolean, touch: boolean) => boolean
   move: (at: { x: number; y: number }) => void
   drop: () => void
   /** Put back where it was. */
@@ -90,6 +90,8 @@ export function usePointing(open: (id: string) => void, drag: DragHands) {
   useEffect(() => {
     hands.current = drag
   })
+  /** The hands that took up the board now carried: a press may be given others meanwhile. */
+  const taken = useRef(drag)
   const pointing = useRef<{ id: string; timer: number } | null>(null)
   const leaving = useRef(0)
   const press = useRef<Press | null>(null)
@@ -134,14 +136,17 @@ export function usePointing(open: (id: string) => void, drag: DragHands) {
       if (dragging.current === null) return
       dragging.current = null
       landed.current = 'any'
-      if (put) hands.current.drop()
-      else hands.current.cancel()
+      if (put) taken.current.drop()
+      else taken.current.cancel()
     }
     // A tap anywhere else, Escape, or scrolling on sends it home.
     const down = (e: globalThis.PointerEvent) => {
       if (e.pointerType !== 'mouse') mouse.touch(e.timeStamp)
       // A second finger during a drag is nothing.
       if (dragging.current !== null) return
+      // The keyboard's ring does not stay on a board once a pointer is in use.
+      const focused = document.activeElement as HTMLElement | null
+      if (focused?.classList.contains('leaf-tag')) focused.blur()
       letGo()
       heldNow.current = false
       spent.current = false
@@ -185,7 +190,7 @@ export function usePointing(open: (id: string) => void, drag: DragHands) {
         if (e.pointerId !== dragging.current) return
         // The button came up somewhere that never told us.
         if (e.pointerType === 'mouse' && e.buttons === 0) return putDown(false)
-        return hands.current.move(at)
+        return taken.current.move(at)
       }
       const p = press.current
       if (!p || e.pointerId !== p.pointer || Math.hypot(at.x - p.x, at.y - p.y) <= (p.mouse ? DRAG_MOUSE : SLIP)) return
@@ -193,12 +198,13 @@ export function usePointing(open: (id: string) => void, drag: DragHands) {
       if ((!p.mouse && !p.held) || (p.mouse && e.buttons === 0)) return letGo()
       letGo()
       unpoint()
-      if (!hands.current.start(p.id, { x: p.x, y: p.y }, p.onBoard)) return
+      taken.current = hands.current
+      if (!taken.current.start(p.id, { x: p.x, y: p.y }, p.onBoard, !p.mouse)) return
       dragging.current = p.pointer
       spent.current = true
       window.clearTimeout(leaving.current)
       setNear(null)
-      hands.current.move(at)
+      taken.current.move(at)
     }
     const up = (e: globalThis.PointerEvent) => {
       if (e.pointerType !== 'mouse') mouse.touch(e.timeStamp)

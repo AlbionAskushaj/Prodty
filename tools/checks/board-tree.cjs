@@ -78,12 +78,29 @@ async function handSection(h, browser, size) {
     }
     if (picture) {
       await page.waitForTimeout(350)
+      const held = await page.evaluate((at) => {
+        const layer = document.querySelector('.drag-layer')
+        const r = layer?.querySelector('.hang.lifted .leaf-tag')?.getBoundingClientRect()
+        const drawn = layer?.querySelector('.hang.lifted .sway')
+        return r && { drawn: getComputedStyle(drawn).opacity === '1' && getComputedStyle(drawn).visibility === 'visible', over: layer.parentElement === document.body && Number(getComputedStyle(layer).zIndex) >= 60, bottom: r.bottom, left: r.left, right: r.right, finger: at.y }
+      }, to)
+      expect(tag, `${picture}: the carried board is over everything, whole across${touch ? ' and clear above the finger' : ''}`, !!held && held.drawn && held.over && held.left >= -1 && held.right <= size.viewport.width + 1 && (!touch || held.bottom <= held.finger - 8), held)
       await page.screenshot({ path: `${out}/${tag}-${picture}.png` })
     }
     if (end === 'escape') await page.keyboard.press('Escape')
     if (touch) await finger(end === 'lost' ? 'touchCancel' : 'touchEnd')
     else await page.mouse.up()
     await page.waitForTimeout(900)
+  }
+  /** What is being typed can be read: the field is as wide as its words, and the tag is on the screen. */
+  async function expectSeen(what) {
+    const seen = await page.locator('.name-tag input').evaluate((el) => {
+      const pen = document.createElement('canvas').getContext('2d')
+      pen.font = getComputedStyle(el).font
+      const form = el.closest('form').getBoundingClientRect()
+      return { field: el.clientWidth, words: pen.measureText(el.value).width, scroll: el.scrollWidth, left: form.left, right: form.right, screen: innerWidth }
+    })
+    expect(tag, `${what} can be read as it is typed`, seen.field >= 60 && seen.field >= seen.words - 1 && seen.scroll <= seen.field + 1 && seen.left >= 0 && seen.right <= seen.screen, seen)
   }
   const quiet = async () => (await page.locator('.tree-view').count()) === 1 && (await page.locator('.closer').count()) === 0
 
@@ -125,9 +142,24 @@ async function handSection(h, browser, size) {
 
   const ask = page.locator('.name-tag')
   expect(tag, 'after a first tie the head asks "name these"', (await ask.count()) === 1 && (await ask.textContent()) === 'name these')
+  await page.waitForFunction(() => /Sensible|company|to look at/.test(document.querySelector('.dialogue')?.textContent ?? ''), null, { timeout: 8000 }).catch(() => {})
+  expect(tag, 'he says a line about the first tie', /Sensible|company|to look at/.test((await page.locator('.dialogue').textContent()) ?? ''))
+  await bring('m0')
+  const reach = await ask.evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    return [-21, 0, 21].map((dy) => el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2 + dy)))
+  })
+  expect(tag, 'the tag takes a press 44 px tall', reach.every(Boolean), reach)
   await bring('m0')
   if (touch) await ask.tap()
   else await ask.click()
+  await page.keyboard.type('The trip')
+  await expectSeen('a short name')
+  await page.keyboard.press('Control+A')
+  await page.keyboard.type('Everything for Wednesdays wk')
+  await expectSeen('the longest name')
+  await page.screenshot({ path: `${out}/${tag}-tree-typing.png` })
+  await page.keyboard.press('Control+A')
   await page.keyboard.type('The trip')
   await page.keyboard.press('Enter')
   await page.waitForTimeout(500)
@@ -196,8 +228,9 @@ async function handSection(h, browser, size) {
   await page.keyboard.press('Shift+F10')
   await menu.getByRole('menuitem', { name: 'Tie to…' }).waitFor({ timeout: 3000 })
   await page.keyboard.press('Enter')
+  await page.getByRole('dialog').waitFor({ timeout: 3000 })
   await page.screenshot({ path: `${out}/${tag}-tree-menu.png` })
-  await menu.getByRole('menuitem', { name: 'Send the invoice' }).focus()
+  await page.getByRole('dialog').getByRole('button', { name: 'Send the invoice' }).focus()
   await page.keyboard.press('Enter')
   await page.waitForTimeout(700)
   expect(tag, 'Shift+F10 and "Tie to…" ties by keyboard, and the board keeps the focus', (await task('m2')).tied === 'm3' && (await board('m2').evaluate((el) => el === document.activeElement)), await task('m2'))
@@ -211,6 +244,8 @@ async function handSection(h, browser, size) {
   await page.waitForTimeout(300)
   expect(tag, 'Escape closes the menu and stays on the tree', (await menu.count()) === 0 && (await quiet()))
 
+  await hardCases(h, browser, size)
+
   // Asked to keep still, a drop simply lands.
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await bring('m1', 'm4')
@@ -219,6 +254,227 @@ async function handSection(h, browser, size) {
   expect(tag, 'with reduced motion it lands without swinging', (await task('m4')).tied === 'm1' && moving === 0, { moving, task: await task('m4') })
   expect(tag, 'no page errors while moving and tying', errors.length === 0, errors)
   await context.close()
+}
+
+/** What can go wrong round a drag: his answer, the tree going, the edges of a phone, a full or a bare tree. */
+async function hardCases(h, browser, size) {
+  const { newPage, openTree, expect, savedState } = h
+  const { tag } = size
+  const touch = !!size.hasTouch
+  const open = async (seed) => {
+    const made = await newPage(browser, size, [seed])
+    await openTree(made.page)
+    await made.page.waitForTimeout(900)
+    const cdp = touch ? await made.context.newCDPSession(made.page) : null
+    const board = (id) => made.page.locator(`.leaf-tag[data-task="${id}"]`)
+    const middle = async (id) => {
+      const b = await board(id).boundingBox()
+      return { x: b.x + b.width / 2, y: b.y + b.height * 0.6 }
+    }
+    const take = async (at) => {
+      if (touch) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] })
+        await made.page.waitForTimeout(550)
+      } else {
+        await made.page.mouse.move(at.x, at.y)
+        await made.page.mouse.down()
+      }
+    }
+    const carry = async (to) => {
+      if (touch) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [to] })
+      else await made.page.mouse.move(to.x, to.y, { steps: 4 })
+    }
+    const drop = async () => {
+      if (touch) await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      else await made.page.mouse.up()
+    }
+    const scrollTo = async (id, y) => {
+      await made.page.evaluate(([id, y]) => {
+        const r = document.querySelector(`.leaf-tag[data-task="${id}"]`).getBoundingClientRect()
+        document.querySelector('.tp-view').scrollBy(0, r.y + r.height * 0.6 - y)
+      }, [id, y])
+      await made.page.waitForTimeout(300)
+    }
+    const tied = async (a, b) => {
+      await board(a).focus()
+      await made.page.keyboard.press('Shift+F10')
+      await made.page.getByRole('menuitem', { name: 'Tie to…' }).click()
+      await made.page.getByRole('dialog').getByRole('button', { name: b, exact: true }).click()
+      await made.page.waitForTimeout(600)
+    }
+    return { ...made, board, middle, take, carry, drop, scrollTo, tied }
+  }
+  const tree = (page) => page.locator('.tree-view').count()
+
+  // On a crowded tree the family makes its own room: the tied one hangs under its host, and nobody else stirs.
+  {
+    const t = await open(crowd(14))
+    const slot = touch ? 'phone' : 'wide'
+    const where = () => t.page.locator('.leaf-tag').evaluateAll((all) => Object.fromEntries(all.map((el) => [el.dataset.task, { x: el.offsetLeft + el.offsetWidth / 2, y: el.offsetTop, w: el.offsetWidth }])))
+    const spots = async () => Object.fromEntries((await savedState(t.page)).tasks.map((x) => [x.id, JSON.stringify(x.spots?.[slot])]))
+    const under = async (name, id, host, before) => {
+      await t.page.waitForTimeout(900)
+      const now = await where()
+      const after = await spots()
+      const tasks = (await savedState(t.page)).tasks
+      const kin = tasks.filter((x) => x.id === id || x.id === host || x.tied === id || x.tied === host).map((x) => x.id)
+      const stirred = Object.keys(before).filter((other) => !kin.includes(other) && after[other] !== before[other])
+      const hangs = now[id].y > now[host].y && Math.abs(now[id].x - now[host].x) <= now[host].w * 1.4
+      const is = tasks.find((x) => x.id === id).tied
+      expect(tag, `${name}: on a crowded tree it hangs under its host and nobody outside the family moves`, is === host && hangs && !stirred.length, { is, host: now[host], it: now[id], stirred })
+    }
+    // Two that hang near each other, so that both are on the screen together.
+    const [a, b] = await t.page.locator('.leaf-tag').evaluateAll((all) => {
+      const sorted = all.sort((a, b) => a.offsetTop - b.offsetTop)
+      const mid = Math.floor(sorted.length / 2)
+      return [sorted[mid].dataset.task, sorted[mid + 1].dataset.task]
+    })
+    if (touch) await t.scrollTo(a, 380)
+    let before = await spots()
+    const from = await t.middle(b)
+    const to = await t.middle(a)
+    await t.take(from)
+    await t.carry({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 })
+    await t.carry(to)
+    await t.drop()
+    await under('dragged', b, a, before)
+    before = await spots()
+    const [c, d] = Object.keys(before).filter((id) => id !== a && id !== b)
+    await t.tied(c, (await savedState(t.page)).tasks.find((x) => x.id === d).title)
+    await under('by the menu', c, d, before)
+    expect(tag, 'no page errors on a crowded tie', t.errors.length === 0, t.errors)
+    await t.context.close()
+  }
+  // His answer waits for the hand.
+  {
+    const t = await open(five)
+    const at = await t.middle('m1')
+    await t.take(at)
+    await t.carry({ x: at.x + 30, y: at.y - 30 })
+    await t.page.locator('.input-bar textarea').focus()
+    await t.page.keyboard.type('study for the school exam')
+    await t.page.keyboard.press('Enter')
+    await t.page.waitForTimeout(1400)
+    const stayed = (await tree(t.page)) === 1 && (await t.page.locator('.drag-layer').count()) === 1
+    const added = (await savedState(t.page)).tasks.length
+    expect(tag, 'what he hears does not take the tree from under a carried board', stayed && added > 5, { stayed, added })
+    await t.drop()
+    await t.page.waitForSelector('.tree-view', { state: 'detached', timeout: 4000 }).catch(() => {})
+    expect(tag, 'once it is let go, the camp', (await tree(t.page)) === 0 && (await t.page.locator('.drag-layer').count()) === 0)
+    expect(tag, 'no page errors after that', t.errors.length === 0, t.errors)
+    await t.context.close()
+  }
+  // And for a name; and a name half written is kept if the tree goes.
+  {
+    const t = await open(five)
+    await t.tied('m1', 'Book the train')
+    if (touch) await t.scrollTo('m0', 400)
+    await t.page.locator('.input-bar textarea').fill('study for the school exam')
+    await t.page.locator('.input-bar textarea').press('Enter')
+    await t.page.locator('.name-tag').click()
+    await t.page.keyboard.type('Half a na')
+    await t.page.waitForTimeout(1400)
+    expect(tag, 'what he hears does not take the tree while a name is written', (await tree(t.page)) === 1 && (await t.page.locator('.name-tag input').count()) === 1)
+    await t.page.locator('.camp-sign').evaluate((el) => el.click())
+    await t.page.waitForTimeout(600)
+    expect(tag, 'a name being written is kept when the tree closes', (await savedState(t.page)).tasks.find((x) => x.id === 'm0').family === 'Half a na')
+    await t.context.close()
+  }
+  // A name not yet entered survives a drag of its head, and a reload.
+  {
+    const t = await open(five)
+    await t.tied('m1', 'Book the train')
+    if (touch) await t.scrollTo('m0', 400)
+    const family = async () => (await savedState(t.page)).tasks.find((x) => x.id === 'm0').family
+    await t.page.locator('.name-tag').click()
+    await t.page.keyboard.type('Not entered')
+    await t.page.waitForTimeout(400)
+    const typed = await family()
+    const at = await t.middle('m0')
+    await t.take(at)
+    await t.carry({ x: at.x + 30, y: at.y + 30 })
+    await t.page.keyboard.press('Escape')
+    await t.drop()
+    await t.page.waitForTimeout(500)
+    expect(tag, 'a name half written is kept when its head is taken up', typed === 'Not entered' && (await family()) === 'Not entered' && (await t.page.locator('.name-tag input').count()) === 0, { typed, now: await family() })
+    await t.page.locator('.name-tag').click()
+    await t.page.keyboard.press('End')
+    await t.page.keyboard.type(' yet')
+    await t.page.waitForTimeout(400)
+    await t.page.reload()
+    await openTree(t.page)
+    expect(tag, 'and by a reload', (await family()) === 'Not entered yet', await family())
+    expect(tag, 'no page errors with names', t.errors.length === 0, t.errors)
+    await t.context.close()
+  }
+  // The tree gone from under the hand breaks nothing.
+  {
+    const t = await open(five)
+    const at = await t.middle('m1')
+    await t.take(at)
+    await t.carry({ x: at.x + 30, y: at.y - 30 })
+    await t.page.locator('.camp-sign').evaluate((el) => el.click())
+    await t.page.waitForTimeout(500)
+    await t.drop()
+    await t.page.waitForTimeout(300)
+    expect(tag, 'leaving the tree mid-drag leaves the camp standing', (await t.page.locator('.in-camp').count()) === 1 && (await t.page.locator('.drag-layer').count()) === 0 && t.errors.length === 0, t.errors)
+    await t.context.close()
+  }
+  if (touch) {
+    // A board lifted beside an edge does not set the view running.
+    const t = await open(crowd(12))
+    const ids = await t.page.locator('.leaf-tag').evaluateAll((all) => all.sort((a, b) => a.offsetTop - b.offsetTop).map((el) => el.dataset.task))
+    for (const [where, y, id] of [['foot', 665, ids[Math.floor(ids.length / 2)]], ['top', 105, ids[ids.length - 1]]]) {
+      await t.scrollTo(id, y)
+      const top = () => t.page.evaluate(() => document.querySelector('.tp-view').scrollTop)
+      const before = await top()
+      const at = await t.middle(id)
+      await t.take(at)
+      await t.carry({ x: at.x + 14, y: at.y + 3 })
+      await t.page.waitForTimeout(600)
+      expect(tag, `a board lifted near the ${where} and nudged sideways scrolls nothing`, Math.abs((await top()) - before) < 1 && (await t.page.locator('.drag-layer').count()) === 1, { before, after: await top(), y: at.y })
+      await t.page.keyboard.press('Escape')
+      await t.drop()
+      await t.page.waitForTimeout(300)
+    }
+    await t.context.close()
+  }
+  // The longest names stay on the screen, wherever their heads hang.
+  {
+    const t = await open(once('board-check-names', `(state) => {
+      state.tasks = Array.from({ length: 14 }, (_, i) => ({ id: 'n' + i, treeId: 'tree-school', title: 'Board ' + i, createdAt: new Date(Date.now() - 80000000 + i * 60000).toISOString(), status: 'open', ...(i % 2 ? { tied: 'n' + (i - 1) } : { family: 'WWWW MMMM WWWW MMMM WWWW MMM' }) }))
+    }`))
+    const out = await t.page.locator('.name-tag').evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).filter((r) => r.left < 0 || r.right > innerWidth).map((r) => [r.left, r.right]))
+    expect(tag, 'every long name is whole on the screen', (await t.page.locator('.name-tag').count()) >= 5 && out.length === 0, out)
+    await t.page.screenshot({ path: `${h.out}/${tag}-tree-longnames.png` })
+    await t.context.close()
+  }
+  // One board has nothing to be tied to: no menu at all.
+  {
+    const t = await open(once('board-check-one', `(state) => { state.tasks = state.tasks.slice(0, 1) }`))
+    await t.board('t1').focus()
+    await t.page.keyboard.press('Shift+F10')
+    await t.page.waitForTimeout(300)
+    expect(tag, 'with one board there is no menu', (await t.page.getByRole('menu').count()) === 0)
+    await t.context.close()
+  }
+  // A long list says so.
+  {
+    const t = await open(crowd(14))
+    await t.board('x0').focus()
+    await t.page.keyboard.press('Shift+F10')
+    await t.page.keyboard.press('Enter')
+    const list = t.page.getByRole('dialog', { name: 'Tie to…' })
+    await list.waitFor({ timeout: 3000 })
+    await t.page.waitForTimeout(400)
+    await t.page.screenshot({ path: `${h.out}/${tag}-tree-tieto.png` })
+    const rows = await list.locator('li button').evaluateAll((all) => all.map((b) => b.getBoundingClientRect().height))
+    expect(tag, 'what it can be tied to is listed in 44 px rows, and says there is more', rows.length === 13 && rows.every((r) => r >= 44) && (await list.locator('.list-more').count()) === 1, rows)
+    await list.locator('li button').last().scrollIntoViewIfNeeded()
+    await t.page.waitForTimeout(200)
+    expect(tag, 'and stops saying so at the end', (await list.locator('.list-more').count()) === 0)
+    await t.context.close()
+  }
 }
 
 function treeSection(h) {

@@ -12,6 +12,7 @@ import { chime, setSoundEnabled, startMusic, swell } from './lib/sound'
 import { CUP_LINE, QUIET_DAYS, greeting } from './state/greeting'
 import { applyActions, changedElsewhere, closedTasks, cupSetOut, daysLit, daysQuiet, ensureBoard, hangAt, hangTasks, loadState, logEvent, nameFamily, resetAll, saveState, tieTo, visibleTasks, wokenAt } from './state/store'
 import type { AppState } from './state/types'
+import type { Size, Spot } from './tree/types'
 import { placesFor } from './tree/which'
 import './chrome.css'
 
@@ -29,6 +30,8 @@ const ARRIVALS = [
   'A cottage across the way has a light in the window now. Soup, I expect. I am very hopeful.',
   'The last cottage window across the valley has lit. This is starting to look like a place.',
 ]
+
+const TIED = ['Those two, together. Sensible.', 'Tied. They can keep each other company.', 'One bundle. Easier to look at.']
 
 function pick(lines: string[]): string {
   return lines[Math.floor(Math.random() * lines.length)]
@@ -113,6 +116,25 @@ export default function App() {
     return () => document.removeEventListener('visibilitychange', back)
   }, [])
 
+  // While a board is carried on a tree, or a name written there, his answer does not take the tree away.
+  const busy = useRef(false)
+  const leaveLater = useRef(false)
+  const onBusy = useCallback((now: boolean) => {
+    busy.current = now
+    if (now || !leaveLater.current) return
+    // Long enough to see what was put down land.
+    window.setTimeout(() => {
+      if (busy.current || !leaveLater.current) return
+      leaveLater.current = false
+      if (!openBoardRef.current) setOpenTree(null)
+    }, 900)
+  }, [])
+  useEffect(() => {
+    if (openTree) return
+    busy.current = false
+    leaveLater.current = false
+  }, [openTree])
+
   const tree = state.trees.find((t) => t.id === openTree)
   const asleep = state.phase === 'asleep'
   // Counted once per visit and again whenever an ember lands.
@@ -173,7 +195,10 @@ export default function App() {
       const applied = applyActions(stateRef.current, reply.actions)
       setState({ ...applied.state, pending: reply.pending === undefined ? applied.state.pending : reply.pending })
       // New things land in the camp, so step back out of a tree to show them arriving. Not from a board, though.
-      if (!openBoardRef.current && reply.actions.some((a) => a.type === 'plant_tree' || a.type === 'add_task')) setOpenTree(null)
+      if (!openBoardRef.current && reply.actions.some((a) => a.type === 'plant_tree' || a.type === 'add_task')) {
+        if (busy.current) leaveLater.current = true
+        else setOpenTree(null)
+      }
       const finished = reply.actions.flatMap((a) => (a.type === 'complete_task' && open.has(a.taskId) ? [a.taskId] : []))
       if (applied.embersGained > 0 && finished.length > 0) {
         setThinking(false)
@@ -186,6 +211,14 @@ export default function App() {
     } finally {
       setThinking(false)
     }
+  }
+
+  // He remarks on the first tie, and now and then after.
+  const ties = useRef(0)
+  function tie(id: string, host: string, size: Size, moves?: Record<string, Spot>) {
+    if (tieTo(stateRef.current, id, host, size, moves) === stateRef.current) return
+    setState((s) => tieTo(s, id, host, size, moves))
+    if (ties.current++ % 3 === 0) say(pick(TIED))
   }
 
   // Tapping a leaf is plain code: no thinking needed, and it works offline. Resolves once the ember lands.
@@ -262,9 +295,10 @@ export default function App() {
             onOpenLeaf={openLeaf}
             wizardName={state.wizardName}
             onHang={(size, spots) => setState((s) => hangTasks(s, size, spots))}
-            onHangAt={(id, size, spot) => setState((s) => hangAt(s, id, size, spot))}
-            onTie={(id, host) => setState((s) => tieTo(s, id, host))}
+            onHangAt={(id, size, spot, moves) => setState((s) => hangAt(s, id, size, spot, moves))}
+            onTie={tie}
             onName={(id, name) => setState((s) => nameFamily(s, id, name))}
+            onBusy={onBusy}
           />
         </div>
       ) : (

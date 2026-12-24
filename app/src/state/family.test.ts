@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { applyActions, hangAt, initialState, loadState, nameFamily, saveState, tieTo } from './store'
+import { applyActions, familyName, hangAt, initialState, loadState, mark, nameFamily, saveState, tieTo } from './store'
 import type { AppState, Task } from './types'
 
 afterEach(() => localStorage.clear())
@@ -42,13 +42,25 @@ describe('tieTo', () => {
     expect(tieTo(was, id, host)).toBe(was)
   })
 
-  it('moves the name to the new head when that one has none, and otherwise drops it', () => {
-    const moved = tieTo(state(task('a'), task('b', { family: 'Moving' })), 'b', 'a')
-    expect(get(moved, 'a').family).toBe('Moving')
-    expect(get(moved, 'b').family).toBeUndefined()
-    const joined = tieTo(state(task('a', { family: 'Taxes' }), task('b', { family: 'Moving' })), 'b', 'a')
-    expect(get(joined, 'a').family).toBe('Taxes')
-    expect(get(joined, 'b').family).toBeUndefined()
+  it.each([
+    ['an unnamed', undefined, 'Moving'],
+    ['a named', 'Taxes', 'Taxes'],
+  ])('gives both names back after a mistaken drop on %s host', (_, hosts, shown) => {
+    const was = state(task('a', { family: hosts }), task('b', { family: 'Moving' }), task('c', { tied: 'b' }))
+    const tied = tieTo(was, 'b', 'a')
+    expect(familyName(tied.tasks, 'c')).toBe(shown)
+    const back = hangAt(tied, 'b', 'wide', [9, 9])
+    expect(familyName(back.tasks, 'a')).toBe(hosts)
+    expect(familyName(back.tasks, 'c')).toBe('Moving')
+  })
+
+  it('takes a borrowed name off for good, and lets a new one cover it only while tied', () => {
+    const tied = tieTo(state(task('a'), task('b', { family: 'Moving' })), 'b', 'a')
+    const off = nameFamily(tied, 'a', '')
+    expect(familyName(off.tasks, 'a')).toBeUndefined()
+    expect('family' in get(off, 'b')).toBe(false)
+    const renamed = hangAt(nameFamily(tied, 'a', 'House'), 'b', 'wide', [9, 9])
+    expect([familyName(renamed.tasks, 'a'), familyName(renamed.tasks, 'b')]).toEqual(['House', 'Moving'])
   })
 })
 
@@ -134,6 +146,43 @@ describe.each(['complete_task', 'drop_task'] as const)('closing by %s', (type) =
   })
 })
 
+describe.each(['complete_task', 'drop_task'] as const)('a name brought into a family, closing by %s', (type) => {
+  const close = (s: AppState, taskId: string) => applyActions(s, [{ type, taskId }]).state
+
+  it('goes on showing when the board that brought it closes', () => {
+    const now = close(tieTo(state(task('a'), task('b', { family: 'Trip' })), 'b', 'a'), 'b')
+    expect(familyName(now.tasks, 'a')).toBe('Trip')
+  })
+
+  it('goes on showing when the head closes', () => {
+    const now = close(tieTo(state(task('a'), task('c', { tied: 'a' }), task('b', { family: 'Trip' })), 'b', 'a'), 'a')
+    expect(familyName(now.tasks, 'b')).toBe('Trip')
+    expect(familyName(now.tasks, 'c')).toBe('Trip')
+  })
+})
+
+describe('mark', () => {
+  it('turns on and off, and survives a reload', () => {
+    const on = mark(state(task('a'), task('b')), 'a')
+    expect(get(on, 'a').matters).toBe(true)
+    saveState(on)
+    expect(get(loadState(), 'a').matters).toBe(true)
+    expect('matters' in get(mark(on, 'a'), 'a')).toBe(false)
+  })
+
+  it('gives the same state back for a closed or missing task', () => {
+    const was = state(task('a', { status: 'done' }))
+    expect(mark(was, 'a')).toBe(was)
+    expect(mark(was, 'z')).toBe(was)
+  })
+
+  it('cannot be set by anything the wizard returns', () => {
+    const planted = applyActions(state(), [{ type: 'plant_tree', name: 'T' }]).state
+    const now = applyActions(planted, [{ type: 'add_task', treeName: 'T', title: 'x', matters: true } as never]).state
+    expect('matters' in now.tasks[0]).toBe(false)
+  })
+})
+
 describe('old saved state', () => {
   it('loads and closes as before', () => {
     const old = state({ id: 'a', treeId: 't', title: 'a', createdAt: '2026-01-01T00:00:00Z', status: 'open' })
@@ -141,5 +190,21 @@ describe('old saved state', () => {
     expect(loadState()).toEqual(old)
     const now = applyActions(loadState(), [{ type: 'complete_task', taskId: 'a' }]).state
     expect(Object.keys(now.tasks[0]).sort()).toEqual(['closedAt', 'createdAt', 'id', 'status', 'title', 'treeId'])
+  })
+})
+
+describe('hanging a family where a drop said', () => {
+  const t = (id: string, spot: [number, number], tied?: string): Task => ({ id, treeId: 't', title: id, createdAt: id, status: 'open', tied, spots: { wide: spot } })
+  const before: AppState = { ...initialState(), tasks: [t('a', [100, 100]), t('b', [100, 250], 'a'), t('c', [500, 100])] }
+
+  it('keeps the places given when tying', () => {
+    const after = tieTo(before, 'c', 'a', 'wide', { a: [120, 100], b: [100, 260], c: [260, 250] })
+    expect(after.tasks.map((x) => x.spots?.wide)).toEqual([[120, 100], [100, 260], [260, 250]])
+  })
+
+  it('rearranges a family whose head is let go where it already hangs', () => {
+    const after = hangAt(before, 'a', 'wide', [100, 100], { a: [100, 100], b: [40, 250] })
+    expect(after.tasks[1].spots?.wide).toEqual([40, 250])
+    expect(hangAt(before, 'a', 'wide', [100, 100], { a: [100, 100], b: [100, 250] })).toBe(before)
   })
 })

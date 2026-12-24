@@ -72,7 +72,7 @@ export function placeFor(treeName: string): 'stag' {
 }
 
 /** Where the wizard's flame and the stag's nose are. */
-export const FLAME: Record<Size, [number, number]> = { wide: [326, 672], phone: [28, 1661] }
+export const FLAME: Record<Size, [number, number]> = { wide: [322, 679], phone: [28, 1666] }
 export const NOSE: Record<Size, [number, number]> = { wide: [1148, 641], phone: [373, 1642] }
 
 export interface Parchment {

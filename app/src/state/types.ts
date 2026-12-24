@@ -28,6 +28,8 @@ export interface Task {
   tied?: string
   /** The name of the family this one heads. */
   family?: string
+  /** The person has marked it as one that matters. Only they can. */
+  matters?: true
   /** Where its board was hung, on each size of screen, so it stays there. */
   spots?: { wide?: Spot; phone?: Spot }
 }

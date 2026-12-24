@@ -96,7 +96,7 @@ describe.each(PLACE_NAMES.flatMap((place) => (['wide', 'phone'] as const).map((s
       if (!drop?.host) continue
       took++
       expect(drop.host).toBe(id)
-      const next = hang(tieTo(state(tasks), 'task-7', id).tasks).hung
+      const next = hang(tieTo(state(tasks), 'task-7', id, size, drop.moves).tasks).hung
       expect([byId(next, 'task-7').x, byId(next, 'task-7').y]).toEqual(drop.spot)
       expect(byId(next, 'task-7').under).toBeDefined()
     }
@@ -142,18 +142,24 @@ describe.each(PLACE_NAMES.flatMap((place) => (['wide', 'phone'] as const).map((s
     expect(dropAt(tasks, scene, size, none, 'nobody', [200, 300])).toBeNull()
   })
 
-  it('gives the bundle the place of the newest, moving no board already hung', () => {
+  it('moves what hangs where the bundle must, and gives the bundle the newest instead', () => {
     const bundle = BUNDLES[place][size]
     const tasks = many(40)
     const first = hang(tasks.slice(0, 18))
-    const next = layout(keep(tasks, first.hung, size), scene, size, none, bundle)
+    const kept = keep(tasks, first.hung, size)
+    const next = layout(kept, scene, size, none, bundle)
     expect(next.rest.length).toBeGreaterThan(0)
+    apart(next.hung, size)
+    const under = first.hung.filter((h) => meet(solid(h, size), bundle)).map((h) => h.id)
     for (const h of next.hung) {
       expect(meet(solid(h, size), bundle), `${h.id} under the bundle`).toBe(false)
       const was = first.hung.find((o) => o.id === h.id)
-      if (was) expect([h.x, h.y]).toEqual([was.x, was.y])
+      if (was && !under.includes(h.id)) expect([h.x, h.y]).toEqual([was.x, was.y])
       if (h.under) expect(next.hung.some((o) => o.id === h.under)).toBe(true)
     }
-    for (const h of first.hung) if (!meet(solid(h, size), bundle)) expect(next.rest).not.toContain(h.id)
+    // The oldest of those in the way stay up, and only newer ones are inside.
+    for (const id of under) expect(next.hung.some((h) => h.id === id) || next.rest.every((r) => Number(r.slice(5)) >= Number(id.slice(5))), id).toBe(true)
+    // Kept as the screen keeps them, nothing moves again.
+    expect(spotsOf(layout(keep(kept, next.hung, size), scene, size, none, bundle).hung)).toEqual(spotsOf(next.hung))
   })
 })

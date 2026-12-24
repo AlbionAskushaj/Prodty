@@ -123,6 +123,28 @@
   to { opacity: 1; }
 }
 
+/* his lantern is with you: the dark lamp shows over the painting, and his own glow goes */
+.tp-unlit {
+  position: absolute;
+  pointer-events: none;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+.tp-dark {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.5s ease;
+}
+.tp-own {
+  transition: opacity 0.5s ease;
+}
+[data-carried] .tp-dark {
+  opacity: 1;
+}
+[data-carried] .tp-own {
+  opacity: 0;
+}
+
 .tp-fly {
   width: 6px;
   height: 6px;
@@ -324,7 +346,9 @@
   .tree-place .tp-book,
   .tree-place .tp-book img,
   .tree-place .tp-whale,
-  .tree-place .tp-more {
+  .tree-place .tp-more,
+  .tree-place .tp-dark,
+  .tree-place .tp-own {
     animation: none;
     transition: none;
   }

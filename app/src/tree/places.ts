@@ -181,9 +181,19 @@ export const BUNDLES: Record<PlaceName, Record<Size, Box & { bough: [number, num
 /** The wizard's flame. */
 export const FLAMES: Record<PlaceName, Record<Size, [number, number]>> = {
   stag: STAG_FLAME,
-  turtle: { wide: [1133, 560], phone: [320, 1423] },
-  library: { wide: [1350, 420], phone: [79, 1368] },
-  waterfall: { wide: [1008, 552], phone: [251, 1346] },
-  harbour: { wide: [1329, 603], phone: [318, 1450] },
-  song: { wide: [369, 590], phone: [91, 1506] },
+  turtle: { wide: [1132, 560], phone: [320, 1426] },
+  library: { wide: [1350, 424], phone: [78, 1369] },
+  waterfall: { wide: [1011, 553], phone: [251, 1349] },
+  harbour: { wide: [1327, 605], phone: [317, 1451] },
+  song: { wide: [370, 590], phone: [92, 1508] },
+}
+
+/** Where each place's `unlit` picture lies: [left, top, width, height]. Printed by tools/prepare_tree.py. */
+export const UNLIT: Record<PlaceName, Record<Size, [number, number, number, number]>> = {
+  stag: { wide: [154, 503.3, 343.4, 343.4], phone: [0, 1570.6, 119.1, 182] },
+  turtle: { wide: [1041.2, 469.8, 180.5, 179.8], phone: [274.6, 1380.8, 90.4, 90] },
+  library: { wide: [1225.3, 299.2, 248.7, 249.5], phone: [16.7, 1307.9, 122.1, 122.1] },
+  waterfall: { wide: [846.5, 388.8, 328.3, 327.6], phone: [183.3, 1281.2, 135, 135] },
+  harbour: { wide: [1184, 462, 285, 287.8], phone: [256.7, 1390.8, 120, 120] },
+  song: { wide: [247.3, 467.6, 244.5, 243.8], phone: [37.1, 1452.9, 109.6, 109.6] },
 }
