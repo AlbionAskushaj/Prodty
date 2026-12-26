@@ -191,7 +191,7 @@ Test runs spend the owner's money. Tell them the estimate before each run.
 
 ## Waiting on the owner
 
-- Whether the camp is repainted in the opening's style: `docs/sprints/2026-12-24-the-way-in/camp-today-and-painted-*.jpg`. Today the change of style after the opening is plain to see.
+- Whether to build the painted camp (`docs/sprints/2026-12-26-painted-camp/`) and the post snail, three tiny first-time notes that say what the app is for (`docs/sprints/2026-12-26-post-snail/`). Both are pictures only.
 - The fire for things let go: a small campfire, or he takes it himself.
 - Who the stranger is who asks his name, and whether "the lost woods" are the Thicket.
 

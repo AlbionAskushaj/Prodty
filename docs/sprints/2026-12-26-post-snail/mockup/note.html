@@ -1,0 +1,25 @@
+<!doctype html><meta charset=utf8><style>
+@font-face{font-family:C;src:url(c.woff2)}*{margin:0;box-sizing:border-box}body{overflow:hidden;background:#021a2c}
+#bg{position:absolute;inset:0;width:100vw;height:100vh;border:0}
+.note{position:absolute;width:var(--w);padding:.62em .8em .66em;font:600 var(--f)/1.08 C;color:#26301f;rotate:var(--r,-1.2deg);text-wrap:pretty;filter:drop-shadow(0 7px 7px rgba(0,10,12,.5)) drop-shadow(0 1px 1px rgba(0,10,12,.5))}
+.note::before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,transparent 49.6%,rgba(90,80,45,.28) 50%,rgba(255,252,230,.5) 50.7%,transparent 52%),radial-gradient(120% 160% at 30% 0,#f6edcf,#e6d7a9 65%,#cbb985);filter:url(#t)}
+.snail{position:absolute;width:var(--s);filter:drop-shadow(0 0 .7px #0d1b1a) drop-shadow(0 0 .7px #0d1b1a) drop-shadow(0 3px 3px rgba(0,10,12,.5)) brightness(var(--b,1))}
+.eg{position:absolute;font:600 24px/26px C;color:#23281f;opacity:.42}
+</style><svg width=0 height=0 style="position:absolute"><filter id=t x="-5%" y="-10%" width="110%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".05 .06" numOctaves="3" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
+<div id=s></div><script>
+const q=new URLSearchParams(location.search).get('s'),W=innerWidth>innerHeight,s=document.getElementById('s'),h=(H)=>s.insertAdjacentHTML('beforeend',H)
+const N=(t,x,y,w,f,r)=>`<div class=note style="left:${x}px;top:${y}px;--w:${w}px;--f:${f}px;--r:${r}deg">${t}</div>`
+// the snail stands on y
+const A={1:.708,2:.564,3:.83},Z=(k,x,y,w,b=1,fl='')=>`<img class=snail src=snail${k}.webp style="left:${x}px;top:${y-w*A[k]+1}px;--s:${w}px;--b:${b};transform:${fl}">`
+h(q=='camp'?`<iframe id=bg src="camp.html?t=3&p=resting&a=fox"></iframe>`:`<img id=bg src="${q}-${W?'wide':'phone'}.png">`)
+if(q=='write'){h(`<div class=eg style="left:${W?486:47}px;top:${W?799:743}px;${W?'':'width:290px'}">essay friday, laundry, call the dentist…</div>`)
+ const t='This is a to-do list, for people who hate to-do lists. Write down everything you need to do. Messy is fine.'
+ h(W?N(t,1012,694,276,23,1.2)+Z(2,1030,698,82,1.05):N(t,30,574,272,22,-1.2)+Z(1,196,575,76,1.05))}
+if(q=='board'){const t=W?'Finished it? Press its name. The leaf becomes a flower and your light grows.':'Finished it? Press the tick. The leaf becomes a flower and your light grows.'
+ h(W?N(t,172,70,262,23,-.8)+Z(2,178,75,82):N(t,14,120,258,22,-1)+Z(2,112,123,74))}
+const f=document.querySelector('iframe'),ok=()=>document.body.dataset.ok=1
+const go=()=>Promise.all([document.fonts.ready,...[...document.images].map(i=>i.decode().catch(()=>console.log('missing',i.src)))]).then(ok)
+if(f){const w=setInterval(()=>{const d=f.contentDocument;if(!d?.body?.dataset.ok)return;clearInterval(w);const g=[...d.querySelectorAll('.sign')].find(e=>e.textContent.startsWith('School')).getBoundingClientRect(),k=W?58:44
+ const t='Every glowing leaf is one thing to do. Press a tree to look inside.'
+ h(W?N(t,g.x-306,g.y-70,226,23,-1.2)+Z(1,g.x-186,g.y-67,80,.95):N(t,148,196,222,22,1)+Z(2,236,200,74,.95));go()},50)}else go()
+</script>

@@ -24,6 +24,7 @@ What the owner has told us about how Prodty should look, feel and behave. Every 
 ## How it behaves
 
 - The story is "sneaky": let people find things out. He never just asks what to be called.
+- But nobody should be left wondering what the app is. Say early and plainly that it is for getting things done, in "cute little tutorials", "as little as possible", and never from the wizard.
 - Rare, unexplained things are welcome: they chose the giant shadow that only comes on some nights.
 - Freedom over structure. Lucidchart is "too restrictive". Write anywhere, on cards or straight on the background.
 - Things that are obvious elsewhere must simply work, like pasting a picture with Cmd+V.
