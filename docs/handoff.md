@@ -191,7 +191,6 @@ Test runs spend the owner's money. Tell them the estimate before each run.
 
 ## Waiting on the owner
 
-- Whether to build the painted camp (`docs/sprints/2026-12-26-painted-camp/`) and the post snail, three tiny first-time notes that say what the app is for (`docs/sprints/2026-12-26-post-snail/`). Both are pictures only.
 - The fire for things let go: a small campfire, or he takes it himself.
 - Who the stranger is who asks his name, and whether "the lost woods" are the Thicket.
 

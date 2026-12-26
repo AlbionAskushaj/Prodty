@@ -1,6 +1,6 @@
 # The painted camp
 
-The owner, 26 December: "Repaint the camp", so it matches the new opening. **Shown as pictures, waiting for their yes. Nothing in the app has changed.**
+The owner, 26 December: "Repaint the camp", so it matches the new opening. **Approved 26 December, being built.**
 
 - The six ordinary trees become the six places they open into (Stag, Turtle Island, Library, Waterfall, Sky Harbour, Song Tree), standing small in the valley.
 - An open task is a glowing leaf, a finished one a white flower. Signs are dark mossy wood. The bar and buttons keep their shape and lose their orange.
