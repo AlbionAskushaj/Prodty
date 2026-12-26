@@ -1,5 +1,6 @@
 const { chromium } = require('playwright');
 const { pressSign } = require('./press.cjs');
+const { toParchment } = require('./walk.cjs');
 const out = process.argv[2];
 async function run(tag, viewport, fakeClaude) {
   const browser = await chromium.launch();
@@ -27,11 +28,12 @@ async function run(tag, viewport, fakeClaude) {
   const settle = async (ms = 900) => { await page.waitForTimeout(ms); await page.locator('.dialogue').click(); await page.waitForTimeout(350); };
 
   await page.goto(`${process.env.PRODTY_URL || 'http://localhost:4173/'}#reset`);
-  await page.waitForTimeout(1300); await shot('1-asleep');
-  await page.click('.lantern'); await settle(); await shot('2-woken');
-  await say('Bill'); await settle();
-  await say('RIght now i have to make a menu for toscana italian grill i have so much work to do');
-  await settle(1100); await shot('3-proposal');
+  await page.waitForSelector('.op[data-at="glass"]', { timeout: 40000 }); await page.waitForTimeout(1500); await shot('1-asleep');
+  await toParchment(page); await page.waitForTimeout(2500); await shot('2-parchment');
+  await page.fill('.op-mind', 'RIght now i have to make a menu for toscana italian grill i have so much work to do');
+  await page.press('.op-mind', 'Enter');
+  await page.waitForSelector('.op', { state: 'detached', timeout: 90000 });
+  await page.waitForSelector('.choices .pill.solid'); await page.waitForTimeout(600); await shot('3-proposal');
   await page.click('.choices .pill.solid'); await settle(1300); await shot('4-forest');
   if (fakeClaude) { await say('also email the supplier about the produce order, print table cards, and my stats pset is due friday'); await settle(1500); await shot('5-forest-more'); }
   await pressSign(page); await page.waitForTimeout(700); await shot('6-tree');

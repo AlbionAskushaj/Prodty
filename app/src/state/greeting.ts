@@ -9,7 +9,6 @@ export const CUP_LINE = 'Welcome back. Sit anywhere but there. That cup is spoke
 /** The first thing he says when the app is opened. Whatever the person needs to know comes before anything strange. */
 export function greeting(state: AppState, daysQuiet: number, cupIsTaken: boolean): string {
   if (state.phase === 'asleep') return ''
-  if (state.phase === 'naming') return 'Oh. Hello. It has been dark here a long while. What shall I answer to?'
   if (state.trees.length === 0) return 'Now then. What is on your mind? Tell me all of it, in any order.'
   if (cupIsTaken) return CUP_LINE
   const open = state.tasks.filter((t) => t.status === 'open').length

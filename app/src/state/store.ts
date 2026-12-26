@@ -29,7 +29,12 @@ export function loadState(): AppState {
   try {
     const raw = localStorage.getItem(STATE_KEY)
     lastSeen = raw
-    if (raw) return { ...initialState(), ...(JSON.parse(raw) as Partial<AppState>) }
+    if (raw) {
+      const saved = { ...initialState(), ...(JSON.parse(raw) as Partial<AppState>) }
+      // Camps saved while he still asked for a name: he is simply awake.
+      if ((saved.phase as string) === 'naming') saved.phase = 'ready'
+      return saved
+    }
   } catch {
     // Storage can be unavailable (private windows). Start fresh; the app still works for the session.
   }

@@ -182,7 +182,7 @@ LAYOUTS = {
         "size": (1440, 900), "k": 1.6, "ground_k": 1.5,
         "world": (0.829, -76, 0), "ground": (-76, 1516), "focus": (0, 150, 1440, 726),
         "fire": (812, 712), "reach": 300,
-        "campfire": (812, 718, 168), "taper": (622, 716, 262), "lantern": (700, 716, 104),
+        "campfire": (812, 718, 168), "taper": (622, 716, 262),
         "trees": {"oak": (772, 592, 400), "willow": (240, 640, 466), "birch": (1000, 588, 440),
                   "pine": (492, 594, 452), "cherry": (1190, 580, 322), "wisteria": (1330, 716, 372)},
         "signs": {"oak": (848, 442), "willow": (330, 520), "birch": (1052, 400), "pine": (500, 396), "cherry": (1150, 474), "wisteria": (1300, 566)},
@@ -196,7 +196,7 @@ LAYOUTS = {
         "size": (390, 844), "k": 2.1, "ground_k": 1.9,
         "world": (0.95, -510, -150), "ground": (-200, 600), "focus": (0, 122, 390, 652),
         "fire": (290, 642), "reach": 165,
-        "campfire": (290, 646, 94), "taper": (172, 646, 146), "lantern": (212, 646, 74),
+        "campfire": (290, 646, 94), "taper": (172, 646, 146),
         "trees": {"oak": (186, 532, 210), "willow": (26, 604, 222), "birch": (250, 402, 268),
                   "pine": (62, 388, 240), "cherry": (350, 612, 170), "wisteria": (364, 498, 176)},
         "signs": {"oak": (178, 452), "willow": (52, 536), "birch": (252, 266), "pine": (70, 272), "cherry": (346, 534), "wisteria": (330, 410)},
@@ -584,7 +584,7 @@ def bake_animal(animal: str, im: Image.Image, name: str, plan: dict, woods: list
     return entry
 
 
-def bake_layout(name: str, trees: dict, poses: dict, campfire: Image.Image, lantern: Image.Image, animals: dict) -> dict:
+def bake_layout(name: str, trees: dict, poses: dict, campfire: Image.Image, animals: dict) -> dict:
     """Everything in one layout, lit for where it stands there."""
     plan = LAYOUTS[name]
     out = {"size": plan["size"], "ground": [*plan["ground"], plan["size"][1] + (56 if name == "wide" else 34)], "focus": plan["focus"],
@@ -619,9 +619,6 @@ def bake_layout(name: str, trees: dict, poses: dict, campfire: Image.Image, lant
     woods = [list(standing.values()), [near_shape, standing["willow"]]]
     out["animals"] = {animal: bake_animal(animal, im, name, plan, woods) for animal, im in animals.items()}
     out["campfire"], _, _ = bake_thing(campfire, plan["campfire"], plan, f"{name}-campfire", strength=0.35, bright=0.82, near=0.8)
-    # Nobody has lit it yet, so the lantern has only the moon on it, but enough to be found.
-    far = {**plan, "fire": (plan["fire"][0], -4000)}
-    out["lantern"], _, _ = bake_thing(lantern, plan["lantern"], far, f"{name}-lantern", bright=1.6)
     return out
 
 
@@ -640,12 +637,11 @@ def main() -> None:
     poses = {p: clean(os.path.join(STAGE1, f"taper-{f}.png")).crop(box)
              for p, f in (("resting", "sitting"), ("sipping", "sipping"), ("speaking", "speaking"))}
     campfire = crop(clean(os.path.join(STAGE1, "campfire.png")))
-    lantern = crop(clean(os.path.join(STAGE1, "lantern-unlit.png")))
 
     animals = animal_pieces()
 
     with ProcessPoolExecutor(2) as pool:
-        baked = pool.map(bake_layout, LAYOUTS, [trees] * 2, [poses] * 2, [campfire] * 2, [lantern] * 2, [animals] * 2)
+        baked = pool.map(bake_layout, LAYOUTS, [trees] * 2, [poses] * 2, [campfire] * 2, [animals] * 2)
         data["layouts"] = dict(zip(LAYOUTS, baked))
 
     # Dark plants right in front of us, with only an edge of firelight.

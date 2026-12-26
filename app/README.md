@@ -12,7 +12,7 @@ npm install
 npm run dev
 ```
 
-Open the address it prints. Add `?reset` to the address to start over from the unlit lantern.
+Open the address it prints. Add `?reset` to the address to start over from the opening (the cold lantern), or `#opening` to watch it again over the camp you have, changing nothing.
 
 To try it on a phone on the same Wi-Fi:
 

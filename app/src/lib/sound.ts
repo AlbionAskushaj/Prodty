@@ -64,6 +64,54 @@ const LOOPS = [
 ]
 
 let loops: HTMLAudioElement[] | null = null
+/** True while something else is making the sound: the opening. */
+let held = false
+
+export function holdMusic(hold: boolean) {
+  held = hold
+  if (hold) loops?.forEach((loop) => loop.pause())
+}
+
+function theLoops(): HTMLAudioElement[] {
+  return (loops ||= LOOPS.map(({ src, volume }) => {
+    const loop = new Audio(src)
+    loop.loop = true
+    loop.volume = volume
+    return loop
+  }))
+}
+
+/** Within a tap, lets each recording start silently once, so a phone will let it start again later. */
+export function primeMusic() {
+  if (!enabled) return
+  for (const loop of theLoops()) {
+    loop.muted = true
+    const done = () => {
+      if (held) loop.pause()
+      loop.muted = false
+    }
+    loop.play().then(done, done)
+  }
+}
+
+/** The music comes in over `seconds`, each recording going on from where `at` says it had got to. */
+export function releaseMusic(seconds: number, at: Record<string, number> = {}) {
+  held = false
+  if (!enabled) return
+  const all = theLoops()
+  all.forEach((loop, i) => {
+    const from = at[LOOPS[i].src]
+    if (from !== undefined) loop.currentTime = from
+    loop.volume = 0
+  })
+  startMusic()
+  const began = performance.now()
+  const rise = setInterval(() => {
+    const k = Math.min(1, (performance.now() - began) / (seconds * 1000))
+    all.forEach((loop, i) => (loop.volume = LOOPS[i].volume * k))
+    if (k >= 1) clearInterval(rise)
+  }, 100)
+}
 
 export function setSoundEnabled(on: boolean) {
   enabled = on
@@ -73,12 +121,6 @@ export function setSoundEnabled(on: boolean) {
 
 /** Browsers only allow sound after a tap, so this is called on every one and does nothing once playing. */
 export function startMusic() {
-  if (!enabled) return
-  loops ||= LOOPS.map(({ src, volume }) => {
-    const loop = new Audio(src)
-    loop.loop = true
-    loop.volume = volume
-    return loop
-  })
-  for (const loop of loops) if (loop.paused) loop.play().catch(() => {})
+  if (!enabled || held) return
+  for (const loop of theLoops()) if (loop.paused) loop.play().catch(() => {})
 }

@@ -146,7 +146,7 @@ export function createHostedBrain(fallback: Brain): Brain {
       const ids = new Map<string, string>()
       const message = `Forest now:\n${describe(state, ids)}\n\nThe person says:\n${text}`
       const turns: Turn[] = [
-        { role: 'user', content: characterBible(state.wizardName ?? 'the wizard') },
+        { role: 'user', content: characterBible(state.wizardName) },
         ...history.slice(-KEPT_TURNS),
         { role: 'user', content: message },
       ]

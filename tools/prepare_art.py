@@ -145,7 +145,6 @@ def main() -> None:
     for source, name, max_side in [
         ("taper-idle.png", "taper-idle", 900),
         ("taper-talking.png", "taper-talking", 900),
-        ("lantern-unlit.png", "lantern-unlit", 600),
     ]:
         if os.path.exists(os.path.join(SRC, source)):
             data[name] = save(crop_to_content(load_clean(source)), name, max_side)

@@ -17,7 +17,7 @@ describe('his first words', () => {
 
   it('never puts the cup before what the person needs to be told', () => {
     expect(greeting(camp({ phase: 'asleep' }), 0, true)).toBe('')
-    expect(greeting(camp({ phase: 'naming' }), 0, true)).toContain('What shall I answer to?')
+    expect(greeting(camp({ wizardName: null, trees: [], tasks: [] }), 0, false)).not.toContain('answer to')
     expect(greeting(camp({ trees: [], tasks: [] }), 0, true)).toContain('What is on your mind?')
   })
 

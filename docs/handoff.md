@@ -122,7 +122,7 @@ The faults that remain, what is simply good to know, and what to settle before b
 
 - Address: https://claude.ai/artifact/FY3VB23PG6byPQkGSv9Di7 (private to the owner).
 - It is the built app published as a page with the `sample` capability, which lets the page ask Claude on the viewer's account.
-- Adding `#reset` to the address starts over from the dark opening. `#shadow` and `#visitor` show the strange nights.
+- Adding `#reset` to the address starts over from the dark opening. `#opening` plays it again over the camp you have and changes nothing. `#shadow` and `#visitor` show the strange nights.
 
 To republish after a change:
 

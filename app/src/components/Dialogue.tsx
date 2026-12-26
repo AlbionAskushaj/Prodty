@@ -21,7 +21,7 @@ export function Dialogue({ name, text, turn, thinking, choices, onChoice, onTypi
   return (
     <div className="dialogue-wrap">
       <div className="dialogue" onClick={skip} role="status" aria-live="polite">
-        {name && <span className="speaker">{name}</span>}
+        <span className="speaker">{name ?? 'The wizard'}</span>
         <p>
           {thinking ? <span className="thinking">. . .</span> : text.slice(0, shown)}
           {/* The unseen remainder keeps the lines from jumping as letters arrive. */}

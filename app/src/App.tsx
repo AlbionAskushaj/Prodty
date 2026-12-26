@@ -8,7 +8,9 @@ import { InputBar } from './components/InputBar'
 import { TreeView } from './components/TreeView'
 import { Board } from './board/Board'
 import { flyEmber } from './lib/ember'
-import { chime, setSoundEnabled, startMusic, swell } from './lib/sound'
+import { chime, holdMusic, primeMusic, releaseMusic, setSoundEnabled, startMusic, swell } from './lib/sound'
+import { withoutOpening } from './opening/address'
+import { OpeningScreen } from './opening/OpeningScreen'
 import { CUP_LINE, QUIET_DAYS, greeting } from './state/greeting'
 import { applyActions, changedElsewhere, closedTasks, cupSetOut, daysLit, daysQuiet, ensureBoard, hangAt, hangTasks, loadState, logEvent, mark, nameFamily, resetAll, saveState, tieTo, visibleTasks, wokenAt } from './state/store'
 import type { AppState } from './state/types'
@@ -41,11 +43,25 @@ function nextFrame(): Promise<void> {
   return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
 }
 
-// Opening the app with ?reset or #reset starts over from the unlit lantern.
+// Opening the app with ?reset or #reset starts over from the cold lantern.
 if (new URLSearchParams(location.search).has('reset') || location.hash === '#reset') {
   resetAll()
   history.replaceState(null, '', location.pathname)
 }
+
+/** Takes `#opening` out of the address once it has been read, and says whether it was there. */
+function takeOpeningRequest(): boolean {
+  const rest = withoutOpening(location)
+  if (rest !== null) history.replaceState(null, '', rest)
+  return rest !== null
+}
+const openingAsked = takeOpeningRequest()
+
+/**
+ * The opening lies over everything until it hands over: 'covering' until something is told him, 'sent' while
+ * he takes it in (the camp is made ready, unseen, underneath), 'handing' while the camp comes up.
+ */
+type Opening = null | 'covering' | 'sent' | 'handing'
 
 export default function App() {
   const [state, setState] = useState<AppState>(loadState)
@@ -72,6 +88,9 @@ export default function App() {
   const arrivalsShown = useCallback(() => setArrived([]), [])
   // Set when the stand-in had to answer instead of Claude, with the reason, so it is never a silent downgrade.
   const [fault, setFault] = useState<string | null>(null)
+  // Whether the opening is on screen is not saved: a first visit has it, and it can be asked for again.
+  const [opening, setOpening] = useState<Opening>(() => (openingAsked || state.phase === 'asleep' ? 'covering' : null))
+  const [answered, setAnswered] = useState(false)
   const stateRef = useRef(state)
   stateRef.current = state
   const shownEmbersRef = useRef(shownEmbers)
@@ -103,12 +122,28 @@ export default function App() {
       document.removeEventListener('visibilitychange', listen)
     }
   }, [])
-  useEffect(() => setSoundEnabled(state.soundOn), [state.soundOn])
+  // While the opening is up, its sounds are the only ones.
+  useEffect(() => {
+    holdMusic(opening === 'covering' || opening === 'sent')
+    setSoundEnabled(state.soundOn)
+  }, [state.soundOn, opening])
+  useEffect(() => {
+    const replay = () => {
+      if (!takeOpeningRequest()) return
+      setOpenBoard(null)
+      setOpenTree(null)
+      setAnswered(false)
+      setOpening((now) => now ?? 'covering')
+    }
+    window.addEventListener('hashchange', replay)
+    return () => window.removeEventListener('hashchange', replay)
+  }, [])
   useEffect(() => logEvent('app_opened'), [])
-  const opening = useRef(speech.text)
+  // Nothing he would have said is said under the opening.
+  const firstLine = useRef(opening ? '' : speech.text)
   useEffect(() => {
     // Only once he has really said it. A night asked for in the address leaves no trace.
-    if (opening.current === CUP_LINE && !askedNight(location)) logEvent('cup_set_out', { night: nightNumber(new Date()) })
+    if (firstLine.current === CUP_LINE && !askedNight(location)) logEvent('cup_set_out', { night: nightNumber(new Date()) })
     const back = () => {
       if (!document.hidden) setLooks((n) => n + 1)
     }
@@ -136,7 +171,6 @@ export default function App() {
   }, [openTree])
 
   const tree = state.trees.find((t) => t.id === openTree)
-  const asleep = state.phase === 'asleep'
   // Counted once per visit and again whenever an ember lands.
   const days = useMemo(() => daysLit(), [shownEmbers])
   const low = useMemo(() => daysQuiet() >= QUIET_DAYS, [shownEmbers])
@@ -165,25 +199,32 @@ export default function App() {
     const arrived = windowsLit(now) - windowsLit(before)
     say(arrived > 0 ? `${line} ${ARRIVALS[Math.min(windowsLit(now), ARRIVALS.length) - 1]}` : line)
   }
+  /** From here he is awake: someone who leaves at the letter does not sit through it all again. */
   function wake() {
-    startMusic()
-    setState((s) => ({ ...s, phase: 'naming' }))
-    say('Oh. Hello. It has been dark here a long while. What shall I answer to?')
+    if (stateRef.current.phase !== 'asleep') return
+    stateRef.current = { ...stateRef.current, phase: 'ready' }
+    setState((s) => ({ ...s, phase: 'ready' }))
     logEvent('wizard_woken')
+  }
+
+  /** The opening could not be had. Straight to the camp. */
+  function withoutTheOpening() {
+    wake()
+    setOpening(null)
+    if (!speech.text) say(greeting(stateRef.current, 0, false))
+  }
+
+  /** Where the flame at his lantern is in the camp that waits under the opening. */
+  function lanternFlame() {
+    const flame = appRef.current?.querySelector('.taper .flame.ember')
+    if (!flame) return null
+    const box = flame.getBoundingClientRect()
+    return { x: box.left + box.width / 2, y: box.bottom, h: box.height }
   }
 
   async function send(text: string) {
     startMusic()
     const current = stateRef.current
-
-    if (current.phase === 'naming') {
-      const name = text.replace(/[.!?]+$/, '').trim().slice(0, 24)
-      setState((s) => ({ ...s, phase: 'ready', wizardName: name }))
-      say(`${name}. A fine name. I have been called worse, and once, much grander. Now, what is on your mind? Tell me all of it, in any order.`)
-      logEvent('wizard_named')
-      return
-    }
-
     setThinking(true)
     logEvent('message', { length: text.length })
     try {
@@ -265,8 +306,9 @@ export default function App() {
   // The class alternates each time an ember lands, which replays the flame's leap.
   const leap = fed > 0 ? `fed-${fed % 2}` : ''
 
-  return (
-    <main ref={appRef} className={`app is-place ${tree ? 'in-tree' : 'in-camp'}`} onPointerDown={startMusic}>
+  const unseen = opening === 'covering' || opening === 'sent'
+  const camp = opening !== 'covering' && (
+    <main ref={appRef} className={`app is-place ${tree ? 'in-tree' : 'in-camp'}`} onPointerDown={startMusic} inert={unseen} style={unseen ? { visibility: 'hidden' } : undefined}>
       <div className="hud">
         <span className="embers" aria-label={`${shownEmbers} embers`}>
           <SignBoard />
@@ -307,34 +349,52 @@ export default function App() {
         </div>
       ) : (
         <div className={`stage camp-stage ${leap}`} key="camp">
-          <Valley state={state} embers={shownEmbers} days={days} speaking={typing || thinking} low={low} night={night} onOpenTree={setOpenTree} onWake={wake} arrived={arrived} onArrivalsShown={arrivalsShown} />
+          <Valley state={state} embers={shownEmbers} days={days} speaking={typing || thinking} low={low} night={night} onOpenTree={setOpenTree} arrived={arrived} onArrivalsShown={arrivalsShown} />
         </div>
       )}
 
       {/* His words and the log, at the foot of the camp. A tree keeps them the same, over its own foot. */}
       <div className="foot">
-        {asleep ? (
-          <p className="hint wake-hint">Something lies in the dark grass. Tap it.</p>
-        ) : (
-          <>
-            <Dialogue
-              name={state.wizardName}
-              text={speech.text}
-              turn={speech.turn}
-              thinking={thinking}
-              choices={speech.choices}
-              onChoice={send}
-              onTyping={setTyping}
-            />
-            {fault && <p className="fault">He is answering by simple rules just now, not by thinking ({fault}).</p>}
-            <InputBar
-              placeholder={state.phase === 'naming' ? 'Give him a name…' : `Tell ${state.wizardName ?? 'the wizard'}…`}
-              disabled={thinking}
-              onSend={send}
-            />
-          </>
-        )}
+        {/* His answer waits for the camp to be there: it is not said under the painting. */}
+        <Dialogue
+          name={state.wizardName}
+          text={opening ? '' : speech.text}
+          turn={speech.turn}
+          thinking={thinking}
+          choices={opening ? undefined : speech.choices}
+          onChoice={send}
+          onTyping={setTyping}
+        />
+        {fault && <p className="fault">He is answering by simple rules just now, not by thinking ({fault}).</p>}
+        <InputBar placeholder={`Tell ${state.wizardName ?? 'the wizard'}…`} disabled={thinking} onSend={send} />
       </div>
     </main>
+  )
+
+  return (
+    <>
+      {camp}
+      {opening && (
+        <OpeningScreen
+          muted={!state.soundOn}
+          answered={answered}
+          onParchment={wake}
+          onSend={(text) => {
+            primeMusic()
+            setOpening('sent')
+            void send(text).then(() => setAnswered(true))
+          }}
+          onBell={(soundOn) => setState((s) => ({ ...s, soundOn }))}
+          onHandover={(positions) => {
+            releaseMusic(3.5, positions)
+            setOpening('handing')
+          }}
+          onDone={() => setOpening(null)}
+          campReady={() => [...(appRef.current?.querySelectorAll('img') ?? [])].every((image) => image.complete)}
+          target={lanternFlame}
+          onFail={withoutTheOpening}
+        />
+      )}
+    </>
   )
 }

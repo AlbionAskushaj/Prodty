@@ -1,10 +1,10 @@
 const { chromium } = require('playwright');
+const { awake } = require('./walk.cjs');
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
-  await page.goto(`${process.env.PRODTY_URL || 'http://localhost:4173/'}#reset`); await page.waitForTimeout(900);
-  await page.click('.lantern'); await page.waitForTimeout(2600);
-  await page.fill('textarea', 'Bill'); await page.keyboard.press('Enter'); await page.waitForTimeout(600);
+  await awake(page, process.env.PRODTY_URL || 'http://localhost:4173/'); await page.waitForTimeout(900);
+  await page.waitForTimeout(2300);
   await page.locator('.dialogue').click(); await page.waitForTimeout(400);
   const info = await page.evaluate(() => ({
     running: document.getAnimations().filter((a) => a.playState === 'running').length,

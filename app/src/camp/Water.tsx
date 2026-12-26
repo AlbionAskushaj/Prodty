@@ -18,7 +18,7 @@ const LIGHTS = [
 ]
 
 /** Light broken up on the pond. Two halves slide against each other, which is enough for it to look wet. */
-export function Ripples({ layout, lit }: { layout: LayoutName; lit: boolean }) {
+export function Ripples({ layout }: { layout: LayoutName }) {
   const [s, ox, oy] = camp.layouts[layout].world
   const style = { left: POND.x * s + ox, top: POND.y * s + oy, width: POND.w * s, height: POND.h * s }
   const moon = Array.from({ length: 20 }, (_, i) => {
@@ -31,7 +31,7 @@ export function Ripples({ layout, lit }: { layout: LayoutName; lit: boolean }) {
       return { x: x - w / 2 + (seeded(i, 7 + x) - 0.5) * spread, y: y + i * 11, w, colour, o: 0.85 - (i / count) * 0.4 }
     }),
   )
-  const all = lit ? [...moon, ...warm] : moon
+  const all = [...moon, ...warm]
   return (
     <>
       {[0, 1].map((half) => (

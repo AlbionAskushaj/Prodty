@@ -64,7 +64,7 @@ export type Pending =
   | { kind: 'plant'; newTrees: string[]; items: NewTask[] }
   | { kind: 'drop'; taskId: string }
 
-export type Phase = 'asleep' | 'naming' | 'ready'
+export type Phase = 'asleep' | 'ready'
 
 export interface AppState {
   phase: Phase

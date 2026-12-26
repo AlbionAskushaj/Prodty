@@ -1,7 +1,7 @@
 // Builds the app, serves it, runs browser checks side by side, and stops its own server.
 // usage: node tools/checks/run.cjs <screenshot folder> [names...] [--lanes 3] [--port 4173] [--no-build]
 //   names: any board section (open, write, arrange, paste, ink, timer, map, taper, tree, heavy, safe),
-//          the camp's own checks (neighbours, night), any older check (walkthrough, features, capture, motion), or "all". With none: all.
+//          the camp's own checks (neighbours, night, opening), any older check (walkthrough, features, capture, motion), or "all". With none: all.
 // Each board section, and each camp check, runs at both sizes as two jobs. heavy and motion measure time, so they run alone, last.
 // A job that fails beside others is run again by itself: only the second result decides, and both are reported.
 // A timing job that fails is measured twice more and passes only if both of those pass; that is reported too.
@@ -12,7 +12,7 @@ const path = require('node:path')
 
 const APP = path.join(__dirname, '../../app')
 const BOARD = ['open', 'write', 'arrange', 'paste', 'ink', 'timer', 'map', 'taper', 'tree', 'heavy', 'safe']
-const CAMP = ['neighbours', 'night']
+const CAMP = ['neighbours', 'night', 'opening']
 const OLDER = ['walkthrough', 'features', 'capture', 'motion']
 const ALONE = new Set(['heavy', 'motion'])
 

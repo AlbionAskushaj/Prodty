@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const { awake } = require('./walk.cjs');
 const { pressSign } = require('./press.cjs');
 const out = process.argv[2];
 (async () => {
@@ -11,9 +12,8 @@ const out = process.argv[2];
   const settle = async (ms = 900) => { await page.waitForTimeout(ms); await page.locator('.dialogue').click(); await page.waitForTimeout(350); };
 
   // 1. Fresh start, plant a tree, finish a task by tapping its leaf: the ember should fly, then the count rise.
-  await page.goto(`${process.env.PRODTY_URL || 'http://localhost:4173/'}#reset`); await page.waitForTimeout(900);
-  await page.click('.lantern'); await settle(2200);
-  await say('Bill'); await settle();
+  await awake(page, process.env.PRODTY_URL || 'http://localhost:4173/'); await page.waitForTimeout(900);
+  await settle(2200);
   await say('call grandma, book dentist, water the plants'); await settle(1100);
   await page.click('.choices .pill.solid'); await settle(1500);
   await pressSign(page); await page.waitForTimeout(700);
