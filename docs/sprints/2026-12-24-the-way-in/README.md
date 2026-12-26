@@ -17,3 +17,7 @@ The owner's answer to the first sketch (26 December): the start is "perfect"; th
 ## The camp, repainted (a picture only, waiting for the owner)
 
 `camp-today-and-painted-wide.jpg` and `camp-today-and-painted-phone.jpg`: today's camp and the same place in the opening's style, dark and quiet with open ground for trees. Full size: `assets/art/opening/quiet-camp-*.webp`. If chosen: the phone painting drew a candle inside his lantern, which has to go; one hut on the wide one is too near.
+
+## Built
+
+The second sketch was approved and is in the app and the preview since 26 December. Not heard by ear or tried on a real phone by us.

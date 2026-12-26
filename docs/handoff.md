@@ -33,7 +33,8 @@ Until step 2, a board lives only in the browser it was made in. Another browser,
 
 All of this was driven in a headless browser at phone and desktop sizes with no errors. See `tools/checks/`.
 
-- The dark opening: tap the lantern, the light blooms, name the wizard.
+- The opening (26 December): breathe on a cold lantern in the moss; his flame gets up in the dark and sits down by one small fire; the first message is written on a parchment; the scene hands over to the camp. He is unnamed. Code in `app/src/opening/`, loaded only when it plays. The story and what the owner said: `docs/sprints/2026-12-24-the-way-in/`. Words sent but not yet answered are kept on the device and come back after a reload (`state/unsent.ts`).
+- The tree up close: six painted trees with hanging boards to drag, tie together and name, and his lantern to mark what matters.
 - The camp: one valley at night, whole on a wide screen and a phone. See "The living camp" below.
 - Brain dump to trees, with the wizard asking before planting.
 - A tree up close: tap a leaf for its deadline, details and original words; Done, Let it go, Not yet.
@@ -128,7 +129,7 @@ To republish after a change:
 
 1. `npm run build` in `app/`.
 2. `python3 tools/preview_page.py <page file path>` from the repository root. It writes the page file and prints the files to send.
-3. Publish that page file to the address above with the printed files and `root` set to the **absolute** path of `app/dist` (for example `/home/user/Prodty/app/dist`). A relative path was resolved from the wrong place. From a new conversation, read the artifact first and pass its address as `url`, or a second page is created.
+3. With `publish_files` (the way it was last done): `list_files` for the live version, then send only new or changed files by absolute path, `index.html` being the page file, and list old hashed files in `remove`. The opening adds its own hashed `assets/play-*.js` and `.css`. Otherwise: publish that page file to the address above with the printed files and `root` set to the **absolute** path of `app/dist` (for example `/home/user/Prodty/app/dist`). A relative path was resolved from the wrong place. From a new conversation, read the artifact first and pass its address as `url`, or a second page is created.
 4. Pass old hashed `assets/index-*.css` and `.js` names as `null` to remove them.
 
 `preview_page.py` also changes the built script in place before it prints. The publisher refuses a script holding the raw character U+FFFD (the "replacement character"), and the built script holds two, inside text in the Yjs library. The tool swaps each for the six characters `\uFFFD`, which means the same thing inside that text, and says how many it changed on the error output (the printed file list stays clean). The change happens in `app/dist`, so build again before running the browser checks if you want the untouched script.
@@ -160,7 +161,7 @@ Every reply records which one answered (`via`) and why the stand-in took over (`
 Work goes through our own shortcuts now (see `CLAUDE.md`): `/sprint`, `/polish`, `/taper-test`, `/ship`. The living camp was the first sprint and is built, the bottom bar with it.
 
 1. **Whatever the owner says after trying the living camp.**
-2. **The tree up close.** Its notes are the board's paper cards laid over the leaves, and the tree stands on an empty cream circle that is cut off at the sides. After the valley it looks like another app. Suggested as the next sprint.
+2. **The tree up close: done in December's second sprint, except the fire (still the owner's choice).** Before it, its notes are the board's paper cards laid over the leaves, and the tree stands on an empty cream circle that is cut off at the sides. After the valley it looks like another app. Suggested as the next sprint.
 3. **Taper's sorting,** below.
 4. **Server and login** (board step 2, on Render), then sharing.
 
@@ -189,6 +190,10 @@ In order:
 Test runs spend the owner's money. Tell them the estimate before each run.
 
 ## Waiting on the owner
+
+- Whether the camp is repainted in the opening's style: `docs/sprints/2026-12-24-the-way-in/camp-today-and-painted-*.jpg`. Today the change of style after the opening is plain to see.
+- The fire for things let go: a small campfire, or he takes it himself.
+- Who the stranger is who asks his name, and whether "the lost woods" are the Thicket.
 
 - **An example of lost details.** They said details were not being captured. Asked what they typed and what came out; not yet answered. Tasks kept only a title at the time, which is now fixed, but the stand-in silently answering is the other possible cause.
 - **About ten real brain dumps**, typed the way they really type, for the test set.
