@@ -2,7 +2,7 @@
 
 The owner, 26 December, on the painted camp: "We just also need a tiny more explanation into the overall purpose of the game, like that this is a productivity app, through cute little tutorials (not from taper), so like a tiny as little as possible walkthrough where people arent totally left thinking like okay what the fuck is this game".
 
-The owner on the pictures: "I love it, the note snail is a great touch." **Approved, being built** together with the painted camp.
+The owner on the pictures: "I love it, the note snail is a great touch." **Approved and built 26 December** together with the painted camp.
 
 A small snail with a letter bag brings three notes, one at a time, each where and when it is needed. Never late, never early: it is a snail. It does not speak; the notes are plain writing, not the wizard's voice.
 

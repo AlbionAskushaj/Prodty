@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import art from '../data/art.json'
+import camp from '../data/camp.json'
 
 /** A repeatable stand-in for randomness, so the sky looks the same every time the app opens. */
 function seeded(index: number, salt: number): number {
@@ -46,9 +46,9 @@ export function Fireflies() {
   )
 }
 
-const FLAMES = art.flames
-
 interface FlameProps {
+  /** Which painted tongue of it. */
+  art: keyof typeof camp.bits
   /** Where the base of the flame sits, as a share of the parent's width and height. */
   x: number
   y: number
@@ -57,19 +57,11 @@ interface FlameProps {
   className?: string
 }
 
-/** A living flame: three drawn frames taking turns, with a slow sway over the top. */
-export function Flame({ x, y, height, className = '' }: FlameProps) {
+/** A living flame: one painted tongue that sways and leaps on its own. */
+export function Flame({ art, x, y, height, className = '' }: FlameProps) {
   return (
     <div className={`flame ${className}`} style={{ left: `${x * 100}%`, top: `${(y - height) * 100}%`, height: `${height * 100}%` }}>
-      {FLAMES.map((frame, i) => (
-        <img
-          key={i}
-          src={`art/flame-${i}.webp`}
-          alt=""
-          draggable={false}
-          style={{ aspectRatio: `${frame.w} / ${frame.h}`, translate: `${-frame.baseX * 100}% 0`, animationDelay: `${-i * 0.26}s` }}
-        />
-      ))}
+      <img src={`art/camp/${art}.webp`} alt="" draggable={false} style={{ aspectRatio: `1 / ${camp.bits[art].ratio}`, translate: '-50% 0' }} />
     </div>
   )
 }

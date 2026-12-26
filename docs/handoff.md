@@ -52,7 +52,8 @@ All of this was driven in a headless browser at phone and desktop sizes with no 
 
 Built in the sprint of 22 December 2026. Its notes, pitches and the three mockups are in `docs/sprints/2026-12-22-living-camp/`. The owner said "Build your mix": the valley as the place, separately moving tree crowns, and a giant shadow as a rare night. The code is in `app/src/camp/`.
 
-- **The valley and its trees.** Six kinds of tree, told apart by the tree's colour: oak, willow, birch, pine, cherry, wisteria. A gust crosses from left to right about every 8 seconds, and between gusts every crown keeps a slow breath. Each open task is a glowing leaf, and the number on the sign is the true count. The light is painted into the pictures for where the fire stands, by `tools/prepare_camp.py`; only position, size and opacity move.
+- **The painted valley** (26 December, `docs/sprints/2026-12-26-painted-camp/`). The camp is repainted to match the opening: no orange, no cartoon. Each tree is the place it opens into (`placesFor` in `app/src/tree/which.ts`: Stag, Turtle Island, Library, Waterfall, Sky Harbour, Song Tree) and stands in the slot of its planting order. Each tree is one picture whose upper half leans from a line across its trunk; a gust crosses from left to right about every 8 seconds. Each open task is a glowing leaf, a finished one a white flower, and the number on the sign is the true count. The pictures are lit for no place: the app adds the firelight, the mist and the dark. `tools/prepare_camp.py` cuts the paintings in `assets/art/camp/painted/` and holds every position.
+- **The note snail** (`docs/sprints/2026-12-26-note-snail/`, code in `app/src/snail/`). Three small first-time notes, in plain writing and never from the wizard: what the app is, what a leaf is, how to finish. Each goes for good once pressed or done; a camp that already has trees never sees them.
 - **Somebody moves in.** Finish something and an animal hops in with a paper tag saying what it was and the date. Twelve animals, each once, holding everything it brought (`app/src/state/neighbours.ts` decides who from the words). Nothing extra is saved. A deer comes when the app is left alone for 25 seconds.
 - **The wrong shadow.** About one night in six, mist stands behind the trees with Taper's shadow on it. On about one in four of those a second one sits beside it, holding the cup, and he says one line about it. The calendar decides (`app/src/camp/night.ts`), never two nights in a row, never the first two nights. Add `#shadow` or `#visitor` to the address to see one. Pictures come from `tools/prepare_night.py`.
 
@@ -63,7 +64,6 @@ Known weak spots:
 - The wide view drew about 30 frames a second in the cloud container, which has no graphics card. **Not tried on a real laptop or phone.**
 - The gust is gentler on a phone. Phone signs shorten tree names over about 11 letters.
 - On a very small phone, or one held sideways, there is little sky: the shadows are partly hidden. Held sideways, long titles on tags are cut short.
-- `components/Forest.tsx` is the old camp. Nothing uses it.
 
 ## The leaf board (step 1)
 
@@ -160,8 +160,8 @@ Every reply records which one answered (`via`) and why the stand-in took over (`
 
 Work goes through our own shortcuts now (see `CLAUDE.md`): `/sprint`, `/polish`, `/taper-test`, `/ship`. The living camp was the first sprint and is built, the bottom bar with it.
 
-1. **Whatever the owner says after trying the living camp.**
-2. **The tree up close: done in December's second sprint, except the fire (still the owner's choice).** Before it, its notes are the board's paper cards laid over the leaves, and the tree stands on an empty cream circle that is cut off at the sides. After the valley it looks like another app. Suggested as the next sprint.
+1. **Whatever the owner says after trying the painted camp and the note snail.** Offered next: the wizard on the board is still the old orange cartoon.
+2. **The tree up close: done in December's second sprint, except the fire (still the owner's choice).**
 3. **Taper's sorting,** below.
 4. **Server and login** (board step 2, on Render), then sharing.
 
@@ -203,7 +203,6 @@ Test runs spend the owner's money. Tell them the estimate before each run.
 - Saving is in the browser only. The preview can forget.
 - Eyes in the dark plants appear only for tasks two days old, so a fresh preview shows none.
 - The beacon is always dark until keepers exist.
-- A tree up close has no scenery, only an arch of light.
 - Finishing a task in the tree view has no animated flame on the standing wizard, only a small pulse.
 - The campfire and cricket recordings have an unchecked licence for shipping in a released app.
 - Before any public release: check the licence on generated art and audio, and give the Watcher's eye and the general's backstory their own twist.

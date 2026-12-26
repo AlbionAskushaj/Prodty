@@ -137,13 +137,13 @@ function ArrowBoard() {
     <svg className="sign-board" viewBox="0 0 122 64" preserveAspectRatio="none" aria-hidden="true">
       <defs>
         <linearGradient id="tree-arrow-wood" x2="1" y2="1">
-          <stop stopColor="#f7dca0" />
-          <stop offset="1" stopColor="#d9a55e" />
+          <stop stopColor="#e1d8b0" />
+          <stop offset="1" stopColor="#bba574" />
         </linearGradient>
       </defs>
-      <path d="M30 28V-80M94 28V-80" stroke="#1c120d" strokeWidth="5" />
-      <path d="M30 28V-80M94 28V-80" stroke="#d3a968" strokeWidth="2.4" strokeDasharray="3 1.6" />
-      <path d="M0 41 20 19 119 18 121 40 118 62 60 64 20 62Z" fill="#5d3823" stroke="#1c120d" strokeWidth="2.2" />
+      <path d="M30 28V-80M94 28V-80" stroke="#17130d" strokeWidth="5" />
+      <path d="M30 28V-80M94 28V-80" stroke="#b9a87c" strokeWidth="2.4" strokeDasharray="3 1.6" />
+      <path d="M0 41 20 19 119 18 121 40 118 62 60 64 20 62Z" fill="#4c3d29" stroke="#17130d" strokeWidth="2.2" />
       <path d="M7 41 23 24 114 23 115 57 58 60 23 57Z" fill="url(#tree-arrow-wood)" />
     </svg>
   )

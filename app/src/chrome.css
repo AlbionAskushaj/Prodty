@@ -60,7 +60,7 @@ html:has(.app.is-place) {
   min-width: 90px;
   height: 56px;
   padding: 0 12px 6px;
-  color: #2a1a10;
+  color: #231b13;
   font-size: 21px;
   line-height: 28px;
   font-weight: 500;
@@ -180,7 +180,7 @@ html:has(.app.is-place) {
   width: max(130%, 520px);
   max-width: 940px;
   transform: translateX(-50%);
-  background: radial-gradient(50% 100% at 50% 100%, rgba(9, 9, 28, 0.9), rgba(9, 9, 28, 0.74) 52%, rgba(9, 9, 28, 0.4) 76%, transparent);
+  background: radial-gradient(50% 100% at 50% 100%, rgba(2, 18, 28, 0.9), rgba(2, 18, 28, 0.74) 52%, rgba(2, 18, 28, 0.4) 76%, transparent);
   pointer-events: none;
 }
 
@@ -201,9 +201,9 @@ html:has(.app.is-place) {
   line-height: 1.25;
   text-wrap: balance;
   text-shadow:
-    0 1px 2px #0a0a20,
-    0 0 10px #0a0a20,
-    0 0 18px #0a0a20;
+    0 1px 2px #04141c,
+    0 0 10px #04141c,
+    0 0 18px #04141c;
   pointer-events: auto;
 }
 
@@ -212,14 +212,14 @@ html:has(.app.is-place) {
 .app.in-tree .dialogue p,
 .is-place .dialogue-wrap:has(.choices) .dialogue p {
   text-shadow:
-    0 0 3px #0a0a20,
-    0 0 5px #0a0a20,
-    0 0 8px #0a0a20,
-    0 0 8px #0a0a20,
-    0 0 12px #0a0a20,
-    0 0 12px #0a0a20,
-    0 0 16px #0a0a20,
-    0 0 22px #0a0a20;
+    0 0 3px #04141c,
+    0 0 5px #04141c,
+    0 0 8px #04141c,
+    0 0 8px #04141c,
+    0 0 12px #04141c,
+    0 0 12px #04141c,
+    0 0 16px #04141c,
+    0 0 22px #04141c;
 }
 
 .dialogue .unseen {
@@ -264,10 +264,10 @@ html:has(.app.is-place) {
   border: 0;
   border-radius: 4px;
   background: none;
-  color: #2b1a10;
+  color: #231b13;
   font-size: 1.08rem;
   pointer-events: auto;
-  filter: drop-shadow(0 3px 2px rgba(6, 6, 22, 0.55));
+  filter: drop-shadow(0 3px 2px rgba(1, 14, 22, 0.55));
 }
 
 .dialogue-wrap .choices .pill::before {
@@ -275,12 +275,12 @@ html:has(.app.is-place) {
   position: absolute;
   z-index: -1;
   inset: 0;
-  background: linear-gradient(95deg, #fff3cf, #f2d9a0);
+  background: linear-gradient(95deg, #f1efdc, #d8d6b6);
   clip-path: polygon(0 50%, 11px 0, 99% 3%, 100% 96%, 11px 100%);
 }
 
 .dialogue-wrap .choices .pill.solid::before {
-  background: linear-gradient(#ffd27a, #e0a03c);
+  background: linear-gradient(#eadc9c, #bba95e);
 }
 
 .dialogue-wrap .choices .pill:hover {
@@ -316,10 +316,10 @@ html:has(.app.is-place) {
   color: var(--moon);
   text-wrap: balance;
   text-shadow:
-    0 0 3px #0a0a20,
-    0 0 5px #0a0a20,
-    0 0 8px #0a0a20,
-    0 0 12px #0a0a20;
+    0 0 3px #04141c,
+    0 0 5px #04141c,
+    0 0 8px #04141c,
+    0 0 12px #04141c;
 }
 
 /* ---- the split log ---- */
@@ -333,7 +333,7 @@ html:has(.app.is-place) {
   min-height: 62px;
   margin: 8px -10px 0;
   padding: 7px 26px 7px 50px;
-  color: #4a3222;
+  color: #3f3327;
 }
 
 .is-place .input-bar {
@@ -346,12 +346,12 @@ html:has(.app.is-place) {
   top: 0;
   left: 0;
   overflow: visible;
-  filter: drop-shadow(0 4px 4px rgba(6, 6, 22, 0.55));
+  filter: drop-shadow(0 4px 4px rgba(1, 14, 22, 0.55));
   pointer-events: none;
 }
 
 .input-bar:focus-within .log-parchment {
-  stroke: #d9921f;
+  stroke: #b09446;
   stroke-width: 3;
 }
 
@@ -367,7 +367,7 @@ html:has(.app.is-place) {
   border-width: 9px 0;
   outline: 0;
   background: transparent;
-  color: #2b1a10;
+  color: #231b13;
   font: inherit;
   font-size: 20px;
   line-height: 25px;
@@ -379,7 +379,7 @@ html:has(.app.is-place) {
 }
 
 .input-bar textarea::placeholder {
-  color: #4a3222;
+  color: #3f3327;
   opacity: 0.85;
   font-style: italic;
 }
@@ -391,7 +391,7 @@ html:has(.app.is-place) {
   place-items: center;
   width: 44px;
   height: 48px;
-  color: #6b4326;
+  color: #58452f;
 }
 
 .paste svg {
@@ -403,7 +403,7 @@ html:has(.app.is-place) {
 
 .paste:hover svg,
 .paste:active svg {
-  background: rgba(140, 90, 40, 0.18);
+  background: rgba(90, 80, 40, 0.18);
 }
 
 .paste:active svg {
@@ -421,7 +421,7 @@ html:has(.app.is-place) {
 .wax-seal {
   display: block;
   overflow: visible;
-  filter: drop-shadow(0 0 5px rgba(255, 170, 70, 0.75));
+  filter: drop-shadow(0 0 5px rgba(255, 226, 150, 0.7));
   transition: transform 0.1s ease;
 }
 
@@ -471,7 +471,7 @@ html:has(.app.is-place) {
 .send:focus-visible,
 .paste:focus-visible,
 .dialogue-wrap .choices .pill:focus-visible {
-  outline: 3px solid #ffd070;
+  outline: 3px solid #f4e2a0;
   outline-offset: 2px;
 }
 
@@ -537,20 +537,17 @@ html:has(.app.is-place) {
 .in-tree .sign-board,
 .in-tree .brass,
 .in-tree .log-frame,
-.in-tree .ember-flame {
-  filter: saturate(0.72) brightness(0.9);
+.in-tree .ember-flame,
+.in-tree .wax-seal {
+  filter: brightness(0.93);
   transition: filter 2s;
 }
 
-.in-tree .wax-seal {
-  filter: hue-rotate(95deg) saturate(0.5) brightness(0.95);
+.app.in-tree:has(.tree-view[data-light='dawn']) :is(.sign-board, .brass, .log-frame, .ember-flame, .wax-seal) {
+  filter: none;
 }
 
-.app.in-tree:has(.tree-view[data-light='dawn']) :is(.sign-board, .brass, .log-frame, .ember-flame) {
-  filter: saturate(0.85);
-}
-
-.app.in-tree .foot::before {
+.in-tree .foot::before {
   top: -58px;
 }
 
@@ -641,6 +638,6 @@ html:has(.app.is-place) {
 }
 
 .camp-sign:focus-visible {
-  outline: 3px solid #ffd070;
+  outline: 3px solid #f4e2a0;
   outline-offset: 2px;
 }

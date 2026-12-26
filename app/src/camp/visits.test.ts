@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import camp from '../data/camp.json'
 import type { Task } from '../state/types'
-import { chromeHeight, frame } from './light'
+import { animalsOf, chromeHeight, frame, hangSigns, standOf } from './light'
+import type { LayoutName } from './light'
+import { PLACE_NAMES } from '../tree/places'
 import { dayOf, lineUp, pinTag, settled, spokenName, tagLines, tagPapers, tagRoom } from './visits'
 import type { Box } from './visits'
 
@@ -57,20 +59,23 @@ describe('what a tag says', () => {
 const hit = (a: Box, b: Box) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 1 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 1
 
 describe('where they are', () => {
-  it.each(['wide', 'phone'] as const)('no animal in the %s camp stands on a sign, a leaf or Taper, or right on another', (name) => {
-    const plan = camp.layouts[name]
-    const letter = name === 'wide' ? 21 : 16
-    const him = plan.taper.resting
-    // His coat, without the empty corners of his picture.
-    const taper = { x: him.x + him.w * 0.24, y: him.y, w: him.w * 0.42, h: him.h * 0.92 }
-    const trees = [...Object.entries(plan.trees), ['nearOak', plan.nearOak] as const]
-    const clear = trees.flatMap(([, t]) => [
-      { what: 'sign', x: t.sign.x - letter * 2.2, y: t.sign.y + 8, w: letter * 4.4, h: letter * 1.9 },
-      ...t.leaves.map((l) => ({ what: 'leaf', x: l.x - plan.leaf * 0.4, y: l.y + 2, w: plan.leaf * 0.8, h: plan.leaf * 0.8 })),
-    ])
-    const animals = Object.entries(plan.animals)
+  /** The wizard without the empty corners of his picture, and the fire. */
+  const atTheFire = (name: LayoutName) => {
+    const [x, foot, w] = camp.layouts[name].taper
+    const h = w * camp.taper.ratio
+    const [fx, ffoot, fw] = camp.layouts[name].fire
+    const fh = fw * camp.fire.ratio
+    return [
+      { what: 'taper', x: x + w * 0.24, y: foot - h * 0.9, w: w * 0.46, h: h * 0.82 },
+      // The flames and the kettle: whoever sits in front may overlap the stones round them.
+      { what: 'flames', x: fx - fw * 0.3, y: ffoot - fh * 0.75, w: fw * 0.6, h: fh * 0.55 },
+    ]
+  }
+
+  it.each(['wide', 'phone'] as const)('no animal in the %s camp stands on Taper, the flames or right on another', (name) => {
+    const animals = Object.entries(animalsOf(name))
     const wrong = animals.flatMap(([animal, a], i) => [
-      ...[...clear, { what: 'taper', ...taper }].filter((c) => hit(a, c)).map((c) => `${animal} on ${c.what} ${c.x} ${c.y}`),
+      ...atTheFire(name).filter((c) => hit(a, c)).map((c) => `${animal} on ${c.what}`),
       ...animals
         .slice(i + 1)
         .filter(([, b]) => {
@@ -90,27 +95,15 @@ describe('where they are', () => {
     ['phone', 1],
     ['phone', 2],
     ['phone', 6],
-  ] as const)('in the %s camp with %i trees every animal can be seen and pressed', (name, count) => {
-    const { trees, nearOak, animals } = camp.layouts[name]
-    const planted = count === 6 ? Object.values(trees) : [nearOak, ...(count === 2 ? [trees.willow] : [])]
-    const wrong = Object.entries(animals).flatMap(([animal, a]) => {
-      const x = a.x + a.w / 2
-      const y = a.y + a.h / 2
-      // The same box and rounded shape a tree is pressed by (.v-touch).
-      const under = planted.some((t) => {
-        if (Math.round(t.y) < a.z) return false
-        const parts = [t.still, ...t.crowns]
-        const left = Math.min(...parts.map((p) => p.x))
-        const right = Math.max(...parts.map((p) => p.x + p.w))
-        const top = Math.min(...parts.map((p) => p.y))
-        const w = (right - left) * 0.8
-        const h = (t.still.y + t.still.h - top) * 0.95
-        const across = Math.abs(x - (left + right) / 2) / (w / 2)
-        const middle = top + (t.still.y + t.still.h - top) * 0.03 + h * 0.5
-        return across < 1 && Math.abs(y - middle) < h / 2 && across ** 2 + (Math.min(y - middle, 0) / (h / 2)) ** 2 < 1
-      })
-      return [...(under ? [`${animal} is under a tree`] : []), ...(a.hidden > 0.25 ? [`${animal} is ${a.hidden} hidden`] : [])]
-    })
+  ] as const)('in the %s camp with %i trees no sign hides the middle of an animal', (name, count) => {
+    const view = frame(name, ...((name === 'wide' ? [1440, 900] : [390, 844]) as [number, number]))
+    const signs = PLACE_NAMES.slice(0, count).map((place, i) => ({ ...standOf(name, i, count, place).sign, name: 'Someday', count: 3 }))
+    const boards = hangSigns(signs, view, name)
+    const wrong = Object.entries(animalsOf(name)).flatMap(([animal, a]) =>
+      boards.some((b) => Math.abs(a.x + a.w / 2 - b.x) < b.width / 2 && a.y + a.h / 2 > b.y && a.y + a.h / 2 < b.y + b.size * 1.8)
+        ? [animal]
+        : [],
+    )
     expect(wrong).toEqual([])
   })
 
@@ -128,7 +121,7 @@ describe('where they are', () => {
     const room = tagRoom(view, chromeHeight(name, h))
     const size = Math.max(16 / view.scale, name === 'wide' ? 19 : 16)
     const long = days.map((t) => ({ ...t, title: 'Return the library books and pay the small fine at the desk' }))
-    for (const a of Object.values(camp.layouts[name].animals)) {
+    for (const a of Object.values(animalsOf(name))) {
       expect(a.x).toBeGreaterThanOrEqual(view.left)
       expect(a.x + a.w).toBeLessThanOrEqual(view.left + view.width)
       expect(a.y).toBeGreaterThanOrEqual(view.top)

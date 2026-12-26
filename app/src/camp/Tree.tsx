@@ -3,28 +3,16 @@ import type { CSSProperties } from 'react'
 import camp from '../data/camp.json'
 import { doneCount, visibleTasks } from '../state/store'
 import { Gilt, MattersSign } from '../tree/Lantern'
+import type { PlaceName } from '../tree/places'
 import type { AppState, Task, Tree } from '../state/types'
-import { onTheTree } from './light'
-import type { Kind, LayoutName } from './light'
+import { leafSize, nearness, onTheTree } from './light'
+import type { LayoutName, Stand } from './light'
 
 /** Seconds from one gust to the next, and how long a gust takes to cross the valley. Shared by everything it moves. */
 export const GUST = 8
 const CROSSING = 2.8
 
-export interface Piece {
-  src: string
-  x: number
-  y: number
-  w: number
-  h: number
-}
-
-/** Place a picture by its corner, in scene units, inside something whose own corner is at (x, y). */
-export function put(piece: Piece, x = 0, y = 0): CSSProperties {
-  return { left: piece.x - x, top: piece.y - y, width: piece.w, height: piece.h }
-}
-
-export const picture = (piece: { src: string }) => `art/camp/${piece.src}.webp`
+export const picture = (name: string) => `art/camp/${name}.webp`
 
 /**
  * When the gust reaches a point. Counted from when the page opened, not from when the thing appeared, so a tree
@@ -35,46 +23,35 @@ export function useGust(): (x: number, width: number, late?: number) => string {
   return (x, width, late = 0) => `${((x / width) * CROSSING + late - since - GUST).toFixed(2)}s`
 }
 
-/** Standing crowns lean with the wind from the bough up. Hanging ones trail downwind from the bough down. */
-const LEAN: Record<Kind, [turn: number, skew: number]> = {
-  oak: [4.8, -6],
-  willow: [-7, 9],
-  birch: [5.6, -6.5],
-  pine: [3.8, -8],
-  cherry: [4.8, -5.5],
-  wisteria: [-4.8, 8],
-}
-/** No two crowns of a tree swing alike: each its own share of the gust, and its own moment. */
-const SHARE = [1, 1.14, 0.84]
-const LATE = [0, 0.32, 0.17]
+/** No two trees swing alike: each its own share of the gust, and its own moment. */
+const SHARE = [1, 0.92, 1.1, 0.86, 1.04, 0.95]
+const LATE = [0, 0.3, 0.12, 0.42, 0.21, 0.05]
+/** How far the top of a big crown goes over in a gust, in scene units. */
+const LEAN: Record<LayoutName, number> = { wide: 14, phone: 7.6 }
+/** How much the sleeping giant's body swells with one long breath. */
+const BREATH = 0.045
 
 function isNew(iso: string): boolean {
   return Date.now() - Date.parse(iso) < 2500
 }
 
-function Night({ src, dark }: { src: string; dark: number }) {
-  if (dark < 0.01) return null
-  const mask = `url("${src}")`
-  return <i className="v-dark" style={{ opacity: dark, maskImage: mask, WebkitMaskImage: mask }} />
-}
-
 export interface TreeShape {
   tree: Tree
-  kind: Kind
+  place: PlaceName
   tasks: Task[]
   open: number
   grown: number
 }
 
-export function shapeOf(state: AppState, tree: Tree, kind: Kind): TreeShape {
+export function shapeOf(state: AppState, tree: Tree, place: PlaceName): TreeShape {
   const tasks = visibleTasks(state, tree.id)
   return {
     tree,
-    kind,
+    place,
     tasks,
     open: tasks.filter((t) => t.status === 'open').length,
     // A tree thickens a little with everything finished on it.
-    grown: 0.94 + 0.06 * Math.min(doneCount(state, tree.id) / 12, 1),
+    grown: 1 + 0.04 * Math.min(doneCount(state, tree.id) / 12, 1),
   }
 }
 
@@ -88,101 +65,136 @@ function withGold(chosen: Task[], all: Task[]): Task[] {
   return last < 0 ? chosen : chosen.map((t, i) => (i === last ? gold : t))
 }
 
-export type TreePlan = (typeof camp.layouts)[LayoutName]['trees'][Kind]
+/** The picture of a tree, lit for where it stands, with the mist of the distance over it. */
+function Painting({ src, filter, mist }: { src: string; filter: string; mist: number }) {
+  const mask = `url("${src}")`
+  return (
+    <>
+      <img src={src} alt="" draggable={false} style={{ filter }} />
+      {mist > 0 && (
+        <i
+          className="v-veil"
+          style={{
+            background: `linear-gradient(rgba(22,72,96,${mist * 1.1}), rgba(52,112,132,${mist * 2}))`,
+            maskImage: mask,
+            WebkitMaskImage: mask,
+          }}
+        />
+      )}
+    </>
+  )
+}
+
+/** Two patches of foliage, one out on each side of the crown, that rustle on their own. */
+function patchesOf(place: PlaceName): [number, number][] {
+  const { leaves, bend } = camp.places[place]
+  const high = leaves.filter(([, y]) => y < bend - 0.18).sort((a, b) => a[0] - b[0])
+  return [high[high.length - 1], high[0]].map(([x, y]) => [x, y])
+}
 
 interface ValleyTreeProps {
   shape: TreeShape
   layout: LayoutName
-  /** Its pictures and places, for where it stands. */
-  plan: TreePlan
-  /** How dark it stands, 0 to 1, for how far the light reaches now. */
-  dark: number
+  /** Where it stands, by its planting order. */
+  stand: Stand
+  index: number
+  /** The embers the camp is showing: how far the light reaches. */
+  embers: number
   onOpen: () => void
 }
 
-/** One tree: still wood and deep foliage, and three crowns in front that the gust moves one after another. */
-export function ValleyTree({ shape, layout, plan, dark, onOpen }: ValleyTreeProps) {
-  const { tree, kind, open, grown } = shape
+/** One painting of a tree in two halves: the lower one stands, and the crown above leans from where they meet. */
+export function ValleyTree({ shape, layout, stand, index, embers, onOpen }: ValleyTreeProps) {
+  const { tree, place, open, grown } = shape
   const gust = useGust()
-  const box = plan.still
-  const left = Math.min(box.x, ...plan.crowns.map((c) => c.x))
-  const top = Math.min(box.y, ...plan.crowns.map((c) => c.y))
-  const right = Math.max(box.x + box.w, ...plan.crowns.map((c) => c.x + c.w))
-  const bottom = box.y + box.h
-  const leaves = withGold(onTheTree(shape.tasks, plan.leaves.length), shape.tasks).map((task, i) => ({ task, place: plan.leaves[i], i }))
+  const plan = camp.layouts[layout]
+  const { bend } = camp.places[place]
+  const { x, y, w, h, mid, foot, mist } = stand
+  const src = picture(`tree-${place}`)
+  const near = nearness(layout, embers, mid, foot, 2.2)
+  const filter = `brightness(${(0.7 + near * 0.32).toFixed(2)}) saturate(${(0.86 + near * 0.1).toFixed(2)})`
+  const share = SHARE[index % SHARE.length]
+  const shift = LEAN[layout] * share * Math.min(Math.sqrt(w / plan.slots[0][2]), 1.1)
+  const lean = (Math.atan(shift / (bend * h)) * 180) / Math.PI
+  const spots = camp.places[place].leaves
+  const leaves = withGold(onTheTree(shape.tasks, spots.length), shape.tasks).map((task, i) => ({ task, spot: spots[i], i }))
   const golden = leaves.some(({ task }) => isGold(task))
-  const size = camp.layouts[layout].leaf * 1.1
+  const size = leafSize(layout, w)
+  const breathes = place === 'stag' ? 'v-breathes' : ''
+  const patch = w * 0.34
+  const percent = `${bend * 100}%`
 
   return (
     <button
       type="button"
       className={`tree ${isNew(tree.createdAt) ? 'sprout' : ''}`}
-      style={
-        {
-          left,
-          top,
-          width: right - left,
-          height: bottom - top,
-          zIndex: Math.round(plan.y),
-          transformOrigin: `${plan.x - left}px ${plan.y - top}px`,
-          scale: grown,
-        } as CSSProperties
-      }
+      style={{ left: x, top: y, width: w, height: h, zIndex: Math.round(foot), transformOrigin: '50% 96%', scale: grown } as CSSProperties}
       onClick={onOpen}
       aria-label={`${tree.name} tree, ${open} open${golden ? ', a golden leaf' : ''}`}
+      data-place={place}
     >
       <span className="v-touch" />
-      <span className="v-still" style={put(box, left, top)}>
-        <img src={picture(box)} alt="" draggable={false} />
-        <Night src={picture(box)} dark={dark} />
-      </span>
-      {plan.crowns.map((crown, c) => (
-        <span
-          key={c}
-          className="v-crown"
-          style={{
-            ...put(crown, left, top),
-            transformOrigin: `${crown.px - crown.x}px ${crown.py - crown.y}px`,
-            '--turn': `${LEAN[kind][0] * SHARE[c]}deg`,
-            '--skew': `${LEAN[kind][1] * SHARE[c]}deg`,
-            animationDelay: gust(crown.px, camp.layouts[layout].size[0], LATE[c]),
-          } as CSSProperties}
-        >
-          <img src={picture(crown)} alt="" draggable={false} />
-          <Night src={picture(crown)} dark={dark} />
-          {leaves
-            .filter(({ place }) => place.crown === c)
-            .map(({ task, place, i }) => {
-              const own = size * (0.92 + ((i * 37) % 5) * 0.045)
-              const turn = ((i * 53 + kind.length * 17) % 50) - 25
-              const done = task.status === 'done'
-              return (
-                <span
-                  key={task.id}
-                  data-task={task.id}
-                  className={`${done ? 'v-blossom' : 'v-leaf'} ${isGold(task) ? 'v-gold ' : ''}${
-                    isNew(done ? (task.closedAt ?? '') : task.createdAt) ? 'v-fresh' : ''
-                  }`}
-                  style={{
-                    left: place.x - crown.x - own / 2,
-                    top: place.y - crown.y,
-                    width: own,
-                    height: own,
-                  }}
-                >
-                  <img
-                    src={done ? 'art/blossom.webp' : `art/camp/leaf-${(i + kind.length) % 3}.webp`}
-                    alt=""
-                    draggable={false}
-                    style={{ rotate: `${turn}deg` }}
-                  />
-                  {isGold(task) && <Gilt />}
-                  {isGold(task) && <MattersSign />}
-                </span>
-              )
-            })}
+      <span className={`v-lower ${breathes}`} style={{ '--swell': 1 + BREATH } as CSSProperties}>
+        <span className="v-half" style={{ clipPath: `inset(calc(${percent} - 0.6px) 0 0 0)` }}>
+          <Painting src={src} filter={filter} mist={mist} />
         </span>
-      ))}
+      </span>
+      {/* The crown rides up and down on the breathing body, so the two never part. */}
+      <span className={`v-lift ${breathes}`} style={{ '--rise': `${-(BREATH * (1 - bend) * h).toFixed(2)}px` } as CSSProperties}>
+        <span
+          className="v-upper"
+          style={
+            {
+              transformOrigin: `50% ${percent}`,
+              '--lean': `${lean.toFixed(2)}deg`,
+              animationDelay: gust(mid, plan.size[0], LATE[index % LATE.length]),
+            } as CSSProperties
+          }
+        >
+          <span className="v-half" style={{ clipPath: `inset(-20% -20% calc(${100 - bend * 100}% - 0.8px) -20%)` }}>
+            <Painting src={src} filter={filter} mist={mist} />
+          </span>
+          {patchesOf(place)
+            .slice(0, layout === 'wide' ? 2 : 1)
+            .map(([px, py], i) => (
+              <span
+                key={i}
+                className="v-patch"
+                style={{
+                  left: px * w - patch / 2,
+                  top: py * h - patch / 2,
+                  width: patch,
+                  height: patch,
+                  animationDelay: `${-(index * 0.73 + i * 1.31)}s`,
+                  animationDuration: `${2.3 + ((index + i * 3) % 4) * 0.45}s`,
+                }}
+              >
+                <span style={{ left: patch / 2 - px * w, top: patch / 2 - py * h, width: w, height: h }}>
+                  <Painting src={src} filter={filter} mist={mist} />
+                </span>
+              </span>
+            ))}
+          {leaves.map(({ task, spot, i }) => {
+            const done = task.status === 'done'
+            const tall = size * (done ? 1.05 : isGold(task) ? 1.75 : 1.35)
+            const wide = tall / camp.bits[done ? 'blossom' : 'leaf'].ratio
+            return (
+              <span
+                key={task.id}
+                data-task={task.id}
+                className={`${done ? 'v-blossom' : 'v-leaf'} ${isGold(task) ? 'v-gold ' : ''}${
+                  isNew(done ? (task.closedAt ?? '') : task.createdAt) ? 'v-fresh' : ''
+                }`}
+                style={{ left: spot[0] * w, top: spot[1] * h, width: wide, height: tall }}
+              >
+                <img src={picture(done ? 'blossom' : 'leaf')} alt="" draggable={false} style={{ rotate: `${((i * 53) % 40) - 20}deg` }} />
+                {isGold(task) && <Gilt />}
+                {isGold(task) && <MattersSign />}
+              </span>
+            )
+          })}
+        </span>
+      </span>
     </button>
   )
 }

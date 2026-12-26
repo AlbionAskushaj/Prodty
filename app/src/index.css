@@ -1024,8 +1024,8 @@ body {
   height: 14px;
   border-radius: 50%;
   background: #ffe08a;
-  border: 2.5px solid var(--rust);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--amber) 45%, transparent);
+  border: 2.5px solid #c9ad55;
+  box-shadow: 0 0 0 3px rgba(255, 226, 150, 0.45);
   pointer-events: none;
   opacity: 0;
 }
@@ -1034,7 +1034,7 @@ body {
   width: 9px;
   height: 9px;
   border-width: 0;
-  background: var(--amber);
+  background: #ffe296;
   box-shadow: none;
 }
 

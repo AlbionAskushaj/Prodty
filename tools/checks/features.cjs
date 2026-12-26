@@ -61,6 +61,34 @@ const out = process.argv[2];
   }));
   console.log('months later      |', JSON.stringify(later));
   await page.screenshot({ path: `${out}/4-months-later.png` });
+  // Earned stars can really be seen: the pixels where each one is change when it is taken away.
+  const STARS = '.stars i, .constellations path';
+  for (const [size, width, height] of [['phone', 390, 844], ['wide', 1440, 900]]) {
+    await page.setViewportSize({ width, height }); await page.waitForTimeout(900);
+    const shot = () => page.screenshot({ scale: 'css', animations: 'disabled' }).then((b) => b.toString('base64'));
+    const boxes = await page.locator(STARS).evaluateAll((all) => all.map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }));
+    const shown = await shot();
+    const hide = await page.addStyleTag({ content: `.stars i, .constellations path { visibility: hidden !important; }` });
+    const without = await shot();
+    await hide.evaluate((e) => e.remove());
+    const seen = await page.evaluate(async ([a, b, stars]) => {
+      const pixels = async (data) => {
+        const img = new Image(); img.src = `data:image/png;base64,${data}`; await img.decode();
+        const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+        const g = c.getContext('2d'); g.drawImage(img, 0, 0); return g;
+      };
+      const [one, two] = [await pixels(a), await pixels(b)];
+      return stars.filter(([x, y, w, h]) => {
+        const read = (g) => g.getImageData(Math.floor(x), Math.floor(y), Math.ceil(w) + 1, Math.ceil(h) + 1).data;
+        const [p, q] = [read(one), read(two)];
+        return p.some((v, i) => Math.abs(v - q[i]) > 60);
+      }).length;
+    }, [shown, without, boxes]);
+    // One or two may sit under the count or the sound button.
+    const ok = boxes.length > 0 && seen >= boxes.length * 0.9;
+    if (!ok) process.exitCode = 1;
+    console.log(`${ok ? 'ok  ' : 'FAIL'} ${size}: earned stars can be seen (${seen} of ${boxes.length})`);
+  }
   const sounds = await page.evaluate(() => performance.getEntriesByType('resource').filter((r) => r.name.includes('/audio/')).map((r) => r.name.split('/').pop()));
   console.log('sound files loaded:', sounds.join(', '));
   console.log('errors:', errors.length ? errors : 'none');

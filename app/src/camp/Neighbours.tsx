@@ -5,10 +5,8 @@ import { FLAT_EMBERS } from '../state/store'
 import { neighbours } from '../state/neighbours'
 import type { Animal, Neighbour } from '../state/neighbours'
 import type { AppState } from '../state/types'
-import { chromeHeight } from './light'
-import type { Camera, LayoutName } from './light'
-import { picture, put } from './Tree'
-import type { Piece } from './Tree'
+import { animalsOf, chromeHeight, nearness } from './light'
+import type { Camera, Drawn, LayoutName } from './light'
 import { APART, apart, lineUp, pinTag, settled, spokenName, stringTo, tagLines, tagPapers, tagRoom } from './visits'
 import type { Box, Pinned, Placed } from './visits'
 
@@ -19,17 +17,21 @@ const TAG_BRIEFLY = 3500
 const QUIET_FOR = 25000
 const REGULARS: Placed[] = ['heron', 'frog', 'fox']
 
-interface Drawn extends Piece {
-  z: number
-  eyes: number[][]
-  lifted: boolean
-  shadow?: Piece
-}
+/** Whatever stands on the ground is in front of what stands behind it, and of every tree. */
+export const ON_GROUND = 700
 
 /** Whoever has made an entrance since the page was opened. It outlives the camp, which goes away while a tree is open. */
 const came = new Set<string>()
 
-const animalsOf = (layout: LayoutName) => camp.layouts[layout].animals as Record<Placed, Drawn>
+/** The soft dark under somebody's feet. */
+function Ground({ piece, away = false }: { piece: Drawn; away?: boolean }) {
+  return (
+    <span
+      className={`v-under ${away ? 'v-away' : ''}`}
+      style={{ left: piece.x + piece.w / 2, top: piece.y + piece.h - 3, width: piece.w * 1.15, height: piece.w * 0.2 }}
+    />
+  )
+}
 
 interface NewTag {
   animal: Animal
@@ -135,10 +137,14 @@ function useBlink(who: Placed[]): Placed | null {
 function Body({ piece, open, beat }: { piece: Drawn; open: boolean; beat: number }) {
   return (
     <span className="v-breath" style={{ animationDelay: `${-beat * 1.37}s`, animationDuration: `${5.2 + (beat % 4) * 0.7}s` }}>
-      <img src={picture(piece)} alt="" draggable={false} />
+      <img src={piece.src} alt="" draggable={false} style={piece.mirrored ? { scale: '-1 1' } : undefined} />
       {open &&
         piece.eyes.map(([x, y, w]) => (
-          <i key={x} className="v-eye" style={{ left: `${x * 100}%`, top: `${y * 100}%`, width: Math.max(w * piece.w, 3) }} />
+          <i
+            key={x}
+            className="v-eye"
+            style={{ left: `${(piece.mirrored ? 1 - x : x) * 100}%`, top: `${y * 100}%`, width: Math.max(w * piece.w, 3) }}
+          />
         ))}
     </span>
   )
@@ -151,22 +157,22 @@ export interface NeighboursProps {
   view: Camera
   /** The window's height, in screen pixels. */
   height: number
-  /** How dark the night still is at a place, 0 to 1. */
-  darkAt: (x: number, y: number) => number
   /** The signs, the glowing leaves and Taper, which a tag should not cover. */
   keepClear: Box[]
   arrived?: string[]
   onArrivalsShown?: () => void
 }
 
-export function Neighbours({ state, embers, layout, view, height, darkAt, keepClear, arrived, onArrivalsShown }: NeighboursProps) {
+export function Neighbours({ state, embers, layout, view, height, keepClear, arrived, onArrivalsShown }: NeighboursProps) {
   const { present, hops, tags, setTags, more } = useArrivals(state, embers, arrived, onArrivalsShown)
   const [opened, setOpened] = useState<Animal | null>(null)
   const deer = useDeer()
-  const animals = animalsOf(layout)
+  const animals = useMemo(() => animalsOf(layout), [layout])
+  // The fox is there from the first night. The water gets its two once there are two trees.
+  const regulars = state.trees.length >= 2 ? REGULARS : REGULARS.filter((a) => a === 'fox')
   // Drawn in one fixed order: moving one in the page would make the others hop again.
   const drawn = [...present].sort((a, b) => a.animal.localeCompare(b.animal))
-  const awake = useBlink([...REGULARS, ...present.map((n) => n.animal)])
+  const awake = useBlink([...regulars, ...present.map((n) => n.animal)])
 
   // A tag somebody asked for stays until they touch something else.
   useEffect(() => {
@@ -225,29 +231,32 @@ export function Neighbours({ state, embers, layout, view, height, darkAt, keepCl
   const close = (key: string) => (key === 'asked' ? setOpened(null) : setTags((t) => t.filter((tag) => tag.taskId !== key)))
 
   const look = (piece: Drawn): CSSProperties => {
-    const dark = darkAt(piece.x + piece.w / 2, piece.y + piece.h)
+    const foot = piece.y + piece.h
     return {
-      ...put(piece),
-      zIndex: piece.z,
+      left: piece.x,
+      top: piece.y,
+      width: piece.w,
+      height: piece.h,
+      zIndex: Math.round(ON_GROUND + foot),
       '--from': piece.x > camp.layouts[layout].fire[0] ? '30px' : '-30px',
-      '--bright': (1 - dark * (piece.lifted ? 0.4 : 1.1)).toFixed(2),
+      '--bright': (0.62 + nearness(layout, embers, piece.x + piece.w / 2, foot, 1.8) * 0.46).toFixed(2),
     } as CSSProperties
-  }
-  const shadow = (animal: Placed, away = false) => {
-    const piece = animals[animal].shadow
-    return piece && <img key={`${animal}-shadow`} className={`v-piece v-shadow ${away ? 'v-away' : ''}`} style={put(piece)} src={picture(piece)} alt="" draggable={false} />
   }
 
   return (
     <>
-      {REGULARS.map((animal, i) => (
+      {regulars.map((animal) => (
+        <Ground key={animal} piece={animals[animal]} />
+      ))}
+      {drawn.map(({ animal }) => (
+        <Ground key={animal} piece={animals[animal]} />
+      ))}
+      <Ground piece={animals.deer} away={!deer.here} />
+      {regulars.map((animal) => (
         <span key={animal} className={`v-animal v-${animal}`} style={look(animals[animal])}>
-          <Body piece={animals[animal]} open={awake === animal} beat={i} />
+          <Body piece={animals[animal]} open={awake === animal} beat={REGULARS.indexOf(animal)} />
         </span>
       ))}
-      {REGULARS.map((animal) => shadow(animal))}
-      {drawn.map(({ animal }) => shadow(animal))}
-      {shadow('deer', !deer.here)}
       <span className={`v-animal v-deer ${deer.here ? 'v-come' : 'v-away'} ${deer.looking ? 'v-looking' : ''}`} style={look(animals.deer)}>
         {deer.here && <Body piece={animals.deer} open={deer.looking} beat={5} />}
       </span>

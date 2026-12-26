@@ -10,7 +10,12 @@
   /* Not even a focused control may scroll the valley sideways. */
   overflow: clip;
   isolation: isolate;
-  background: #0b0b20;
+  /* The very colour along the top of the painting, so the sky never shows where it ends. */
+  background: #001c29;
+}
+
+.scene.camp.v-phone {
+  background: #011e32;
 }
 
 .scene.camp img {
@@ -31,20 +36,26 @@
 }
 
 .v-sky {
-  background: linear-gradient(#0d0e2c 0, #16173f 34%, #292a5e 62%, #55406f 82%, #96606c 94%, #b06a62);
+  background: linear-gradient(#001520, #001c29);
+}
+
+.v-phone .v-sky {
+  background: linear-gradient(#011626, #011e32);
 }
 
 .scene.camp .stars {
   inset: 2% 0 0;
 }
 
+/* Earned stars are warmer, larger and brighter than the ones painted in the sky. */
 .scene.camp .stars i {
-  background: #ffe9b8;
-  scale: 0.8;
+  background: #fff3c4;
+  scale: 0.9;
+  filter: drop-shadow(0 0 3px #ffe9a6) drop-shadow(0 0 6px rgba(255, 233, 166, 0.7));
 }
 
 .scene.camp .stars i:nth-child(3n) {
-  scale: 0.45;
+  scale: 0.65;
 }
 
 .scene.camp .stars i:nth-child(n + 5) {
@@ -72,11 +83,25 @@
 .scene.v-phone .constellations {
   inset: 74px 5% auto;
   width: 90%;
-  height: calc(100% - 74px);
+  height: max(calc(100% - 74px), 40px);
 }
 
 .scene.camp .constellations path {
   animation: none;
+  fill: #fff3c4;
+  filter: drop-shadow(0 0 1px #ffe9a6) drop-shadow(0 0 3px rgba(255, 233, 166, 0.8));
+}
+
+.scene.camp .constellations line {
+  stroke: #e6d596;
+}
+
+.scene.camp .constellations circle {
+  fill: #9dc2cc;
+}
+
+.scene.camp .fireflies i {
+  background: #eef2a0;
 }
 
 /* ---- the painted ground ---- */
@@ -93,25 +118,31 @@
 }
 
 .v-reach {
-  -webkit-mask-image: radial-gradient(ellipse var(--rx) var(--ry) at var(--fx) var(--fy), #000 38%, rgba(0, 0, 0, 0.72) 56%, transparent);
-  mask-image: radial-gradient(ellipse var(--rx) var(--ry) at var(--fx) var(--fy), #000 38%, rgba(0, 0, 0, 0.72) 56%, transparent);
+  -webkit-mask-image: radial-gradient(ellipse var(--rx) var(--ry) at var(--fx) var(--fy), #000 8%, rgba(0, 0, 0, 0.72) 30%, rgba(0, 0, 0, 0.3) 58%, transparent);
+  mask-image: radial-gradient(ellipse var(--rx) var(--ry) at var(--fx) var(--fy), #000 8%, rgba(0, 0, 0, 0.72) 30%, rgba(0, 0, 0, 0.3) 58%, transparent);
 }
 
-.v-shadow {
-  width: auto;
-}
-
-.v-pool {
+.v-under,
+.v-glow {
   position: absolute;
   translate: -50% -50%;
-  background: radial-gradient(closest-side, rgba(255, 178, 74, 0.42), rgba(240, 116, 40, 0.15) 50%, transparent);
-  animation: v-flicker 2.3s ease-in-out infinite;
+  border-radius: 50%;
   pointer-events: none;
+}
+
+.v-under {
+  background: radial-gradient(closest-side, rgba(0, 14, 20, 0.62), rgba(0, 14, 20, 0.32) 60%, transparent);
+  transition: opacity 2.4s ease;
+}
+
+.v-glow {
+  background: radial-gradient(closest-side, rgba(255, 226, 150, 0.5), rgba(255, 226, 150, 0.15) 42%, transparent);
+  mix-blend-mode: screen;
 }
 
 .v-window {
   position: absolute;
-  background: linear-gradient(90deg, transparent 44%, #4a2614 44% 56%, transparent 56%), linear-gradient(#fff0a8, #ffb84a);
+  background: linear-gradient(90deg, transparent 44%, #3b3420 44% 56%, transparent 56%), linear-gradient(#fff8cc, #ffe296);
   border-radius: 1px;
 }
 
@@ -123,11 +154,16 @@
   width: calc(100% + 72px);
   aspect-ratio: 1;
   translate: -50% -50%;
-  background: radial-gradient(closest-side, rgba(255, 190, 90, 0.5), rgba(255, 150, 60, 0.17) 45%, transparent);
+  background: radial-gradient(closest-side, rgba(255, 226, 150, 0.5), rgba(255, 226, 150, 0.15) 45%, transparent);
 }
 
 .v-phone .v-window::before {
   width: calc(100% + 44px);
+}
+
+/* A hut too far off to make out: only its window, with a little warmth round it. */
+.scene.camp .v-far::before {
+  width: calc(100% + 22px);
 }
 
 .v-smoke {
@@ -136,25 +172,32 @@
   height: 74px;
   margin: -74px 0 0 -14px;
   background:
-    radial-gradient(circle 10px at 30% 78%, rgba(205, 190, 225, 0.42), transparent),
-    radial-gradient(circle 14px at 46% 50%, rgba(205, 190, 225, 0.3), transparent),
-    radial-gradient(circle 18px at 62% 22%, rgba(205, 190, 225, 0.18), transparent);
+    radial-gradient(circle 10px at 30% 78%, rgba(165, 205, 205, 0.42), transparent),
+    radial-gradient(circle 14px at 46% 50%, rgba(165, 205, 205, 0.3), transparent),
+    radial-gradient(circle 18px at 62% 22%, rgba(165, 205, 205, 0.18), transparent);
   transform-origin: 26% 100%;
   animation: v-smoke 9s ease-in-out infinite;
   pointer-events: none;
 }
 
-.v-haze {
+.v-band {
   position: absolute;
-  left: -10%;
-  width: 120%;
-  background: radial-gradient(closest-side, rgba(196, 150, 186, 0.26), rgba(150, 130, 190, 0.09) 60%, transparent);
+  z-index: 690;
+  left: -5%;
+  width: 110%;
+  background: linear-gradient(transparent, rgba(70, 128, 146, 0.2) 45%, rgba(70, 128, 146, 0.2) 60%, transparent);
+  filter: blur(6px);
   pointer-events: none;
 }
 
 .v-water {
   position: absolute;
+  left: 0;
+  top: 0;
   overflow: visible;
+  fill: #bfe6f0;
+  fill-opacity: 0.55;
+  pointer-events: none;
   animation: v-ripple 4.6s ease-in-out infinite;
 }
 
@@ -164,13 +207,18 @@
 
 .v-falls {
   position: absolute;
+  left: 0;
+  top: 0;
+  width: 1440px;
+  height: 900px;
+  pointer-events: none;
   animation: v-fall 1.26s linear infinite;
 }
 
 .v-falls path {
-  stroke: #c3cef5;
-  stroke-width: 1.8;
-  stroke-opacity: 0.7;
+  stroke: #d6f2f6;
+  stroke-width: 1.5;
+  stroke-opacity: 0.65;
   stroke-linecap: round;
 }
 
@@ -205,92 +253,101 @@
 }
 
 .tree:focus-visible .v-touch {
-  outline: 3px solid #ffd070;
+  outline: 3px solid #f4e2a0;
 }
 
-.v-still,
-.v-crown {
+.v-lower,
+.v-lift,
+.v-upper,
+.v-half,
+.v-veil,
+.v-patch,
+.v-patch > span {
   position: absolute;
   pointer-events: none;
 }
 
-.v-still > img,
-.v-crown > img {
+.v-lower,
+.v-lift,
+.v-upper,
+.v-half,
+.v-veil {
+  inset: 0;
+}
+
+.v-half > img,
+.v-patch img {
   width: 100%;
   height: 100%;
 }
 
-.v-crown {
+.v-veil {
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+}
+
+.v-upper {
   animation: v-gust 8s infinite;
   will-change: transform;
 }
 
-/* The same picture as a stencil, so a tree the light has not reached yet stands in the dark. */
-.v-dark {
-  position: absolute;
-  inset: 0;
-  background: #1d2050;
-  -webkit-mask-size: 100% 100%;
-  mask-size: 100% 100%;
+.v-patch {
+  -webkit-mask-image: radial-gradient(closest-side, #000 42%, transparent);
+  mask-image: radial-gradient(closest-side, #000 42%, transparent);
+  animation: v-rustle 3s ease-in-out infinite;
+}
+
+/* The sleeping giant: one long breath every six seconds, and its crown rides on it. */
+.v-lower.v-breathes {
+  transform-origin: 50% 100%;
+  animation: v-swell 6s ease-in-out infinite;
+}
+
+.v-lift.v-breathes {
+  animation: v-lift 6s ease-in-out infinite;
 }
 
 .v-leaf,
 .v-blossom {
   position: absolute;
-  transform-origin: 50% 12%;
 }
 
-.v-leaf img {
-  position: absolute;
-  inset: -36%;
-  width: 172%;
-  height: 172%;
-  object-fit: contain;
+.v-leaf {
+  translate: -50% -8%;
+  transform-origin: 50% 8%;
 }
 
-.v-leaf::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: -8%;
-  width: 1.6px;
-  height: 24%;
-  background: #241711;
+.v-blossom {
+  translate: -50% -50%;
 }
 
-/* What matters is a golden leaf, a little larger than the rest, with the same star as its board. */
-.v-leaf.v-gold img {
-  inset: -54%;
-  width: 208%;
-  height: 208%;
-  filter: brightness(1.3) url(#gilt) drop-shadow(0 0 3px rgba(255, 214, 110, 0.95)) drop-shadow(0 0 10px rgba(240, 170, 50, 0.7));
+.scene.camp .v-leaf img,
+.scene.camp .v-blossom img {
+  width: 100%;
+  height: 100%;
+}
+
+.scene.camp .v-leaf img {
+  filter: drop-shadow(0 0 3px rgba(255, 232, 150, 0.9)) drop-shadow(0 0 9px rgba(255, 214, 120, 0.55));
+}
+
+.scene.camp .v-blossom img {
+  filter: drop-shadow(0 0 4px rgba(230, 250, 255, 0.8)) drop-shadow(0 0 9px rgba(170, 230, 240, 0.5));
+}
+
+/* What matters is a golden leaf, larger than the rest, with the same star as its board. */
+.scene.camp .v-leaf.v-gold img {
+  filter: brightness(1.3) url(#gilt) drop-shadow(0 0 3px rgba(255, 228, 140, 0.95)) drop-shadow(0 0 10px rgba(240, 205, 90, 0.8));
 }
 
 .v-gold .matters-sign {
   position: absolute;
   left: 50%;
-  top: 50%;
-  width: max(46%, 10px);
-  height: max(46%, 10px);
-  translate: -50% 10%;
-}
-
-.v-blossom img {
-  width: 74%;
-  height: 74%;
-  margin: 13%;
-  object-fit: contain;
-}
-
-.v-blossom::before {
-  content: '';
-  position: absolute;
-  inset: -20%;
-  background: radial-gradient(closest-side, rgba(255, 214, 150, 0.75), rgba(255, 170, 80, 0.2) 62%, transparent);
-}
-
-.v-blossom img {
-  position: relative;
+  top: 58%;
+  width: max(58%, 9px);
+  height: auto;
+  aspect-ratio: 1;
+  translate: -50% 0;
 }
 
 .v-fresh img {
@@ -306,14 +363,14 @@
   width: max-content;
   align-items: baseline;
   gap: 0.42em;
-  margin-top: 0.6em;
-  padding: 0.24em 0.78em 0.36em;
+  padding: 0.2em 0.8em 0.34em;
   border: 0;
   border-radius: 0;
   background: none;
   box-shadow: none;
-  color: #26170f;
+  color: #f3ead0;
   line-height: 1.2;
+  text-shadow: 0 1px 2px #0a1d20;
   transform: translateX(-50%);
   transform-origin: 0 -0.6em;
   cursor: pointer;
@@ -329,13 +386,13 @@
   position: absolute;
   left: -0.2em;
   right: -0.2em;
-  top: 50%;
+  top: calc(50% - var(--up));
   width: auto;
-  height: max(100%, var(--press));
+  height: calc(var(--up) + var(--down));
   background: none;
   border: 0;
   border-radius: 0;
-  transform: translateY(-50%);
+  transform: none;
 }
 
 .tree-tag svg {
@@ -357,52 +414,37 @@
   position: relative;
   flex: none;
   font-size: 1em;
-  color: #8f2f0d;
+  color: #ffdf8e;
 }
 
 .v-bark {
-  fill: #5d3823;
-  stroke: #1c120d;
-  stroke-width: 2.2;
-  stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
+  fill: #101f1f;
+}
+
+.v-wood {
+  fill: #3d4a37;
 }
 
 .v-grain {
   fill: none;
-  stroke: #a87436;
+  stroke: #6f7a52;
   stroke-width: 1;
-  opacity: 0.6;
-  vector-effect: non-scaling-stroke;
-}
-
-.v-peg {
-  stroke: #1c120d;
-  stroke-width: 4;
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
+  opacity: 0.7;
 }
 
 .v-rope {
   position: absolute;
   left: 20%;
-  top: -0.6em;
-  width: 3.6px;
-  height: 0.95em;
-  margin-left: -1.8px;
-  border: 1px solid #1c120d;
-  border-width: 0 1px;
-  background: repeating-linear-gradient(20deg, #d3a968 0 2px, #7d5a2c 2px 3px);
+  top: -0.62em;
+  width: 2px;
+  height: 0.9em;
+  margin-left: -1px;
+  background: #8d8058;
+  box-shadow: 0 0 0 0.5px #14211f;
 }
 
 .v-right {
   left: 80%;
-}
-
-.v-defs {
-  position: absolute;
-  width: 0;
-  height: 0;
 }
 
 /* ---- Taper and the fire ---- */
@@ -434,6 +476,17 @@
   z-index: 2;
 }
 
+/* The beacon stands dark teal on its far hill. */
+.scene.camp .beacon .tower {
+  fill: #06222f;
+  stroke: #2f6272;
+}
+
+.scene.camp .beacon .lamp {
+  fill: #041a26;
+  stroke: #2f6272;
+}
+
 .v-fire {
   position: absolute;
   pointer-events: none;
@@ -449,16 +502,9 @@
   scale: 0.72;
 }
 
-/* Each flame is one drawing that leaps, not three taking turns: a third of the work, and three of them make a fire. */
+/* Each flame is one painted tongue, and each leaps in its own time. */
 .scene.camp .flame img {
   animation: none;
-  opacity: 0;
-}
-
-.scene.camp .ember img:nth-child(1),
-.scene.camp .v-tongue-0 img:nth-child(1),
-.scene.camp .v-tongue-1 img:nth-child(3),
-.scene.camp .v-tongue-2 img:nth-child(2) {
   opacity: 1;
 }
 
@@ -482,20 +528,26 @@
   right: 14%;
   top: 70%;
   height: 34%;
-  background: radial-gradient(closest-side, rgba(255, 170, 60, 0.6), rgba(255, 110, 30, 0.2) 55%, transparent);
+  background: radial-gradient(closest-side, rgba(255, 226, 150, 0.5), rgba(255, 226, 150, 0.16) 55%, transparent);
 }
 
 .v-halo {
   position: absolute;
   aspect-ratio: 1;
   translate: -50% -50%;
-  background: radial-gradient(closest-side, rgba(255, 206, 112, 0.5), rgba(255, 146, 54, 0.15) 46%, transparent);
+  background: radial-gradient(closest-side, rgba(255, 226, 150, 0.55), rgba(255, 226, 150, 0.16) 42%, transparent);
+}
+
+.v-heart {
+  animation: v-flicker 2.3s ease-in-out infinite;
+  pointer-events: none;
 }
 
 .v-fire .sparks i {
   width: 4px;
   height: 4px;
   animation-name: v-spark;
+  background: #ffe296;
 }
 
 .v-loose {
@@ -511,8 +563,10 @@
   animation-name: v-loose-near;
 }
 
-.v-loose img {
+.scene.camp .v-loose img {
   position: absolute;
+  /* The leaf that glows on a tree, unlit and green: it is only a leaf the wind took. */
+  filter: hue-rotate(62deg) saturate(0.65) brightness(0.62);
 }
 
 /* ---- far off, and looking in ---- */
@@ -534,16 +588,16 @@
   animation: v-blink 5.6s linear infinite;
 }
 
-/* A small pair, close together, half closed against the firelight: amber with a dark slit. */
+/* A small pair, close together, half closed against the firelight: pale gold with a dark slit. */
 .v-eyes i {
   position: absolute;
   width: calc(21 * var(--u));
   height: calc(9.4 * var(--u));
   background:
-    radial-gradient(ellipse 7% 40% at 24% 50%, #17122a 0 80%, transparent),
-    radial-gradient(ellipse 7% 40% at 76% 50%, #17122a 0 80%, transparent),
-    radial-gradient(ellipse 20% 42% at 24% 50%, #d9993c 0 82%, transparent),
-    radial-gradient(ellipse 20% 42% at 76% 50%, #d9993c 0 82%, transparent);
+    radial-gradient(ellipse 7% 40% at 24% 50%, #0b1a1c 0 80%, transparent),
+    radial-gradient(ellipse 7% 40% at 76% 50%, #0b1a1c 0 80%, transparent),
+    radial-gradient(ellipse 20% 42% at 24% 50%, #e2d27e 0 82%, transparent),
+    radial-gradient(ellipse 20% 42% at 76% 50%, #e2d27e 0 82%, transparent);
 }
 
 .v-phone .v-eyes i {
@@ -568,12 +622,11 @@
 .v-shade {
   position: absolute;
   inset: auto 0 0;
-  background: linear-gradient(transparent, rgba(11, 11, 32, 0.22) 55%, rgba(9, 9, 28, 0.6));
+  background: linear-gradient(transparent, rgba(2, 18, 28, 0.2) 55%, rgba(2, 18, 28, 0.55));
 }
 
 /* The middle ones keep still: only what grows at the very edges catches the wind. */
-.scene.v-phone .v-near img,
-.scene.v-wide .v-near img:nth-of-type(n + 4) {
+.scene.v-phone .v-near img {
   animation: none;
 }
 
@@ -586,57 +639,83 @@
 
 /* ---- motion ---- */
 
-/* One gust, then a slow breath until the next, so no glance ever finds a tree quite still. Every crown runs the same eight seconds and starts when the wind gets to it.
-   The turn leads and the skew follows, so the ends of a crown trail its middle, swing past, and settle. */
+/* One gust, then a slow breath until the next, so no glance ever finds a tree quite still. Every crown runs the same
+   eight seconds and starts when the wind gets to it. It leans from where it meets the trunk, goes right with the wind,
+   swings back past and settles. */
 @keyframes v-gust {
   0%,
   100% {
-    transform: rotate(calc(var(--turn) * 0.06)) skewX(calc(var(--skew) * -0.12));
+    transform: none;
     animation-timing-function: ease-in-out;
   }
-  6% {
-    transform: rotate(calc(var(--turn) * 0.78)) skewX(calc(var(--skew) * 0.2));
+  8% {
+    transform: rotate(0.25deg) skewX(calc(var(--lean) * -1));
     animation-timing-function: ease-in-out;
   }
-  11% {
-    transform: rotate(calc(var(--turn) * 0.62)) skewX(calc(var(--skew) * 1));
+  14% {
+    transform: rotate(0.1deg) skewX(calc(var(--lean) * -0.45));
     animation-timing-function: ease-in-out;
   }
-  16% {
-    transform: rotate(calc(var(--turn) * 1.05)) skewX(calc(var(--skew) * 0.66));
+  20% {
+    transform: rotate(0.2deg) skewX(calc(var(--lean) * -0.9));
     animation-timing-function: ease-in-out;
   }
-  21% {
-    transform: rotate(calc(var(--turn) * 0.55)) skewX(calc(var(--skew) * 1.05));
+  30% {
+    transform: skewX(calc(var(--lean) * 0.28));
     animation-timing-function: ease-in-out;
   }
-  28% {
-    transform: rotate(calc(var(--turn) * -0.42)) skewX(calc(var(--skew) * 0.1));
+  39% {
+    transform: skewX(calc(var(--lean) * -0.34));
     animation-timing-function: ease-in-out;
   }
-  35% {
-    transform: rotate(calc(var(--turn) * 0.3)) skewX(calc(var(--skew) * -0.42));
+  50% {
+    transform: skewX(calc(var(--lean) * 0.2));
     animation-timing-function: ease-in-out;
   }
-  43% {
-    transform: rotate(calc(var(--turn) * -0.3)) skewX(calc(var(--skew) * 0.3));
+  63% {
+    transform: skewX(calc(var(--lean) * -0.28));
     animation-timing-function: ease-in-out;
   }
-  53% {
-    transform: rotate(calc(var(--turn) * 0.32)) skewX(calc(var(--skew) * -0.22));
-    animation-timing-function: ease-in-out;
-  }
-  65% {
-    transform: rotate(calc(var(--turn) * -0.3)) skewX(calc(var(--skew) * 0.3));
-    animation-timing-function: ease-in-out;
-  }
-  77% {
-    transform: rotate(calc(var(--turn) * 0.32)) skewX(calc(var(--skew) * -0.24));
+  76% {
+    transform: skewX(calc(var(--lean) * 0.2));
     animation-timing-function: ease-in-out;
   }
   89% {
-    transform: rotate(calc(var(--turn) * -0.26)) skewX(calc(var(--skew) * 0.22));
+    transform: skewX(calc(var(--lean) * -0.24));
     animation-timing-function: ease-in-out;
+  }
+}
+
+@keyframes v-rustle {
+  0%,
+  100% {
+    transform: none;
+  }
+  35% {
+    transform: translate(1.4px, -0.8px) rotate(2deg);
+  }
+  70% {
+    transform: translate(-0.8px, 0.6px) rotate(-1.4deg);
+  }
+}
+
+@keyframes v-swell {
+  0%,
+  100% {
+    transform: none;
+  }
+  46% {
+    transform: scaleY(var(--swell));
+  }
+}
+
+@keyframes v-lift {
+  0%,
+  100% {
+    transform: none;
+  }
+  46% {
+    transform: translateY(var(--rise));
   }
 }
 
@@ -905,7 +984,7 @@
 }
 
 .scene.camp .v-neighbour:focus-visible {
-  outline: 3px solid #ffd070;
+  outline: 3px solid #f4e2a0;
   outline-offset: 3px;
   border-radius: 8px;
 }
@@ -915,8 +994,8 @@
   aspect-ratio: 1;
   translate: -50% -50%;
   border-radius: 50%;
-  background: radial-gradient(circle at 56% 50%, #17122a 0 32%, #ffd06a 40% 100%);
-  box-shadow: 0 0 0 0.8px #17122a;
+  background: radial-gradient(circle at 56% 50%, #0b1a1c 0 32%, #ffe296 40% 100%);
+  box-shadow: 0 0 0 0.8px #0b1a1c;
 }
 
 /* In from the dark in two small hops, and still. */
@@ -929,10 +1008,6 @@
     opacity 2.4s ease,
     transform 0.7s ease;
   transform-origin: 50% 100%;
-}
-
-.v-shadow {
-  transition: opacity 2.4s ease;
 }
 
 .scene.camp .v-away {
@@ -955,9 +1030,9 @@
   justify-content: center;
   gap: 0.2em;
   padding: 0.42em 0.8em 0.5em;
-  color: #2b1a10;
+  color: #16261f;
   line-height: 1.14;
-  filter: drop-shadow(0 3px 2px rgba(6, 6, 22, 0.55));
+  filter: drop-shadow(0 3px 2px rgba(1, 14, 22, 0.55));
   animation: v-tag 0.35s ease-out both;
 }
 
@@ -966,7 +1041,7 @@
   position: absolute;
   z-index: -1;
   inset: 0;
-  background: linear-gradient(95deg, #fff3cf, #f2d9a0);
+  background: linear-gradient(95deg, #f1efdc, #d8d6b6);
   clip-path: polygon(0 0, 99% 2%, 100% 97%, 1% 100%);
 }
 
@@ -977,8 +1052,8 @@
   height: 0.36em;
   translate: -50% -50%;
   border-radius: 50%;
-  background: #4a2f1c;
-  box-shadow: 0 0 0 0.12em #c98f4a;
+  background: #2f3b2a;
+  box-shadow: 0 0 0 0.12em #a7a57c;
 }
 
 .v-string {
@@ -988,8 +1063,8 @@
   height: 1.8px;
   margin-top: -0.9px;
   border-radius: 1px;
-  background: #e9c987;
-  box-shadow: 0 0 0 0.6px #2b1a10;
+  background: #d9d5ae;
+  box-shadow: 0 0 0 0.6px #101f1f;
   transform-origin: 0 50%;
   animation: v-string 0.35s ease-out both;
 }
@@ -1033,7 +1108,7 @@
 
 .v-tag em {
   display: block;
-  color: #7a3a1c;
+  color: #4c5c32;
 }
 
 /* With the valley full, the smallest movements on a phone stand still so the animals can have them. */
@@ -1112,7 +1187,6 @@
     transition: none !important;
   }
 
-  .scene.camp .flame img:first-child,
   .scene.camp .fireflies i {
     opacity: 1;
   }

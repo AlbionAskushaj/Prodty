@@ -333,7 +333,7 @@ export default function App() {
       <div className="hud">
         <span className="embers" aria-label={`${shownEmbers} embers`}>
           <SignBoard />
-          <img className="ember-flame" src="art/flame-1.webp" alt="" draggable={false} />
+          <img className="ember-flame" src="art/camp/flame-small.webp" alt="" draggable={false} />
           <span key={shownEmbers} className="ember-count">
             {shownEmbers}
           </span>
