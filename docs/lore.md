@@ -117,7 +117,7 @@ You beat Wick and release him, and he finally finds peace. The app does not end 
 His true name is **Taper**: the thin candle used to light other candles, which passes its flame on and gets shorter doing it. He named Wick as the one he meant to pass his flame to.
 
 - He has two names. The world knows his war title, the Dawnbringer, and Wick sneers it at him. Taper is the humble name only Wick ever used.
-- You name him in the first five minutes and he takes the name warmly.
+- He does not ask for a name. For the first part of the game he is just an unnamed wizard, and he gets his name in some sneakier way, maybe after the first adventure into the lost woods (owner, 26 December 2026). How it happens is still open. He takes the name warmly.
 - He hints it is not his: a half-second pause before he answers to it, a scratched-out inscription on old gear, a keeper who starts to address him and is cut off.
 - Wick taunts you with it before you know it: "Has he told you his name? No. He wouldn't."
 - The reveal comes after Wick is defeated. As he is released, Wick's last word is "Taper", said with love for the first time since the siege. The wizard answers "Wick", a name he has never said aloud until then.

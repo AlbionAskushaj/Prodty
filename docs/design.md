@@ -165,7 +165,7 @@ To be tried and adjusted in play.
 
 - No sign-up wall. You open into a small clearing with one sapling and a dim lantern on the ground.
 - You tap the lantern and he wakes.
-- You name him.
+- He does not ask for a name: he is an unnamed wizard until later. See `lore.md`.
 - He asks what is on your mind, you type anything, and your first leaves appear.
 - He picks the smallest thing and asks if you can do it now. First bloom, first embers and a guaranteed first parcel follow.
 - Bounties, the vault, the Dark and bosses are each introduced the first time they become relevant.

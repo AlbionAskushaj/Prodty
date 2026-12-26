@@ -13,6 +13,7 @@ What the owner has told us about how Prodty should look, feel and behave. Every 
 - "Less of that halloween vibe": less orange and less red. They like "the adventurism"; the Sleeping Stag (a giant whose antlers are the tree) is their favourite.
 - A different style of tree for each category. They want all of the painted ones in: Sleeping Stag, Turtle Island, Library Tree, Waterfall Tree, Sky Harbour, Song Tree.
 - The opening "feels very cheap and plastic". The "main issue" is a "lack of immersion in the feel of the app": the first minute must pull you into the place.
+- A quiet opening, not a show. In the sketch of 24 December the dark lantern you breathe on was "perfect"; the jump to the wizard was "so fast" and the forest walk and lit valley "wayyy too much". Let a moment sit, and hold the big things back.
 - When they like several things, find the way to have them all instead of asking them to choose. (The stag: dawn by day, blue hour by night.)
 - They love the pinboard and how the board looks: aged parchment, a fantasy map, drawn in ink.
 - An empty background is "too blank". A place always has something in it.
@@ -22,6 +23,7 @@ What the owner has told us about how Prodty should look, feel and behave. Every 
 
 ## How it behaves
 
+- The story is "sneaky": let people find things out. He never just asks what to be called.
 - Rare, unexplained things are welcome: they chose the giant shadow that only comes on some nights.
 - Freedom over structure. Lucidchart is "too restrictive". Write anywhere, on cards or straight on the background.
 - Things that are obvious elsewhere must simply work, like pasting a picture with Cmd+V.
