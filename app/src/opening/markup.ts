@@ -10,7 +10,7 @@ export const MARKUP = `
   <div class="op-paper" aria-hidden="true"></div>
   <div class="op-ink">
     <label for="op-mind">What is on your mind?</label>
-    <textarea id="op-mind" class="op-mind" rows="2" maxlength="600" spellcheck="false" enterkeyhint="send"></textarea>
+    <textarea id="op-mind" class="op-mind" rows="2" spellcheck="false" enterkeyhint="send"></textarea>
     <button class="op-tell" type="submit">Tell him<svg viewBox="0 0 80 8" aria-hidden="true"><path d="M2 5C18 2 34 6 50 4S72 3 78 5" /></svg></button>
   </div>
   <b class="op-roll l" aria-hidden="true"></b><b class="op-roll r" aria-hidden="true"></b>

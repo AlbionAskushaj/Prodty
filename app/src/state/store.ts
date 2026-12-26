@@ -3,6 +3,7 @@ import { dropPeeks } from '../board/storage'
 import type { Action } from '../brain/types'
 import type { Size, Spot } from '../tree/types'
 import type { AppState, LogEvent, Task, Tree, Was, TreeColor } from './types'
+import { UNSENT_KEY } from './unsent'
 
 const STATE_KEY = 'prodty.state.v1'
 const LOG_KEY = 'prodty.log.v1'
@@ -80,6 +81,7 @@ export function resetAll(): void {
     localStorage.removeItem(STATE_KEY)
     localStorage.removeItem(LOG_KEY)
     localStorage.removeItem(TOLD_KEY)
+    localStorage.removeItem(UNSENT_KEY)
   } catch {
     // See loadState.
   }

@@ -2,20 +2,33 @@
 export type Loop = 'crickets' | 'fire' | 'theme'
 const FILES: Record<Loop, string> = { crickets: 'audio/crickets.mp3', fire: 'audio/campfire.mp3', theme: 'audio/forest-theme.mp3' }
 
+/** A moment of nothing, to let a recording be started by a finger before its own file is asked for. */
+function silence(): string {
+  const samples = 800
+  const text = (s: string) => [...s].map((c) => c.charCodeAt(0))
+  const u32 = (n: number) => [n & 255, (n >> 8) & 255, (n >> 16) & 255, (n >> 24) & 255]
+  const bytes = [...text('RIFF'), ...u32(36 + samples), ...text('WAVEfmt '), ...u32(16), 1, 0, 1, 0, ...u32(8000), ...u32(8000), 1, 0, 8, 0, ...text('data'), ...u32(samples), ...Array<number>(samples).fill(128)]
+  return `data:audio/wav;base64,${btoa(String.fromCharCode(...bytes))}`
+}
+
 export function createSound(startMuted: boolean) {
   let ac: AudioContext | null = null
   let out: GainNode
   let noise: AudioBuffer
   let muted = startMuted
   let closed = false
+  /** The real files have been asked for. */
+  let fed = false
   let br: { s: AudioBufferSourceNode; f: BiquadFilterNode; g: GainNode } | null = null
+  const wanted: Partial<Record<Loop, boolean>> = {}
   const loops: Partial<Record<Loop, { el: HTMLAudioElement; g: GainNode }>> = {}
   const visibility = () => {
     if (ac && !closed) void (document.hidden ? ac.suspend() : ac.resume())
   }
   document.addEventListener('visibilitychange', visibility)
 
-  function start() {
+  /** `now` is false while the pictures are still on their way: the recordings wait for them. */
+  function start(now: boolean) {
     if (closed) return
     if (ac) {
       if (ac.state === 'suspended') void ac.resume()
@@ -38,7 +51,7 @@ export function createSound(startMuted: boolean) {
       d[i] = (x + c + e) * 0.42
     }
     for (const k of Object.keys(FILES) as Loop[]) {
-      const el = new Audio(FILES[k])
+      const el = new Audio(now ? FILES[k] : silence())
       el.loop = true
       el.preload = 'auto'
       const g = a.createGain()
@@ -61,12 +74,23 @@ export function createSound(startMuted: boolean) {
         }
       }).catch(() => {})
     }
+    fed = now
     level('crickets', 0.5, 4)
     void a.resume()
+  }
+  function feed() {
+    if (fed || !ac || closed) return
+    fed = true
+    for (const k of Object.keys(loops) as Loop[]) {
+      const l = loops[k]!
+      l.el.src = FILES[k]
+      if (wanted[k]) l.el.play().catch(() => {})
+    }
   }
   function level(k: Loop, v: number, s = 2) {
     const l = loops[k]
     if (!l || !ac) return
+    wanted[k] = v > 0
     const t = ac.currentTime
     if (v > 0 && l.el.paused) l.el.play().catch(() => {})
     l.g.gain.cancelScheduledValues(t)
@@ -101,6 +125,7 @@ export function createSound(startMuted: boolean) {
   }
   /** Where each playing recording has got to, so the app's own can go on from the same place. */
   function positions(): Record<string, number> {
+    if (!fed) return {}
     return Object.fromEntries(Object.values(loops).filter((l) => !l.el.paused).map((l) => [FILES[l === loops.crickets ? 'crickets' : l === loops.fire ? 'fire' : 'theme'], l.el.currentTime]))
   }
   function fadeOut(seconds: number) {
@@ -116,7 +141,7 @@ export function createSound(startMuted: boolean) {
     }
     void ac?.close().catch(() => {})
   }
-  return { start, level, breathe, flame, drip, rustle, sigh, creak, step, fire, sip, paper, mute, positions, fadeOut, destroy }
+  return { start, feed, level, breathe, flame, drip, rustle, sigh, creak, step, fire, sip, paper, mute, positions, fadeOut, destroy }
 }
 
 export type Sound = ReturnType<typeof createSound>

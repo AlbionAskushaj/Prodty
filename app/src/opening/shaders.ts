@@ -175,6 +175,9 @@ void main(){vec4 t=texture(uI,vU);vec3 c=t.rgb*t.rgb;float n=fbm(vN*9.);vec2 d=(
  float L=uK*.30*(.35+1.3*n)*exp(-r*r*10.);float lum=dot(c,vec3(.3,.55,.15));
  vec3 k=mix(c,lum*vec3(1.65,1.12,.40),.52)*L*(.7+1.3*smoothstep(.0,.2,lum));
  float mist=smoothstep(.45,.9,fbm(vec2(vN.x*3.-uT*.04,vN.y*8.)+2.))*L*.10;k+=vec3(.95,.80,.48)*mist*t.a;
+ // no edge to the strip: it thins into the dark upwards and at both ends
+ float soft=0.;for(int i=1;i<=6;i++)soft+=textureLod(uI,vec2(vU.x,vU.y-.055*float(i)),4.).a/6.;
+ L*=soft*soft*smoothstep(.0,.22,vU.x)*smoothstep(1.,.78,vU.x)*smoothstep(.0,.30,vU.y);k*=soft*soft*smoothstep(.0,.22,vU.x)*smoothstep(1.,.78,vU.x)*smoothstep(.0,.30,vU.y);
  o=vec4(sqrt(k)*t.a*smoothstep(.0,.02,L),0.);}`,
 // one small flame, the only thing that crosses the dark
 flameV:`#version 300 es

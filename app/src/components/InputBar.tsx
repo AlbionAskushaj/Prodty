@@ -1,14 +1,18 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { LogFrame, PasteIcon, WaxSeal } from './Icons'
 
 interface InputBarProps {
   placeholder: string
   disabled: boolean
   onSend: (text: string) => void
+  /** Words sent before that he never took in: put back once the box is free, never sent by itself. */
+  returned?: { id: string; text: string }
+  /** The returned words have been sent on, or cleared away. */
+  onReturnedGone?: (id: string) => void
 }
 
 /** The one place anything goes in: a task, a thought, or a pasted block. */
-export function InputBar({ placeholder, disabled, onSend }: InputBarProps) {
+export function InputBar({ placeholder, disabled, onSend, returned, onReturnedGone }: InputBarProps) {
   const [text, setText] = useState('')
   const field = useRef<HTMLTextAreaElement>(null)
   const [canPaste, setCanPaste] = useState(() => typeof navigator.clipboard?.readText === 'function')
@@ -37,10 +41,24 @@ export function InputBar({ placeholder, disabled, onSend }: InputBarProps) {
     if (el.selectionEnd === el.value.length) el.scrollTop = el.scrollHeight
   }
 
+  // Which returned words the box holds, so that sending or clearing it lets go of them.
+  const holds = useRef<string | null>(null)
+  useEffect(() => {
+    if (!returned || text || holds.current === returned.id) return
+    holds.current = returned.id
+    setText(returned.text)
+    requestAnimationFrame(resize)
+  }, [returned, text])
+  function letGo() {
+    if (holds.current) onReturnedGone?.(holds.current)
+    holds.current = null
+  }
+
   function send() {
     const value = text.trim()
     if (!value || disabled) return
     onSend(value)
+    letGo()
     setText('')
     requestAnimationFrame(resize)
   }
@@ -83,6 +101,7 @@ export function InputBar({ placeholder, disabled, onSend }: InputBarProps) {
         aria-label={placeholder}
         onChange={(event) => {
           setText(event.target.value)
+          if (!event.target.value) letGo()
           resize()
         }}
         onKeyDown={(event) => {

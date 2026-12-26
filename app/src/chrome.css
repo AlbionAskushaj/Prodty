@@ -291,6 +291,18 @@ html:has(.app.is-place) {
   translate: 0 1px;
 }
 
+/* ---- after the opening: the camp is seen first, then the count, the sound sign and the log ---- */
+
+.is-place .hud,
+.is-place .foot {
+  transition: opacity 0.9s ease;
+}
+
+.app.coming .hud,
+.app.coming .foot {
+  opacity: 0;
+}
+
 /* ---- when the stand-in answers ---- */
 
 .fault {

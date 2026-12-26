@@ -29,6 +29,10 @@
 .op .op-ink label{display:block;font:italic 400 18px/1.2 var(--serif);color:#4b4430}
 .op .op-mind{display:block;width:100%;height:52px;margin-top:2px;padding:0 96px 0 0;resize:none;border:0;border-radius:0;outline:0;background:none;box-shadow:none;color:#23281f;font:500 24px/26px var(--hand);caret-color:#4c5a2a;user-select:text;-webkit-user-select:text;touch-action:auto;scrollbar-width:none}
 .op-mind::-webkit-scrollbar{display:none}
+/* more than the letter shows: the writing runs out under the fold */
+.op .op-mind.up{mask-image:linear-gradient(transparent,#000 16px)}
+.op .op-mind.down{mask-image:linear-gradient(#000 calc(100% - 16px),transparent)}
+.op .op-mind.up.down{mask-image:linear-gradient(transparent,#000 16px,#000 calc(100% - 16px),transparent)}
 .op .op-tell{position:absolute;right:0;bottom:8px;min-height:44px;padding:10px 4px 6px 12px;font:500 25px/1 var(--hand);color:#2c3318;opacity:0;transition:opacity .4s;pointer-events:none}
 .op .op-sheet.has .op-tell{opacity:1;pointer-events:auto}
 .op-tell svg{display:block;width:100%;height:7px}
@@ -62,4 +66,5 @@
 
 @media (prefers-reduced-motion:reduce){.op .op-bell,.op-bell .swing{animation:none}.op-say span{filter:none}.op-roll,.op-sheet .op-paper{transition:none!important}}
 @media (max-aspect-ratio:4/5){.op-sheet{height:104px}.op .op-mind{padding-right:78px}.op-ink{inset:12px 28px 6px}.op .op-ink label{font-size:18px}.op .op-say{bottom:calc(max(9vh,env(safe-area-inset-bottom) + 40px))}.op .op-bell{right:12px;width:40px;height:80px}}
-@media (max-height:480px){.op-sheet{height:112px}.op .op-mind{height:36px}.op .op-say{font-size:20px}}
+/* a screen on its side: a slimmer letter */
+@media (max-height:480px){.op .op-sheet{height:72px;bottom:calc(env(safe-area-inset-bottom) + 8px)}.op-ink{inset:7px 32px 5px}.op .op-ink label{font-size:15px}.op .op-mind{height:26px;margin-top:4px}.op .op-tell{bottom:4px}.op .op-say{font-size:20px}}

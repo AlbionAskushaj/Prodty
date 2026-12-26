@@ -141,7 +141,53 @@ async function open(browser, { reducedMotion, noGl, block, seed, hash = '' } = {
     await context.close();
   }
 
-  // 4. Things that fail to load.
+  // 4. Words sent while he is still thinking are not lost to a reload, and do not show in another tab.
+  {
+    const { context, page, errors } = await open(browser, { seed: { phase: 'ready', wizardName: null, embers: 0, trees: [], tasks: [], pending: null, soundOn: false } });
+    await context.addInitScript(() => { window.claude = { use: async () => Object.assign(async () => ({ text: '' }), { json: () => new Promise(() => {}) }) }; });
+    await page.reload();
+    await page.fill('textarea', SAID);
+    await page.press('textarea', 'Enter');
+    const other = await context.newPage();
+    await other.goto(URL_);
+    await other.waitForSelector('textarea');
+    await other.waitForTimeout(800);
+    expect((await other.inputValue('textarea')) === '', 'another tab does not show what this one is waiting on');
+    await other.close();
+    const back = (said) => page.waitForFunction((s) => document.querySelector('textarea')?.value === s, said, { timeout: 10000 });
+    await page.reload();
+    await back(SAID);
+    await page.reload();
+    await back(SAID);
+    expect(true, 'what he never took in is back in the box after a reload, unsent');
+    await page.fill('textarea', '');
+    await page.reload();
+    await page.waitForSelector('textarea');
+    await page.waitForTimeout(800);
+    expect((await page.inputValue('textarea')) === '', 'clearing the box lets the words go');
+    expect(errors.length === 0, `no page errors with words kept ${errors.join(' | ')}`);
+    await context.close();
+  }
+
+  // 5. Fire paintings that are slow to come: the breath waits for them, then does without them.
+  {
+    const { context, page, errors } = await open(browser, {});
+    await page.route(/art\/opening\/fire-(wide|phone)(-d)?\.webp/, () => {});
+    await page.reload();
+    await page.waitForSelector('.op[data-at="glass"]', { timeout: 20000 });
+    await page.mouse.move(viewport.width / 2, viewport.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(6000);
+    expect((await page.evaluate(() => document.querySelector('.op').dataset.at)) === 'glass', 'the ember does not catch before the fire is there');
+    await shotTo(page, '91-waiting');
+    await page.waitForSelector('.op[data-at="after"]', { timeout: 40000 });
+    expect(true, 'after a while it goes on with the still pictures');
+    await page.mouse.up();
+    expect(errors.length === 0, `no page errors while waiting ${errors.join(' | ')}`);
+    await context.close();
+  }
+
+  // 6. Things that fail to load.
   {
     const { context, page } = await open(browser, { block: '**/assets/play-*.js' });
     await page.waitForSelector('textarea', { timeout: 20000 });

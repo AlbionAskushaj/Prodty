@@ -16,6 +16,7 @@ What is still not right on the leaf board after the final review of board step 1
 - **When the paper glides on its own,** to show a new kettle say, Taper stays where he was and can be left half off the edge of the screen.
 - **With a long list of old leaves open,** the tree's picture shrinks noticeably on a wide screen.
 - **Far out, ink is easier to press than before.** When you have zoomed far out, a tap near a pen line picks the line, which makes it easy to catch. An area's name still wins: tapping it flies you there even when ink lies close by.
+- **On a very low screen, his answer in the camp can cover him.**
 
 ## Good to know
 

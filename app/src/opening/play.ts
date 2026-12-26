@@ -5,7 +5,7 @@ import type { FireArt, Scene, Set, V2 } from './art'
 import { build } from './gl'
 import type { Renderer, Values } from './gl'
 import { MARKUP } from './markup'
-import { picture, url } from './pictures'
+import { forget, picture, url } from './pictures'
 import { handoverDue } from './rules'
 import { createSound } from './sound'
 import './opening.css'
@@ -36,7 +36,9 @@ const rnd=(a=1,b?: number)=>b===undefined?Math.random()*a:a+Math.random()*(b-a)
 const blank=()=>({sc:'glass' as Scene,rim:1,amb:0,E:0,fall:.5,fog:0,exp:1,gold:1,mc:[.045,.180,.255],halo:0,hr:.4,low:1,tr:new Float32Array(24),dim:1,bump:0,fl:0,k:0,head:0,warm:0,fire:0,night:0,camp:0,way:0,pool:0,sip:0,nod:0,wick:[0,0,2],at:[0,0],lean:0,fh:.1})
 
 // the way into the camp: the fire scene sinks, the flame goes to his lantern there, and the camp comes up round it
-const LEAVE={sunk:1.7,up:1.6,end:3.7,wait:3}
+const LEAVE={sunk:1.4,fly:.2,up:2.1,end:4.6,wait:3}
+// how near to catching the ember may come while the next paintings are on their way, and for how long
+const CAP=.94,PATIENCE=10
 const KEYS=[' ','Enter','ArrowUp','ArrowDown','ArrowRight','w']
 
 export function mount(stage: HTMLElement, opts: OpeningOptions) {
@@ -55,7 +57,7 @@ let set: Set='wide',art=ART.wide,W=1,H=1,asp=1
 let R: Renderer|null=null
 
 /* ---- what is happening ---- */
-const S={at:'load' as At,t:0,T:0,E:0,floor:.10,hold:false,near:0,breaths:0,rush:0,sip:-9,bow:-9,idle:0,seen:0,glow:0,breath:0,puff:0,fogged:0,clear:0,until:0,pt:0,fresh:false,scene:null as Scene|null,way0:null as number|null,P0:null as V2|null}
+const S={at:'load' as At,t:0,T:0,E:0,floor:.10,hold:false,near:0,breaths:0,rush:0,sip:-9,bow:-9,idle:0,seen:0,glow:0,breath:0,puff:0,fogged:0,clear:0,until:0,pt:0,fresh:false,scene:null as Scene|null,way0:null as number|null,P0:null as V2|null,capped:false,waited:0,raise:0}
 /* on the way out: how long it has been, and how much of the fire scene is left */
 const leave={t:0,waited:0,dim:1,from:[0,0],fh:0}
 const due: [number,()=>void][]=[];const later=(t: number,f: ()=>void)=>{due.push([t,f])}
@@ -125,10 +127,13 @@ function shot(dt: number){
     L.head=.30*ss(AT.seat-.3,AT.seat+2.2,tt)+.70*ss(.6,4.4,s);L.warm=ss(.4,3.2,s)*(1+.18*g);
     L.fire=ss(0,1.8,s);L.night=.30*ss(AT.walk-.6,AT.seat,tt)+.70*ss(-.4,5,s);L.camp=ss(AT.seat+.2,AT.fire+2.6,tt);L.way=ss(AT.lift+1.5,AT.walk+.5,tt)*(1-ss(AT.sit+.3,AT.seat+.3,tt));L.pool=ss(.2,6,s)*(.985+.015*Math.sin(T*2.1));
     L.fl=1;L.low=0;L.halo=(.30-.12*ss(.5,4,s)+.05*g)*fl;L.hr=mix(.20,.12,ss(.5,4,s));L.dim=ss(1,3,s);
-    const p=(T-S.sip)/2.9,b=(T-S.bow)/2.2;L.sip=p>0&&p<1?ss(0,.34,p)*(1-ss(.60,1,p)):0;L.nod=-.055*(1-ss(0,2.5,s-2.4)*.45)+.11*L.sip-(b>0&&b<1?.15*Math.sin(b*3.1416)**2:0);
+    const p=(T-S.sip)/2.9,b=(T-S.bow)/3.4;L.sip=p>0&&p<1?ss(0,.34,p)*(1-ss(.60,1,p)):0;L.nod=-.055*(1-ss(0,2.5,s-2.4)*.45)+.11*L.sip-(b>0&&b<1?.27*Math.sin(b*3.1416)**2:0);
   }
   if(L.sc==='fire'){const A=art.fire,k=uv(A.wick),n=uv(A.neck),c=Math.cos(L.nod),v=Math.sin(L.nod),x=k[0]-n[0],y=k[1]-n[1],z=zOf.fire;L.wick=[(c*x-v*y+n[0])*z,(v*x+c*y+n[1])*z,z]}
   if(!R){cam.C=[0,0,0];cam.F=[0,0];cam.Z=1/1.045;cam.roll=0}
+  // a screen on its side: the camp is lifted clear of the letter
+  S.raise+=((H<=480&&L.sc==='fire'&&sat?1:0)-S.raise)*(1-Math.exp(-dt*1.6))
+  if(L.sc==='fire')cam.F=[0,-.6*S.raise*Math.max(0,.5-.5/(cover()*cam.Z*1.045)-.012)]
   lens();
   // the little flame itself
   const on=toNdc(L.wick);let p=on,lean=Math.sin(T*.9)*.10,h=art.fh*2*(L.sc==='glass'?cam.Z*1.05:1);
@@ -178,9 +183,8 @@ let stillAt=''
 function toStill(){R=null;canvas.hidden=true;$('still').hidden=false;stage.classList.remove('live');stillAt='';want()}
 function paintStill(){
   const sc=L.sc,top=$<HTMLImageElement>('s0')
-  const key=sc+set+W+'x'+H;if(key!==stillAt){stillAt=key;top.classList.remove('on');top.src=url(parts(sc,set)[0]+(sc==='fire'?'-s':''))
-    const h=cam.S[1]/2*H,w=h*art.A;top.style.cssText=`width:${w}px;height:${h}px;left:${W/2-w/2-cam.F[0]*h}px;top:${H/2-h/2+cam.F[1]*h}px`
-    requestAnimationFrame(()=>top.classList.add('on'))}
+  const key=sc+set+W+'x'+H;if(key!==stillAt){stillAt=key;top.classList.remove('on');top.src=url(parts(sc,set)[0]+(sc==='fire'?'-s':''));requestAnimationFrame(()=>top.classList.add('on'))}
+  const ih=cam.S[1]/2*H,iw=ih*art.A;top.style.cssText=`width:${iw}px;height:${ih}px;left:${W/2-iw/2-cam.F[0]*ih}px;top:${H/2-ih/2+cam.F[1]*ih}px`
   const br=sc==='glass'?clamp(L.amb*1.5+(S.at==='after'?.30*L.k:S.E*.55),0,1.05):.10*L.head+.92*L.pool;top.style.filter=`brightness(${(br*leave.dim).toFixed(3)})`
   const p=px(L.at),g=$('glow'),w=$('wick');g.style.left=w.style.left=p[0]+'px';g.style.top=w.style.top=p[1]+'px';g.style.opacity=String(leave.dim*clamp(sc==='glass'?.12+.2*S.near+(S.at==='after'?.3*L.k+.1:.8*S.E):.10+L.halo*.5)*(reduced?L.fl+L.head*.5:1));w.style.opacity=String(clamp(L.fl));w.style.transformOrigin='50% 95%';w.style.transform=`scale(${(sc==='fire'?L.fh*H/2/30:1).toFixed(2)}) rotate(${(L.lean*14).toFixed(1)}deg)`
 }
@@ -205,16 +209,37 @@ function leaving(dt: number){
   leave.t+=dt
   if(leave.t>LEAVE.up&&leave.waited<LEAVE.wait&&!opts.campReady()){leave.waited+=dt;leave.t=LEAVE.up}
   leave.dim=1-ss(0,LEAVE.sunk,leave.t)
+  // the glass he wears goes dark as the flame leaves it
+  const gone=ss(0,.45,leave.t);L.warm*=1-gone;L.head*=1-.85*gone
   const to=opts.target()
-  if(to&&!reduced){const n=[to.x/W*2-1,1-to.y/H*2],m=ease(clamp((leave.t-.3)/1.9));L.at=[mix(leave.from[0],n[0],m),mix(leave.from[1],n[1],m)+Math.sin(m*3.1416)*.06];L.fh=mix(leave.fh,to.h/H*2,m);L.lean*=1-m}
+  if(to&&!reduced){
+    // up out of the lantern, over, and down into the other one: never across his cup
+    const a=leave.from,n=[to.x/W*2-1,1-to.y/H*2],m=ease(clamp((leave.t-LEAVE.fly)/(LEAVE.up-LEAVE.fly))),k=1-m
+    const along=(p0: number,p1: number,p2: number,p3: number)=>k*k*k*p0+3*k*k*m*p1+3*k*m*m*p2+m*m*m*p3
+    L.at=[along(a[0],a[0],n[0],n[0]),along(a[1],a[1]+.38,n[1]+.45,n[1])];L.fh=mix(leave.fh,to.h/H*2,m);L.lean*=k}
   else L.at=leave.from
   L.halo*=leave.dim
-  const out=ss(LEAVE.up,LEAVE.end,leave.t),at=px(L.at),reach=Math.hypot(W,H)*(.5+out)
-  stage.style.opacity=String(1-out)
-  stage.style.maskImage=out>0&&!reduced?`radial-gradient(circle at ${at[0]}px ${at[1]}px,rgba(0,0,0,${1-ss(0,.45,out)}) 0,#000 ${reach}px)`:''
+  // the camp rises: his fire's glow first, the far land last
+  const out=clamp((leave.t-LEAVE.up)/(LEAVE.end-LEAVE.up)),at=px(L.at),far=Math.hypot(W,H)
+  const dark=(from: number,till: number)=>`rgba(0,0,0,${(1-ss(from,till,out)).toFixed(3)})`
+  if(reduced)stage.style.opacity=String(1-ss(0,1,out))
+  else if(out>0)stage.style.maskImage=`radial-gradient(circle at ${at[0]}px ${at[1]}px,${dark(0,.45)} 30px,${dark(.18,.72)} ${far*.22}px,${dark(.45,1)} ${far*.55}px)`
   bell.style.opacity=say.style.opacity=String(leave.dim)
 }
 
+// the letter grows upward with what is written, a few lines, fewer on a low screen, and then scrolls
+function grow(){
+  if(sheet.hidden)return
+  sheet.style.height=mind.style.height=''
+  const line=26,base=mind.offsetHeight/line,rest=sheet.offsetHeight,seen=window.visualViewport?.height??H
+  const most=Math.round(H<=480?clamp(Math.floor((seen-270)/line)+1,base,3):clamp(Math.floor(seen*.4/line),base,set==='wide'?6:5))
+  const lines=clamp(Math.round(mind.scrollHeight/line),base,most)
+  mind.style.height=lines*line+'px';sheet.style.height=rest+(lines-base)*line+'px'
+  if(mind.selectionEnd===mind.value.length)mind.scrollTop=mind.scrollHeight
+  more()
+}
+// whether there is writing above or below what the letter shows
+function more(){mind.classList.toggle('up',mind.scrollTop>2);mind.classList.toggle('down',mind.scrollHeight-mind.clientHeight-mind.scrollTop>2)}
 function place(){const v=window.visualViewport;if(!sheet.hidden){const kb=v?H-(v.height+v.offsetTop):0;sheet.style.bottom=kb>90?(kb+10)+'px':''}}
 
 let last=0,slow=0,fine=1 // a tired machine gets a softer picture, not a stuttering one
@@ -234,6 +259,9 @@ function frame(now: number){
     if(S.puff>0){const u=Math.min(S.puff,dt*.42);S.puff-=u;S.E+=u;S.floor=Math.max(S.floor,Math.min(.62,S.E*.62));if(S.puff<=0&&!S.hold)Sound.breathe(false)}
     const b=S.hold||S.puff>0;S.fogged+=((b?1:0)-S.fogged)*(1-Math.exp(-dt*(b?1.9:.55)));S.clear=ss(.45,1.05,S.E)*.34
     if(!b&&S.idle>7.5&&S.idle<14)whisper('Still warm.');else if(!b&&S.idle>=15.5)whisper(S.breaths?'Again. Hold, and breathe on it.':'Hold, and breathe on it.');else if(!b&&S.idle>=14&&S.idle<15.5)whisper('')
+    // the breath is not let past catching until there is a fire to go to, and that is not waited for long
+    if(!ready('fire')){if(S.E>CAP){S.E=CAP;S.capped=true}if(S.capped&&(S.waited+=dt)>PATIENCE)toStill()}
+    else if(S.capped)S.E=1
     if(S.E>=1)catchFire()
   }
   if(S.at==='after')S.fogged*=Math.exp(-dt*1.3)
@@ -242,6 +270,7 @@ function frame(now: number){
   if(S.at==='leaving')leaving(dt)
   if(S.fresh){S.fresh=false;if(L.sc==='glass')drift(26,0,1.2,3.5)}
   if(R&&L.fire>.9&&Math.random()<dt*1.3){const f=pt('fire',art.fire.hot,1.85);bit({k:1,x:f[0]+rnd(-.05,.05),y:f[1]+rnd(0,.05),z:1.85,vx:rnd(-.02,.03),vy:rnd(.09,.18),s:rnd(.006,.011),l:rnd(1.2,2.4),a:.6})}
+  if(ready('fire'))Sound.feed()
   live(dt)
   ptr.ly=ptr.lx===undefined?ptr.y:ptr.ly+(ptr.y-ptr.ly)*(1-Math.exp(-dt*16));ptr.lx=ptr.lx===undefined?ptr.x:ptr.lx+(ptr.x-ptr.lx)*(1-Math.exp(-dt*16));ptr.a+=((ptr.on&&!ptr.touch&&!ptr.ui?.85:0)-ptr.a)*(1-Math.exp(-dt*5))
   if(R)paint(R);else paintStill()
@@ -250,13 +279,14 @@ function frame(now: number){
 }
 
 /* ---- hands ---- */
-function press(){S.idle=0;Sound.start();if(S.at==='glass'){S.hold=true;S.pt=S.T}else if(S.at==='after'){if(wordAt<words.length)quick();else S.until=BEATS.find(b=>b>S.t+.4)||0}}
+const hear=()=>Sound.start(ready('fire'))
+function press(){S.idle=0;hear();if(S.at==='glass'){S.hold=true;S.pt=S.T}else if(S.at==='after'){if(wordAt<words.length)quick();else S.until=BEATS.find(b=>b>S.t+.4)||0}}
 function release(){if(!S.hold)return;S.hold=false;const short=S.T-S.pt<.32
   if(S.at==='glass'){S.breaths++;if(short)S.puff=.24+.05*Math.min(3,S.breaths);else Sound.breathe(false)}
 }
 const isUi=(e: Event)=>!!(e.target as Element).closest?.('form,button')
 const at=(e: PointerEvent)=>{ptr.x=e.clientX/W*2-1;ptr.y=1-e.clientY/H*2;ptr.on=true;ptr.touch=e.pointerType==='touch';ptr.ui=isUi(e);const u=ptr.touch;if(stage.classList.contains('live')===(u||ptr.ui))stage.classList.toggle('live',!!R&&!u&&!ptr.ui)}
-stage.addEventListener('pointerdown',e=>{at(e);if(e.button)return;if(isUi(e)){Sound.start();return}press()},{signal})
+stage.addEventListener('pointerdown',e=>{at(e);if(e.button)return;if(isUi(e)){hear();return}press()},{signal})
 addEventListener('pointermove',at,{signal})
 addEventListener('pointerup',()=>{release();if(ptr.touch)ptr.on=false},{signal})
 addEventListener('pointercancel',()=>{S.pt=-9;release();ptr.on=false},{signal})
@@ -268,13 +298,15 @@ addEventListener('keyup',e=>{if(KEYS.includes(e.key))release()},{signal})
 // a click with no pointer behind it: a keyboard or a screen reader
 breatheFor.addEventListener('click',e=>{if(e.detail)return;press();S.pt=S.T;release()},{signal})
 sheet.addEventListener('submit',tell,{signal:lasting.signal})
-mind.addEventListener('input',()=>sheet.classList.toggle('has',!!mind.value.trim()),{signal})
+mind.addEventListener('input',()=>{sheet.classList.toggle('has',!!mind.value.trim());grow()},{signal})
+mind.addEventListener('scroll',more,{signal})
+window.visualViewport?.addEventListener('resize',grow,{signal})
 mind.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();sheet.requestSubmit()}},{signal})
 function showBell(){bell.setAttribute('aria-pressed',String(muted));bell.setAttribute('aria-label',muted?'Let the forest be heard':'Quiet the forest')}
-bell.addEventListener('click',()=>{muted=!muted;showBell();Sound.start();Sound.mute(muted);opts.onBell(!muted)},{signal})
+bell.addEventListener('click',()=>{muted=!muted;showBell();hear();Sound.mute(muted);opts.onBell(!muted)},{signal})
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();if(!dead)toStill()},{signal:lasting.signal})
 
-function size(){W=innerWidth;H=stage.clientHeight||innerHeight;asp=W/H;const s: Set=asp<.82?'tall':'wide';const ch=s!==set;set=s;art=ART[s];if(R){const d=Math.min(devicePixelRatio||1,1.5)*fine;R.c.width=Math.round(W*d);R.c.height=Math.round(H*d)}if(ch){want();S.scene=null}}
+function size(){W=innerWidth;H=stage.clientHeight||innerHeight;asp=W/H;const s: Set=asp<.82?'tall':'wide';const ch=s!==set;set=s;art=ART[s];if(R){const d=Math.min(devicePixelRatio||1,1.5)*fine;R.c.width=Math.round(W*d);R.c.height=Math.round(H*d)}if(ch){want();S.scene=null}grow()}
 addEventListener('resize',size,{signal:lasting.signal})
 for(const e of[document,stage])e.addEventListener('scroll',()=>{scrollTo(0,0);stage.scrollTop=stage.scrollLeft=0},{passive:true,signal:lasting.signal})
 
@@ -289,6 +321,7 @@ return {
   destroy(){
     dead=true;cancelAnimationFrame(frameId);events.abort();lasting.abort();Sound.destroy()
     R?.g.getExtension('WEBGL_lose_context')?.loseContext()
+    forget()
     stage.innerHTML='';stage.className=''
   },
 }

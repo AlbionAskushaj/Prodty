@@ -15,7 +15,7 @@ To run one script by hand, build and serve the app from `app/` (`npm run build`,
 | Script | What it checks |
 |---|---|
 | `run.cjs` | Runs any of the checks below, side by side |
-| `opening.cjs` | The opening, at both sizes: from black to the camp by real presses, what is written reaching him once, a resize keeping it, the sounds handing over, a later visit downloading none of it, leaving at the parchment, `#opening` over an existing camp by keyboard with reduced motion, no WebGL, and the lazy file or its pictures failing. Saves a frame for each stage and through the way into the camp |
+| `opening.cjs` | The opening, at both sizes: from black to the camp by real presses, what is written reaching him once, a resize keeping it, the sounds handing over, a later visit downloading none of it, leaving at the parchment, words kept through a reload until he has taken them in, slow fire paintings, `#opening` over an existing camp by keyboard with reduced motion, no WebGL, and the lazy file or its pictures failing. Saves a frame for each stage and through the way into the camp |
 | `walk.cjs` | Not a check: walks the opening by presses, for `opening` and `walkthrough`, or starts past it, for `features`, `capture` and `motion` |
 | `walkthrough.cjs` | The whole first-use flow at phone size with the stand-in, then at desktop size with a simulated Claude reply. Reports errors, sideways scrolling and whether the font loaded |
 | `features.cjs` | The flying ember (count waits until it lands), his poses, lit windows, constellations, sound files loading. The count is watched mid-flight in the camp scenario (told at camp) and on return from a board by board-taper's "+10" line; on the board itself it is not drawn |

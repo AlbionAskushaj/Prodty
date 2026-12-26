@@ -14,6 +14,8 @@ import { OpeningScreen } from './opening/OpeningScreen'
 import { CUP_LINE, QUIET_DAYS, greeting } from './state/greeting'
 import { applyActions, changedElsewhere, closedTasks, cupSetOut, daysLit, daysQuiet, ensureBoard, hangAt, hangTasks, loadState, logEvent, mark, nameFamily, resetAll, saveState, tieTo, visibleTasks, wokenAt } from './state/store'
 import type { AppState } from './state/types'
+import { unsent } from './state/unsent'
+import type { Said } from './state/unsent'
 import type { Size, Spot } from './tree/types'
 import { placesFor } from './tree/which'
 import './chrome.css'
@@ -91,6 +93,14 @@ export default function App() {
   // Whether the opening is on screen is not saved: a first visit has it, and it can be asked for again.
   const [opening, setOpening] = useState<Opening>(() => (openingAsked || state.phase === 'asleep' ? 'covering' : null))
   const [answered, setAnswered] = useState(false)
+  // Words he never took in, waiting to be put back in the box, unsent.
+  const [waiting, setWaiting] = useState<Said[]>([])
+  const giveBack = useCallback((more: Said[]) => setWaiting((now) => [...now, ...more.filter((m) => !now.some((s) => s.id === m.id))]), [])
+  useEffect(() => void unsent.takeBack().then(giveBack), [giveBack])
+  const dealtWith = useCallback((id: string) => {
+    unsent.done(id)
+    setWaiting((now) => now.filter((s) => s.id !== id))
+  }, [])
   const stateRef = useRef(state)
   stateRef.current = state
   const shownEmbersRef = useRef(shownEmbers)
@@ -225,6 +235,10 @@ export default function App() {
   async function send(text: string) {
     startMusic()
     const current = stateRef.current
+    // Kept until his reply is applied. An answer pressed from his own choices is not their writing.
+    const kept = speech.choices?.includes(text) ? null : unsent.keep(text)
+    let taken = false
+
     setThinking(true)
     logEvent('message', { length: text.length })
     try {
@@ -234,7 +248,12 @@ export default function App() {
       else if (reply.fault) setFault(reply.fault)
       const open = new Set(stateRef.current.tasks.filter((t) => t.status === 'open').map((t) => t.id))
       const applied = applyActions(stateRef.current, reply.actions)
-      setState({ ...applied.state, pending: reply.pending === undefined ? applied.state.pending : reply.pending })
+      const next = { ...applied.state, pending: reply.pending === undefined ? applied.state.pending : reply.pending }
+      setState(next)
+      // On the device before the words are let go of.
+      saveState(next)
+      taken = true
+      if (kept) unsent.done(kept)
       // New things land in the camp, so step back out of a tree to show them arriving. Not from a board, though.
       if (!openBoardRef.current && reply.actions.some((a) => a.type === 'plant_tree' || a.type === 'add_task')) {
         if (busy.current) leaveLater.current = true
@@ -248,6 +267,8 @@ export default function App() {
         say(reply.speech, reply.choices)
       }
     } catch {
+      const back = kept && !taken ? unsent.failed(kept) : null
+      if (back) giveBack([back])
       say('Something slipped away from me just then. Tell me again, if you would.')
     } finally {
       setThinking(false)
@@ -308,7 +329,7 @@ export default function App() {
 
   const unseen = opening === 'covering' || opening === 'sent'
   const camp = opening !== 'covering' && (
-    <main ref={appRef} className={`app is-place ${tree ? 'in-tree' : 'in-camp'}`} onPointerDown={startMusic} inert={unseen} style={unseen ? { visibility: 'hidden' } : undefined}>
+    <main ref={appRef} className={`app is-place ${tree ? 'in-tree' : 'in-camp'} ${opening ? 'coming' : ''}`} onPointerDown={startMusic} inert={unseen} style={unseen ? { visibility: 'hidden' } : undefined}>
       <div className="hud">
         <span className="embers" aria-label={`${shownEmbers} embers`}>
           <SignBoard />
@@ -366,7 +387,7 @@ export default function App() {
           onTyping={setTyping}
         />
         {fault && <p className="fault">He is answering by simple rules just now, not by thinking ({fault}).</p>}
-        <InputBar placeholder={`Tell ${state.wizardName ?? 'the wizard'}…`} disabled={thinking} onSend={send} />
+        <InputBar placeholder={`Tell ${state.wizardName ?? 'the wizard'}…`} disabled={thinking} onSend={send} returned={waiting[0]} onReturnedGone={dealtWith} />
       </div>
     </main>
   )

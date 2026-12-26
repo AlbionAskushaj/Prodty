@@ -1,5 +1,8 @@
 const cache = new Map<string, Promise<HTMLImageElement>>()
 
+/** Lets go of every picture, once the opening is over. */
+export const forget = () => cache.clear()
+
 export const url = (name: string) => `art/opening/${name}.webp`
 
 export function picture(name: string): Promise<HTMLImageElement> {
