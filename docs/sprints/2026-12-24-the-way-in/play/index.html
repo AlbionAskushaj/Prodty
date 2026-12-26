@@ -5,28 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=overlays-content">
 <meta name="theme-color" content="#000000">
 <title>The way in</title>
-<meta name="claude:search" content="A playable sketch of a game opening: a cold lantern lies in dark moss, you hold to breathe on its last ember, a lantern-headed wizard wakes, you name him, follow his light through a giant forest and arrive at a valley of magical trees. Painted storybook style with sound. Also: intro, title sequence, interactive mockup.">
+<meta name="claude:search" content="A playable sketch of a game opening: a cold lantern lies in dark moss, you hold to breathe on its last ember, a small light gets up and walks through the dark, and an unnamed lantern-headed wizard sits down by his campfire. Quiet painted storybook style with sound. Also: intro, title sequence, interactive mockup.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main id="stage" aria-label="A lantern lies in the moss at night">
-  <div id="still" hidden aria-hidden="true"><img id="s0" alt=""><img id="s1" alt=""><img id="him" alt=""><i id="glow"></i></div>
+  <div id="still" hidden aria-hidden="true"><img id="s0" alt=""><img id="s1" alt=""><i id="glow"></i><i id="wick"></i></div>
   <canvas id="gl" aria-hidden="true"></canvas>
 
   <div id="shade" aria-hidden="true"></div>
   <p id="say" aria-live="polite"></p>
   <p id="hint" aria-live="polite"></p>
 
-  <form id="name" autocomplete="off" hidden>
-    <span id="letters" aria-hidden="true"></span>
-    <input id="nameIn" type="text" maxlength="14" aria-label="What shall he answer to?" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="done">
-    <button id="give" type="submit"><i aria-hidden="true"></i>Give it to him</button>
-  </form>
-
   <form id="sheet" autocomplete="off" hidden>
     <div class="paper" aria-hidden="true"></div>
     <div class="ink">
-      <label for="mind">What is on your mind?<span> Tell me all of it, in any order.</span></label>
+      <label for="mind">What is on your mind?</label>
       <textarea id="mind" rows="2" maxlength="600" spellcheck="false" enterkeyhint="send"></textarea>
       <button id="tell" type="submit">Tell him<svg viewBox="0 0 80 8" aria-hidden="true"><path d="M2 5C18 2 34 6 50 4S72 3 78 5" /></svg></button>
     </div>

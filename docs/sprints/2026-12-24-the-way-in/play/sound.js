@@ -29,16 +29,21 @@ const Sound=(()=>{
     else if(!on&&br){const b=br;br=null;b.g.gain.cancelScheduledValues(t);b.g.gain.setTargetAtTime(0,t,.22);b.f.frequency.setTargetAtTime(300,t,.3);b.s.stop(t+1.6)}
   }
   function puff(dur,f0,f1,v,type='lowpass',when=0,q=.6){if(!ac)return;const t=ac.currentTime+when,s=src(.8+Math.random()*.4),f=ac.createBiquadFilter(),g=ac.createGain();f.type=type;f.Q.value=q;f.frequency.setValueAtTime(f0,t);f.frequency.exponentialRampToValueAtTime(f1,t+dur);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+Math.min(.05,dur*.25));g.gain.exponentialRampToValueAtTime(.0008,t+dur);s.connect(f).connect(g).connect(out);s.stop(t+dur+.1)}
-  function hush(){level('crickets',.0,.5)}
-  function flame(){if(!ac)return;const t=ac.currentTime;
-    puff(1.7,180,1500,1.1);puff(2.8,900,160,.55,'lowpass',.12);
-    const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(74,t);o.frequency.exponentialRampToValueAtTime(41,t+1.1);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.32,t+.09);g.gain.exponentialRampToValueAtTime(.001,t+1.5);o.connect(g).connect(out);o.start(t);o.stop(t+1.6);
-    for(let i=0;i<13;i++)puff(.05+Math.random()*.05,1900+Math.random()*1800,900,.1+Math.random()*.16,'bandpass',.35+Math.random()*2.6,1.4);
-    level('crickets',.38,5);level('fire',.12,3)}
-  function step(){puff(.2,240,70,1.1);puff(.17,1500+Math.random()*500,520,.17,'bandpass',.045,.8);if(Math.random()<.6)puff(.1,2600,1300,.09,'bandpass',.1,.9)}
-  function rustle(){puff(1.5,500,2300,.22,'bandpass',0,.5)}
-  function spark(){puff(.13,2400,1300,.06,'bandpass',0,1)}
+  const tone=(f0,f1,dur,v,when=0,type='sine')=>{const t=ac.currentTime+when,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+dur*.8);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+Math.min(.03,dur*.2));g.gain.exponentialRampToValueAtTime(.0006,t+dur);o.connect(g).connect(out);o.start(t);o.stop(t+dur+.05)};
+  // a wick taking, close to your ear
+  function flame(){if(!ac)return;puff(1.5,160,620,.42);puff(2.4,520,150,.20,'lowpass',.5);tone(66,46,.9,.09);
+    for(let i=0;i<4;i++)puff(.05,1900+Math.random()*1200,900,.05+Math.random()*.05,'bandpass',.5+Math.random()*1.6,1.4);level('crickets',.42,4)}
+  function drip(){if(!ac)return;puff(.05,2600,1100,.10,'bandpass',0,1.2);tone(520,880,.085,.05,.012);tone(410,690,.12,.018,.10)}
+  // moss, then a heavy old coat
+  function rustle(v=.22){puff(1.7,380,1500,v,'bandpass',0,.5);puff(1.1,900,500,v*.5,'bandpass',.7,.5)}
+  function sigh(){puff(1.9,260,520,.34,'bandpass',0,.6);puff(1.7,480,220,.26,'bandpass',1.7,.6)}
+  function creak(v=.05){if(!ac)return;const t=ac.currentTime,o=ac.createOscillator(),f=ac.createBiquadFilter(),g=ac.createGain();o.type='sawtooth';f.type='bandpass';f.frequency.value=520;f.Q.value=5;let x=t;o.frequency.setValueAtTime(34,t);for(let i=0;i<9;i++){x+=.06+Math.random()*.08;o.frequency.linearRampToValueAtTime(30+Math.random()*30+i*2,x)}
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.25);g.gain.setValueAtTime(v*.7,t+.5);g.gain.linearRampToValueAtTime(0,x);f.frequency.linearRampToValueAtTime(760,x);o.connect(f).connect(g).connect(out);o.start(t);o.stop(x+.05)}
+  function step(){puff(.24,200,60,.75);puff(.26,1100+Math.random()*400,420,.09,'bandpass',.05,.7)}
+  function fire(){if(!ac)return;puff(2.2,200,760,.30);for(let i=0;i<9;i++)puff(.05+Math.random()*.04,1700+Math.random()*1500,800,.06+Math.random()*.09,'bandpass',.1+Math.random()*2.6,1.4);level('fire',.34,6)}
+  function sip(){puff(.42,900,2100,.055,'bandpass',0,1.6);puff(.10,420,200,.10,'lowpass',.62)}
+  function paper(){puff(1.2,1400,3200,.055,'bandpass',0,.6);puff(.7,2400,1500,.035,'bandpass',.5,.8)}
   function mute(m){muted=m;if(ac)out.gain.setTargetAtTime(m?0:1,ac.currentTime,.12)}
   document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
-  return{start,level,breathe,flame,step,rustle,spark,mute,hush,on:()=>!!ac}
+  return{start,level,breathe,flame,drip,rustle,sigh,creak,step,fire,sip,paper,mute,on:()=>!!ac}
 })();

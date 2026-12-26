@@ -12,7 +12,7 @@ const SH={
 // the painting, pushed out into real depth, with a light standing in it
 sceneV:`#version 300 es
 precision highp float;precision highp sampler2D;
-in vec2 a;uniform sampler2D uD;uniform float uBack,uA,uT,uSway;uniform vec4 uNod;uniform float uNodA;uniform vec2 uNodP;
+in vec2 a;uniform sampler2D uD;uniform float uBack,uA,uT,uSway;uniform vec4 uNod;uniform float uNodA;uniform vec2 uNodP;uniform vec4 uBump,uCup;uniform float uBumpA;uniform vec2 uCupD;
 out vec2 vU;out vec3 vP;${CAM}
 void main(){vU=a;vec3 k=texture(uD,a).rgb;float d=uBack>.5?k.b:k.r;
 vec2 x=vec2((a.x-.5)*uA,.5-a.y);
@@ -20,6 +20,8 @@ float m=smoothstep(1.,.45,length((x-uNod.xy)/uNod.zw))*smoothstep(.2,.34,d);
 vec2 r=x-uNodP;float c=cos(uNodA),s=sin(uNodA);x=mix(x,mat2(c,s,-s,c)*r+uNodP,m);
 float w=smoothstep(.6,1.,d)+.6*smoothstep(.12,.3,d)*smoothstep(.1,.45,x.y)*(1.-m);
 x+=vec2(sin(uT*.63+x.x*4.+x.y*6.),.6*sin(uT*.81+x.x*7.))*.0032*uSway*w;
+x.y+=uBumpA*smoothstep(1.,0.,length((x-uBump.xy)/uBump.zw));
+x+=uCupD*smoothstep(1.,.5,length((x-uCup.xy)/uCup.zw));
 float z=1./(.1667+.8333*d);vP=vec3(x*z,z);gl_Position=cam(vP);}`,
 sceneF:`#version 300 es
 precision highp float;precision highp sampler2D;
@@ -89,12 +91,104 @@ void main(){
  vec2 v=gl_FragCoord.xy/uRes-.5;col*=1.-dot(v,v)*.75;if(uDof>.5)col*=1.-.72*smoothstep(.40,.72,length(v*vec2(1.,.92)));
  col=sqrt(max(col,0.));col+=(hash(gl_FragCoord.xy+fract(uT)*61.)-.5)*.020;
  o=vec4(col*al,al);}`,
-spriteV:`#version 300 es
-precision highp float;in vec2 a;uniform vec3 uP;uniform vec4 uB;uniform float uRot;out vec2 vU;${CAM}
-void main(){vU=vec2(uB.w<0.?1.-a.x:a.x,a.y);vec2 q=(a-vec2(.5,uB.z))*vec2(1.,-1.)*uB.xy;float c=cos(uRot),s=sin(uRot);gl_Position=cam(uP+vec3(mat2(c,s,-s,c)*q,0.));}`,
-spriteF:`#version 300 es
-precision highp float;in vec2 vU;out vec4 o;uniform sampler2D uI;uniform vec4 uTint;uniform float uWarm;
-void main(){vec4 c=texture(uI,vU);float l=dot(c.rgb,vec3(.3,.6,.1));vec3 k=mix(c.rgb,vec3(l)*vec3(1.35,1.12,.62),uWarm)*uTint.rgb;float a=c.a*uTint.a;o=vec4(k*a,a);}`,
+// the camp: nothing is there but what the two flames reach
+campF:`#version 300 es
+precision highp float;in vec2 vU;in vec3 vP;out vec4 o;
+uniform sampler2D uI;uniform float uA,uT,uHead,uFire,uPool,uWarmth,uReach,uNight,uVeil;uniform vec2 uW,uB,uRes;uniform vec4 uFl[2];
+${NOISE}
+void main(){vec2 u=vU,aq=vec2(vU.x*uA,vU.y);float own=0.,hot=0.;
+ for(int i=0;i<2;i++){vec4 f=uFl[i];vec2 q=(vU-f.xy)/f.zw;float m=exp(-dot(q,q)*1.6);
+  float up=smoothstep(.6,-1.,q.y);if(i==0)own=m;else{hot=m;u+=m*up*f.zw*vec2(vn(vec2(q.x*1.7,q.y*2.2+uT*2.2))-.5,(vn(vec2(q.x*2.+7.,q.y*1.8+uT*1.8))-.5)*.7)*.34;}}
+ vec4 tx=texture(uI,u);if(tx.a<.004)discard;
+ vec3 c=tx.rgb;c*=c;float n=fbm(aq*7.),n2=fbm(aq*2.3+vec2(uT*.05,-uT*.03)+5.);
+ float a=length((vU-uW)*vec2(uA,1.))/uReach,b=length((vU-uB)*vec2(uA*.78,1.18))/uReach;
+ float lum=dot(c,vec3(.3,.55,.15));
+ // both lights thin out with distance, and the ground takes them unevenly: tips and leaves first, hollows last
+ float take=.45+.55*smoothstep(.0,.16,lum)+.55*(n-.5);
+ float la=uHead*.62/(1.+a*a*46.)*(.75+.5*n);
+ float beat=1.+.045*sin(uT*2.3)*sin(uT*1.3)+.05*(vn(vec2(uT*2.6,1.))-.5);
+ float R=(.10+.105*uPool)*beat*(.80+.42*n2);
+ float lb=uFire*(.25+1.05*uPool)/(1.+pow(b/R,2.)*.62);lb*=mix(1.,take*1.05,smoothstep(.12,.42,b));lb*=1.-.5*smoothstep(.45,.85,b);
+ float fl=.94+.07*sin(uT*6.1)*sin(uT*3.7)+.05*(vn(vec2(uT*4.,1.))-.5);
+ float flame=smoothstep(.10,.30,c.r-c.b)*smoothstep(.16,.36,c.r);
+ c*=1.-flame*smoothstep(.25,.6,hot)*(1.-smoothstep(.1,.8,uFire));
+ float pane=smoothstep(.45,.75,own);c*=1.-pane*flame*(1.-uWarmth);
+ // what the night alone shows: shapes, and a wet edge here and there
+ vec3 night=mix(c,lum*vec3(.20,.78,1.12),.80)*.125+vec3(.0018,.0062,.0085);night*=.8+.5*n2;
+ vec3 w=mix(c,lum*vec3(1.2,.97,.56),.22);
+ vec3 col=night*uNight*(1.-.6*pane)+w*(la+lb*1.05*fl);
+ col+=c*flame*pane*uWarmth*1.15+c*flame*smoothstep(.3,.7,hot)*smoothstep(.1,.8,uFire)*.75;
+ // the far edge of the ground goes soft in the mist
+ float al=tx.a*mix(1.,uNight,uVeil);
+ vec2 v=gl_FragCoord.xy/uRes-.5;col*=1.-dot(v,v)*.55;
+ col=sqrt(max(col,0.));col+=(hash(gl_FragCoord.xy+fract(uT)*61.)-.5)*.012;
+ o=vec4(col*al,al);}`,
+// the night he sits in: far air, a few stars, low land, and mist that takes the colour of whatever burns near it
+nightV:`#version 300 es
+in vec2 a;void main(){gl_Position=vec4(a*2.-1.,0.,1.);}`,
+nightF:`#version 300 es
+precision highp float;out vec4 o;uniform vec2 uRes,uLp,uFp,uOff;uniform float uT,uAsp,uK,uLa,uFi,uFront,uHor,uSc;
+${NOISE}
+void main(){vec2 p=(gl_FragCoord.xy/uRes-.5)*vec2(uAsp,1.);vec2 l=uLp*vec2(uAsp,1.)*.5,f=uFp*vec2(uAsp,1.)*.5;
+ vec2 q=(p-uOff*.4)/uSc;float y=p.y-uHor;
+ float n=fbm(vec2(q.x*2.1-uT*.030,q.y*5.2+uT*.010)+3.),n2=fbm(vec2(q.x*4.3+uT*.045,q.y*9.+uT*.02)+n*1.4);
+ float rl=length((p-l)/uSc),rf=length((p-f)*vec2(.85,1.)/uSc);
+ vec3 gold=vec3(1.,.80,.46);
+ float warm=uLa*.42*exp(-rl*5.5)+uFi*(.62*exp(-rf*5.2)+.16*exp(-rf*2.1));
+ if(uFront<.5){
+  vec3 c=mix(vec3(.052,.128,.158),vec3(.022,.060,.094),smoothstep(-.05,.62,y));
+  float r1=uHor+.075*uSc+.050*uSc*(fbm(vec2(q.x*1.7+2.,1.))-.35)*2.,r2=uHor+.015*uSc+.060*uSc*(fbm(vec2(q.x*2.3+9.,4.))-.35)*2.;
+  float fold=smoothstep(.022,-.030,p.y-r1);c=mix(c,vec3(.030,.082,.108),fold*.75);
+  c=mix(c,vec3(.018,.056,.074),smoothstep(.016,-.024,p.y-r2)*.8);
+  float m=smoothstep(.30,-.06,y/uSc)*smoothstep(.30,.80,n*.75+n2*.45);
+  c+=vec3(.075,.150,.168)*m;c+=gold*warm*(.10+.62*m+.10*n2)*.62;
+  vec2 g=(p-uOff*.15)*15./sqrt(uSc),id=floor(g);float h=hash(id+7.);vec2 e=fract(g)-.5-(vec2(hash(id+1.),hash(id+2.))-.5)*.7;
+  float st=step(.875,h)*(exp(-dot(e,e)*1500.)+.20*exp(-dot(e,e)*260.))*smoothstep(.13,.30,y)*(.45+.55*hash(id+5.))*(.82+.18*sin(uT*(.5+h)+h*90.));
+  c+=vec3(.66,.84,.90)*st*1.5;
+  vec2 v=gl_FragCoord.xy/uRes-.5;c*=1.-dot(v,v)*.6;c+=(hash(gl_FragCoord.xy+fract(uT)*31.)-.5)*.010;
+  o=vec4(c*uK,uK);
+ }else{
+  float band=exp(-pow((y+.015*uSc)/(.085*uSc),2.))*.60+smoothstep(-.10,-.62,y)*.30;
+  float m=band*smoothstep(.36,.86,n*.70+n2*.52);
+  float keep=1.-.80*exp(-rf*rf*9.)*uFi-.75*exp(-rl*rl*26.)*uLa;
+  float al=min(m*1.25,.8)*clamp(keep,.0,1.)*uK;
+  vec3 c=vec3(.062,.138,.160)+gold*warm*.95;
+  o=vec4(c*al,al);
+ }}`,
+// ferns and leaves between you and him, out of focus; only an edge of them faces the light
+leafV:`#version 300 es
+in vec2 a;out vec2 vU;out vec2 vN;uniform vec4 uQ4;uniform float uRot,uFlip,uAsp;
+void main(){vU=vec2(uFlip>0.?a.x:1.-a.x,a.y);vec2 q=(a-.5)*vec2(1.,-1.)*uQ4.zw;float c=cos(uRot),s=sin(uRot);vec2 p=uQ4.xy+mat2(c,s,-s,c)*q;vN=p;gl_Position=vec4(p/vec2(uAsp,1.)*2.,0.,1.);}`,
+leafF:`#version 300 es
+precision highp float;in vec2 vU,vN;out vec4 o;uniform sampler2D uI;uniform float uK,uLit,uFlip,uRot,uBlur;uniform vec2 uLf;
+float al(vec2 u){return textureLod(uI,u,uBlur).a;}
+void main(){vec2 d=uLf-vN;float r=length(d);d/=max(r,.001);float c=cos(-uRot),s=sin(-uRot);d=mat2(c,s,-s,c)*d;d*=vec2(uFlip,-1.);
+ vec4 t=textureLod(uI,vU,uBlur);float a=t.a;float e=clamp(al(vU-d*.012)-al(vU+d*.016),0.,1.);
+ vec3 k=vec3(.010,.032,.040)+t.rgb/max(t.a,.2)*vec3(.05,.07,.08);k+=vec3(1.,.80,.44)*e*uLit*.95/(1.+r*r*3.2)*(.4+1.2*dot(t.rgb,vec3(.4)));
+ a=smoothstep(.12,.85,a)*uK;o=vec4(k*a,a);}`,
+// the ground he crosses: there while the light is over it, and not after
+passF:`#version 300 es
+precision highp float;in vec2 vU,vN;out vec4 o;uniform sampler2D uI;uniform float uK,uT;uniform vec2 uLf;
+${NOISE}
+void main(){vec4 t=texture(uI,vU);vec3 c=t.rgb*t.rgb;float n=fbm(vN*9.);vec2 d=(vN-uLf)*vec2(1.,.62);float r=length(d);
+ float L=uK*.30*(.35+1.3*n)*exp(-r*r*10.);float lum=dot(c,vec3(.3,.55,.15));
+ vec3 k=mix(c,lum*vec3(1.65,1.12,.40),.52)*L*(.7+1.3*smoothstep(.0,.2,lum));
+ float mist=smoothstep(.45,.9,fbm(vec2(vN.x*3.-uT*.04,vN.y*8.)+2.))*L*.10;k+=vec3(.95,.80,.48)*mist*t.a;
+ o=vec4(sqrt(k)*t.a*smoothstep(.0,.02,L),0.);}`,
+// one small flame, the only thing that crosses the dark
+flameV:`#version 300 es
+in vec2 a;out vec2 vQ;uniform vec2 uAt,uSz;uniform float uLean;void main(){vQ=vec2(a.x*2.-1.,a.y*1.5-.25);vec2 p=vec2(vQ.x*uSz.x,(vQ.y-.09)*uSz.y);gl_Position=vec4(uAt+p,0.,1.);}`,
+flameF:`#version 300 es
+precision highp float;in vec2 vQ;out vec4 o;uniform float uT,uOn,uLean;
+${NOISE}
+void main(){float y=vQ.y,h=clamp(y,0.,1.);float x=vQ.x-(uLean*h*h*.8)-(vn(vec2(h*2.2-uT*1.9,3.))-.5)*.55*h*h-(vn(vec2(h*4.-uT*3.1,9.))-.5)*.20*h;
+ float tip=.90+.10*vn(vec2(uT*2.3,5.));float k=clamp(h/tip,0.,1.);
+ float w=.46*pow(k,.46)*pow(1.-k,.74)*1.32;float d=abs(x)/max(w,.001);
+ float body=smoothstep(1.12,.55,d)*smoothstep(0.,.03,y)*smoothstep(1.,.86,y/tip);
+ float core=smoothstep(.75,.05,d)*smoothstep(.02,.11,y)*smoothstep(.80,.35,k);
+ vec3 c=mix(vec3(1.,.63,.18),vec3(1.,.84,.45),smoothstep(1.,.35,d));c=mix(c,vec3(1.,.965,.80),core);
+ c=mix(c,vec3(.36,.52,.78),smoothstep(.13,.0,y)*.55*(1.-core));
+ float a=body*uOn*mix(.62,1.,core);o=vec4(c*a,a);}`,
 // loose mist between you and the picture, and the halo of the lantern
 airV:`#version 300 es
 in vec2 a;void main(){gl_Position=vec4(a*2.-1.,0.,1.);}`,
@@ -110,7 +204,7 @@ void main(){vec2 p=(gl_FragCoord.xy/uRes-.5)*vec2(uAsp,1.);vec2 h=(uHalo.xy)*vec
  vec3 g=uHaloC.rgb*uHaloC.a*(exp(-r/uHalo.z*2.6)*.75+exp(-r*r/(uHalo.z*uHalo.z)*22.)*.5);
  vec3 m=uMc*(.55+.75*n2)+vec3(1.,.78,.42)*exp(-r*3.4)*uCur.y;
  vec2 c2=(uCur.zw)*vec2(uAsp,1.)*.5;
- o=vec4(m*a+g*(.82+.36*n),a);}`,
+ o=vec4(m*a+g*(.82+.36*n)+(hash(gl_FragCoord.xy+fract(uT)*37.)-.5)/200.*step(.0012,g.r),a);}`,
 dotV:`#version 300 es
 precision highp float;in vec4 a;in vec4 b;out vec4 vB;uniform float uH;${CAM}
 void main(){vB=b;vec4 p=cam(a.xyz);gl_Position=p;gl_PointSize=clamp(a.w*uH*uS.y/max(p.w,.12),1.,220.);if(p.w<.14)gl_Position=vec4(9.,9.,9.,1.);}`,
