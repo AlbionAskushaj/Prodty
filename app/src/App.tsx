@@ -267,8 +267,8 @@ export default function App() {
         say(reply.speech, reply.choices)
       }
     } catch {
-      const back = kept && !taken ? unsent.failed(kept) : null
-      if (back) giveBack([back])
+      // From memory where the device would not keep them.
+      if (kept && !taken) giveBack([unsent.failed(kept) ?? { id: kept, tab: '', text }])
       say('Something slipped away from me just then. Tell me again, if you would.')
     } finally {
       setThinking(false)
