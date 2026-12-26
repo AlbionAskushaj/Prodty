@@ -45,7 +45,7 @@ def main() -> None:
     page = (
         "<title>Prodty</title>\n"
         '<meta name="claude:viewport-fit-sides" content="cover">\n'
-        '<meta name="theme-color" content="#12142b">\n'
+        '<meta name="theme-color" content="#021b2e">\n'
         f'<link rel="stylesheet" href="{css}">\n'
         '<div id="root"></div>\n'
         f'<script type="module" src="{js}"></script>\n'
