@@ -200,6 +200,7 @@ Test runs spend the owner's money. Tell them the estimate before each run.
 
 ## Known gaps
 
+- **A seventh tree is saved but never drawn at camp, so it cannot be opened from there.** The camp shows the first six. How the rest should show is the owner's choice (asked 26 December).
 - Saving is in the browser only. The preview can forget.
 - Eyes in the dark plants appear only for tasks two days old, so a fresh preview shows none.
 - The beacon is always dark until keepers exist.

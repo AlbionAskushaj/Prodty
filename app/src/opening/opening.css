@@ -29,6 +29,9 @@
 .op .op-ink label{display:block;font:italic 400 18px/1.2 var(--serif);color:#4b4430}
 .op .op-mind{display:block;width:100%;height:52px;margin-top:2px;padding:0 96px 0 0;resize:none;border:0;border-radius:0;outline:0;background:none;box-shadow:none;color:#23281f;font:500 24px/26px var(--hand);caret-color:#4c5a2a;user-select:text;-webkit-user-select:text;touch-action:auto;scrollbar-width:none}
 .op-mind::-webkit-scrollbar{display:none}
+/* a faint example of what goes here, which may use the room kept for the button that is not there yet */
+.op .op-mind::placeholder{color:#23281f;opacity:.42}
+.op .op-mind:placeholder-shown{padding-right:0}
 /* more than the letter shows: the writing runs out under the fold */
 .op .op-mind.up{mask-image:linear-gradient(transparent,#000 16px)}
 .op .op-mind.down{mask-image:linear-gradient(#000 calc(100% - 16px),transparent)}

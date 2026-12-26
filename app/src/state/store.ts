@@ -4,6 +4,7 @@ import type { Action } from '../brain/types'
 import type { Size, Spot } from '../tree/types'
 import type { AppState, LogEvent, Task, Tree, Was, TreeColor } from './types'
 import { UNSENT_KEY } from './unsent'
+import { NOTES_KEY } from '../snail/record'
 
 const STATE_KEY = 'prodty.state.v1'
 const LOG_KEY = 'prodty.log.v1'
@@ -82,6 +83,7 @@ export function resetAll(): void {
     localStorage.removeItem(LOG_KEY)
     localStorage.removeItem(TOLD_KEY)
     localStorage.removeItem(UNSENT_KEY)
+    localStorage.removeItem(NOTES_KEY)
   } catch {
     // See loadState.
   }

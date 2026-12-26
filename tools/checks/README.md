@@ -8,7 +8,7 @@ From the repository root, giving a folder for screenshots and the checks to run:
 node tools/checks/run.cjs /path/to/shots open tree
 ```
 
-It builds the app, serves it, runs the checks side by side (three at a time), and stops its own server. Each board section, `neighbours`, `night` and `opening` runs at both sizes as two separate jobs. With no names, or `all`, it runs everything. `heavy` and `motion` measure time, so they run alone at the end; one that fails is measured twice more and passes only if both of those pass. A job that fails beside others is run again by itself; that second result decides, and both are reported. Each job's full output is saved beside the screenshots. Options: `--lanes 3`, `--port 4173`, `--no-build`.
+It builds the app, serves it, runs the checks side by side (three at a time), and stops its own server. Each board section, `neighbours`, `night`, `opening` and `notes` runs at both sizes as two separate jobs. With no names, or `all`, it runs everything. `heavy` and `motion` measure time, so they run alone at the end; one that fails is measured twice more and passes only if both of those pass. A job that fails beside others is run again by itself; that second result decides, and both are reported. Each job's full output is saved beside the screenshots. Options: `--lanes 3`, `--port 4173`, `--no-build`.
 
 To run one script by hand, build and serve the app from `app/` (`npm run build`, then `npx vite preview --port 4173 --strictPort`) and run, from this folder, `node walkthrough.cjs /path/to/shots` or `node board.cjs /path/to/shots open phone`. `PRODTY_URL` points a script at another address.
 
@@ -16,6 +16,7 @@ To run one script by hand, build and serve the app from `app/` (`npm run build`,
 |---|---|
 | `run.cjs` | Runs any of the checks below, side by side |
 | `opening.cjs` | The opening, at both sizes: from black to the camp by real presses, what is written reaching him once, a resize keeping it, the sounds handing over, a later visit downloading none of it, leaving at the parchment, words kept through a reload until he has taken them in, slow fire paintings, `#opening` over an existing camp by keyboard with reduced motion, no WebGL, and the lazy file or its pictures failing. Saves a frame for each stage and through the way into the camp |
+| `notes.cjs` | The note snail, at both sizes: each of the three notes comes and goes (by what they do, or a press on it), presses beside one go through, it keeps off him, the controls and the leaves, a phone on its side, reduced motion, a reload bringing none back, and none for a camp that was already there, a replayed opening included |
 | `walk.cjs` | Not a check: walks the opening by presses, for `opening` and `walkthrough`, or starts past it, for `features`, `capture` and `motion` |
 | `walkthrough.cjs` | The whole first-use flow at phone size with the stand-in, then at desktop size with a simulated Claude reply. Reports errors, sideways scrolling and whether the font loaded |
 | `features.cjs` | The flying ember (count waits until it lands), his poses, lit windows, constellations, sound files loading. The count is watched mid-flight in the camp scenario (told at camp) and on return from a board by board-taper's "+10" line; on the board itself it is not drawn |

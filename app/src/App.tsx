@@ -11,6 +11,7 @@ import { flyEmber } from './lib/ember'
 import { chime, holdMusic, primeMusic, releaseMusic, setSoundEnabled, startMusic, swell } from './lib/sound'
 import { withoutOpening } from './opening/address'
 import { OpeningScreen } from './opening/OpeningScreen'
+import { Snail } from './snail/Snail'
 import { CUP_LINE, QUIET_DAYS, greeting } from './state/greeting'
 import { applyActions, changedElsewhere, closedTasks, cupSetOut, daysLit, daysQuiet, ensureBoard, hangAt, hangTasks, loadState, logEvent, mark, nameFamily, resetAll, saveState, tieTo, visibleTasks, wokenAt } from './state/store'
 import type { AppState } from './state/types'
@@ -93,6 +94,12 @@ export default function App() {
   // Whether the opening is on screen is not saved: a first visit has it, and it can be asked for again.
   const [opening, setOpening] = useState<Opening>(() => (openingAsked || state.phase === 'asleep' ? 'covering' : null))
   const [answered, setAnswered] = useState(false)
+  // What the note snail goes by: the letter has unrolled in the opening, and how often they have sent words.
+  const [parchment, setParchment] = useState(false)
+  useEffect(() => {
+    if (!opening) setParchment(false)
+  }, [opening])
+  const [spoken, setSpoken] = useState(0)
   // Words he never took in, waiting to be put back in the box, unsent.
   const [waiting, setWaiting] = useState<Said[]>([])
   const giveBack = useCallback((more: Said[]) => setWaiting((now) => [...now, ...more.filter((m) => !now.some((s) => s.id === m.id))]), [])
@@ -234,6 +241,7 @@ export default function App() {
 
   async function send(text: string) {
     startMusic()
+    setSpoken((n) => n + 1)
     const current = stateRef.current
     // Kept until his reply is applied. An answer pressed from his own choices is not their writing.
     const kept = speech.choices?.includes(text) ? null : unsent.keep(text)
@@ -305,22 +313,40 @@ export default function App() {
 
   const boardTask = state.tasks.find((t) => t.id === openBoard)
   const boardTree = boardTask && state.trees.find((t) => t.id === boardTask.treeId)
+  // Keyed, so it is the same snail whichever of these it is drawn over.
+  const snail = (
+    <Snail
+      key="snail"
+      opening={opening}
+      parchment={parchment}
+      awake={state.phase !== 'asleep'}
+      trees={state.trees.length}
+      inTree={!!tree}
+      board={boardTask && boardTree ? (boardTask.status === 'open' ? 'open' : 'closed') : null}
+      pending={!!state.pending}
+      thinking={thinking}
+      spoken={spoken}
+    />
+  )
   if (boardTask && boardTree) {
     return (
-      <main ref={appRef} className="app in-board" onPointerDown={startMusic}>
-        <Board
-          task={boardTask}
-          tree={boardTree}
-          wizardName={state.wizardName}
-          speech={speech}
-          thinking={thinking}
-          fault={fault}
-          onSend={send}
-          onDone={(id) => finishTask(id, true)}
-          onDrop={(id) => finishTask(id, false)}
-          onBack={() => setOpenBoard(null)}
-        />
-      </main>
+      <>
+        <main key="board" ref={appRef} className="app in-board" onPointerDown={startMusic}>
+          <Board
+            task={boardTask}
+            tree={boardTree}
+            wizardName={state.wizardName}
+            speech={speech}
+            thinking={thinking}
+            fault={fault}
+            onSend={send}
+            onDone={(id) => finishTask(id, true)}
+            onDrop={(id) => finishTask(id, false)}
+            onBack={() => setOpenBoard(null)}
+          />
+        </main>
+        {snail}
+      </>
     )
   }
 
@@ -329,7 +355,7 @@ export default function App() {
 
   const unseen = opening === 'covering' || opening === 'sent'
   const camp = opening !== 'covering' && (
-    <main ref={appRef} className={`app is-place ${tree ? 'in-tree' : 'in-camp'} ${opening ? 'coming' : ''}`} onPointerDown={startMusic} inert={unseen} style={unseen ? { visibility: 'hidden' } : undefined}>
+    <main key="camp" ref={appRef} className={`app is-place ${tree ? 'in-tree' : 'in-camp'} ${opening ? 'coming' : ''}`} onPointerDown={startMusic} inert={unseen} style={unseen ? { visibility: 'hidden' } : undefined}>
       <div className="hud">
         <span className="embers" aria-label={`${shownEmbers} embers`}>
           <SignBoard />
@@ -399,7 +425,10 @@ export default function App() {
         <OpeningScreen
           muted={!state.soundOn}
           answered={answered}
-          onParchment={wake}
+          onParchment={() => {
+            wake()
+            setParchment(true)
+          }}
           onSend={(text) => {
             primeMusic()
             setOpening('sent')
@@ -416,6 +445,7 @@ export default function App() {
           onFail={withoutTheOpening}
         />
       )}
+      {snail}
     </>
   )
 }

@@ -128,7 +128,7 @@ function interpretSync(text: string, state: AppState): BrainReply {
           ...newTrees.map((name): Action => ({ type: 'plant_tree', name })),
           ...items.map((i): Action => ({ type: 'add_task', ...i })),
         ]
-        return { speech: 'Planted. Everything is on its branch now. Tap a tree to see it up close.', actions, pending: null }
+        return { speech: 'Planted. Everything is on its branch now.', actions, pending: null }
       }
       const home = treeNames[0] ?? 'Everything'
       const actions: Action[] = [
