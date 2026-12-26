@@ -32,7 +32,7 @@ Prodty is a productivity app for someone who cannot follow a schedule. You type 
 | Platform | Web app in TypeScript, 2D, later wrapped for the App Store and Google Play |
 | Look | Flat ink on cream paper, bold outlines, limited palette, refined serif type |
 | The wizard | Lantern for a head; warm, patient mentor; typed text with old-game blips |
-| His name | An unnamed wizard at first; you name him later, not in the first minutes. His true name, Taper, is revealed after Wick is released |
+| His name | An unnamed wizard at first; you name him later, when a stranger asks you who he is. His true name, Taper, is revealed after Wick is released |
 | The forest | One custom tree per area of life; branches are projects, leaves are tasks |
 | Getting things in | One bar takes tasks, thoughts, pastes and links; also a widget and share-from-other-apps |
 | Notes | Kept in a hollow in the tree they relate to; found by asking him |
