@@ -1,0 +1,19 @@
+# The opening, drawn (29 December)
+
+The owner found the painted opening "blury" and "too ai generated" and asked for a triple-A feel: erosion noise, PBR materials, wave shaders, atmospheric scattering, volumetric clouds and motion blur, in a custom Rust engine if needed. The first, realistic try was "way too realistic": it must be "high quality, but still cartoony/ parchment feeling story in a way".
+
+**Waiting for the owner's choice.** Nothing here is in the app yet.
+
+- `look-1-painted-night.jpg`: a full storybook painting, dark until the lantern lights.
+- `look-2-the-page-wakes.jpg`: a pen drawing on parchment; breathing on the ember paints the colour in.
+- `play/play.html`: both, playable (hold to breathe). Built from `play/src/` with three.js and esbuild.
+
+## Why the old one is blurry
+
+`play.ts` caps the picture at 1.5 dots per point (a Mac shows 2), and `tune()` drops it to 0.72 and then 0.5 of that when frames are slow and never raises it again. The paintings are also only 2048 (lantern) and 1586 (camp fire) wide.
+
+## How the sketch is drawn
+
+A real 3D place, no pictures. Eroded mountains (`bake.js`), clouds ray-marched into a sky map, 48 summed waves, and motion blur from the camera's movement. `ink.js` lights it in flat washes with pen hatching, then adds outlines, paper and the edge of the page. Outlines and paper always draw at the screen's full sharpness; only the colour under them may soften on a slow machine, and it recovers. The realistic materials (`mats.js`, `post.js`) are mostly unused leftovers from the refused try; the vertex shaders, shade and mist passes are still used. The scattered-light sky is computed but the drawn sky does not use it.
+
+Not measured: speed on a real graphics card or phone. `reduced motion` and the rest of the story (walk, fire, letter, handover) are not in the sketch.

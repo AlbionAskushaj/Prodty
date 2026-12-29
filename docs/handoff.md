@@ -158,6 +158,8 @@ Every reply records which one answered (`via`) and why the stand-in took over (`
 
 ## Next: the owner's order
 
+**The opening is being redrawn (29 December).** Two drawn looks in real 3D wait for the owner's choice: `docs/sprints/2026-12-29-drawn-opening/README.md`. It also says why the opening in the app is blurry; that is not fixed yet, because the new one replaces it.
+
 Work goes through our own shortcuts now (see `CLAUDE.md`): `/sprint`, `/polish`, `/taper-test`, `/ship`. The living camp was the first sprint and is built, the bottom bar with it.
 
 1. **Whatever the owner says after trying the painted camp and the note snail.** Offered next: the wizard on the board is still the old orange cartoon.
