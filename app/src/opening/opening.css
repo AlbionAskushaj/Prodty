@@ -17,8 +17,27 @@
 .op-say span{opacity:0;transition:opacity .9s ease-out,filter .9s;filter:blur(5px)}
 .op-say span.on{opacity:1;filter:none}
 .op-say.off span{opacity:0;transition-duration:1.1s}
-.op .op-hint{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(max(4.5vh,env(safe-area-inset-bottom) + 22px));width:86vw;text-align:center;font-style:italic;font-size:clamp(17px,.5vw + 13px,21px);color:#d8dfcf;opacity:0;transition:opacity 1.6s;text-shadow:0 0 10px #000,0 0 3px #000;pointer-events:none}
-.op .op-hint.on{opacity:.88}
+
+/* the drawn page: two still sheets, and the living one over them once it is ready */
+.op-leaf{position:absolute;inset:0;background:#8f8461}
+.op-leaf img,.op-leaf canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .9s}
+.op-leaf img.on,.op-leaf.live canvas{opacity:1}
+.op[data-at=glass] .op-leaf{cursor:pointer}
+
+/* what to do, in the same pen: a ring round the ember that fills while it is held, and a note */
+.op-hold{position:absolute;left:0;top:0;width:0;height:0;z-index:3;pointer-events:none;opacity:0;transition:opacity 1s}
+.op-hold.on{opacity:1}
+.op-ring{--r:clamp(104px,17vh,190px);position:absolute;width:var(--r);height:var(--r);left:calc(var(--r)*-.5);top:calc(var(--r)*-.5);overflow:visible;fill:none;stroke-linecap:round}
+.op-ring .halo{stroke:#f3e6c0;stroke-width:9;opacity:.8}
+.op-ring .under{stroke:#16262b;stroke-width:3}
+.op-ring .beat{stroke:#f3e6c0;stroke-width:4;transform-origin:0 0;animation:op-beat 2.2s ease-in-out infinite}
+.op-ring .fill{stroke:#e8842c;stroke-width:7;stroke-dasharray:1 1.1;stroke-dashoffset:1}
+.op-hold.held .beat{animation:none;opacity:0}
+@keyframes op-beat{0%,100%{transform:scale(1);opacity:.75}50%{transform:scale(1.28);opacity:.15}}
+.op .op-hint{position:absolute;left:calc(clamp(104px,17vh,190px)*.5 + 92px);top:-104px;width:max-content;max-width:var(--room,60vw);padding:10px 28px 13px;color:#1d2a2b;font:600 clamp(32px,4.6vh,46px)/1.05 var(--hand);text-align:center;isolation:isolate}
+.op .op-hint::before{content:'';position:absolute;inset:0;z-index:-1;background:#efdfb4;filter:url(#op-torn) drop-shadow(0 3px 3px rgba(20,26,20,.45))}
+.op-point{position:absolute;left:calc(clamp(104px,17vh,190px)*.5 + 2px);top:-64px;width:88px;height:58px;overflow:visible;fill:none;stroke:#16262b;stroke-width:3.4;filter:drop-shadow(0 0 2px #f3e6c0) drop-shadow(0 0 2px #f3e6c0);stroke-linecap:round;stroke-linejoin:round;transition:opacity .4s}
+.op-hold.held .op-point{opacity:0}
 
 /* a letter laid on the grass, lit by the fire above it */
 .op-sheet{position:absolute;left:50%;bottom:calc(max(4vh,env(safe-area-inset-bottom) + 14px));width:min(540px,90vw);height:98px;transform:translateX(-50%);cursor:auto;z-index:2;filter:drop-shadow(0 16px 9px rgba(0,8,8,.75)) drop-shadow(0 3px 2px rgba(0,8,8,.6))}
@@ -67,7 +86,7 @@
 .op-wick{position:absolute;width:13px;height:30px;margin:-28px 0 0 -6.5px!important;border-radius:50% 50% 46% 46%/72% 72% 28% 28%;background:radial-gradient(60% 55% at 50% 72%,#fffbe8,#ffe39a 55%,rgba(255,190,80,.5) 85%,transparent);filter:blur(1px)}
 .op-glow{position:absolute;width:120vmin;height:120vmin;margin:-60vmin!important;border-radius:50%;mix-blend-mode:screen;background:radial-gradient(closest-side,rgba(255,206,110,.75),rgba(190,140,50,.25) 35%,transparent);transition:opacity .3s}
 
-@media (prefers-reduced-motion:reduce){.op .op-bell,.op-bell .swing{animation:none}.op-say span{filter:none}.op-roll,.op-sheet .op-paper{transition:none!important}}
-@media (max-aspect-ratio:4/5){.op-sheet{height:104px}.op .op-mind{padding-right:78px}.op-ink{inset:12px 28px 6px}.op .op-ink label{font-size:18px}.op .op-say{bottom:calc(max(9vh,env(safe-area-inset-bottom) + 40px))}.op .op-bell{right:12px;width:40px;height:80px}}
+@media (prefers-reduced-motion:reduce){.op .op-bell,.op-bell .swing{animation:none}.op-say span{filter:none}.op-roll,.op-sheet .op-paper{transition:none!important}.op-ring .beat{animation:none}}
+@media (max-aspect-ratio:4/5){.op-ring{--r:112px}.op .op-hint{left:0;top:auto;bottom:var(--up,250px);max-width:62vw;transform:translateX(-50%);font-size:33px}.op-point{left:0;top:calc(var(--up,250px)*-1 + 10px);width:66px;height:43px;transform:rotate(-46deg)}.op-sheet{height:104px}.op .op-mind{padding-right:78px}.op-ink{inset:12px 28px 6px}.op .op-ink label{font-size:18px}.op .op-say{bottom:calc(max(9vh,env(safe-area-inset-bottom) + 40px))}.op .op-bell{right:12px;width:40px;height:80px}}
 /* a screen on its side: a slimmer letter */
 @media (max-height:480px){.op .op-sheet{height:72px;bottom:calc(env(safe-area-inset-bottom) + 8px)}.op-ink{inset:7px 32px 5px}.op .op-ink label{font-size:15px}.op .op-mind{height:26px;margin-top:4px}.op .op-tell{bottom:4px}.op .op-say{font-size:20px}}

@@ -33,7 +33,7 @@ Until step 2, a board lives only in the browser it was made in. Another browser,
 
 All of this was driven in a headless browser at phone and desktop sizes with no errors. See `tools/checks/`.
 
-- The opening (26 December): breathe on a cold lantern in the moss; his flame gets up in the dark and sits down by one small fire; the first message is written on a parchment; the scene hands over to the camp. He is unnamed. Code in `app/src/opening/`, loaded only when it plays. The story and what the owner said: `docs/sprints/2026-12-24-the-way-in/`. Words sent but not yet answered are kept on the device and come back after a reload (`state/unsent.ts`).
+- The opening (26 December; the lantern redrawn 30 December): hold to breathe on a cold lantern on a parchment page, and the colour spreads over it; his flame gets up in the dark and sits down by one small fire; the first message is written on a parchment; the scene hands over to the camp. He is unnamed. Code in `app/src/opening/`, loaded only when it plays. The story and what the owner said: `docs/sprints/2026-12-24-the-way-in/`. Words sent but not yet answered are kept on the device and come back after a reload (`state/unsent.ts`).
 - The tree up close: six painted trees with hanging boards to drag, tie together and name, and his lantern to mark what matters.
 - The camp: one valley at night, whole on a wide screen and a phone. See "The living camp" below.
 - Brain dump to trees, with the wizard asking before planting.
@@ -129,7 +129,7 @@ To republish after a change:
 
 1. `npm run build` in `app/`.
 2. `python3 tools/preview_page.py <page file path>` from the repository root. It writes the page file and prints the files to send.
-3. With `publish_files` (the way it was last done): `list_files` for the live version, then send only new or changed files by absolute path, `index.html` being the page file, and list old hashed files in `remove`. The opening adds its own hashed `assets/play-*.js` and `.css`. Otherwise: publish that page file to the address above with the printed files and `root` set to the **absolute** path of `app/dist` (for example `/home/user/Prodty/app/dist`). A relative path was resolved from the wrong place. From a new conversation, read the artifact first and pass its address as `url`, or a second page is created.
+3. With `publish_files` (the way it was last done): `list_files` for the live version, then send only new or changed files by absolute path, `index.html` being the page file, and list old hashed files in `remove`. The opening adds its own hashed `assets/play-*.js` and `.css`, and `assets/page-*.js`. Otherwise: publish that page file to the address above with the printed files and `root` set to the **absolute** path of `app/dist` (for example `/home/user/Prodty/app/dist`). A relative path was resolved from the wrong place. From a new conversation, read the artifact first and pass its address as `url`, or a second page is created.
 4. Pass old hashed `assets/index-*.css` and `.js` names as `null` to remove them.
 
 `preview_page.py` also changes the built script in place before it prints. The publisher refuses a script holding the raw character U+FFFD (the "replacement character"), and the built script holds two, inside text in the Yjs library. The tool swaps each for the six characters `\uFFFD`, which means the same thing inside that text, and says how many it changed on the error output (the printed file list stays clean). The change happens in `app/dist`, so build again before running the browser checks if you want the untouched script.
@@ -158,7 +158,7 @@ Every reply records which one answered (`via`) and why the stand-in took over (`
 
 ## Next: the owner's order
 
-**The opening is being redrawn (29 December).** Two drawn looks in real 3D wait for the owner's choice: `docs/sprints/2026-12-29-drawn-opening/README.md`. It also says why the opening in the app is blurry; that is not fixed yet, because the new one replaces it.
+**The opening is being redrawn, in two pieces (30 December).** The owner chose "The page wakes" (`docs/sprints/2026-12-29-drawn-opening/`). Piece 1 is built: the lantern moment, drawn in real 3D (`app/src/opening/leaf.ts`, `drawn/`, three.js in its own file that loads only with the opening). Two still sheets show at once and stay where there is no graphics card, reduced motion, or a machine that cannot keep up; after changing `drawn/`, redraw them with `node tools/opening_stills.cjs`. **Piece 2 is next: the fireside in the same drawn look,** mocked at both sizes before it is built. The fire painting is only 1586 pixels wide, so it is still a little soft. Speed on a real Mac or phone has not been measured; ask the owner whether it stutters.
 
 Work goes through our own shortcuts now (see `CLAUDE.md`): `/sprint`, `/polish`, `/taper-test`, `/ship`. The living camp was the first sprint and is built, the bottom bar with it.
 

@@ -17,6 +17,7 @@
     "perfect-freehand": "^1.2.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "three": "^0.188.0",
     "y-indexeddb": "^9.0.12",
     "yjs": "^13.6.33"
   },
@@ -24,6 +25,7 @@
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
     "@vitejs/plugin-react": "^6.1.2",
     "fake-indexeddb": "^6.2.9",
     "oxlint": "^1.90.0",

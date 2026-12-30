@@ -2,10 +2,20 @@
 export const MARKUP = `
 <div class="op-still" hidden aria-hidden="true"><img class="op-s0" alt=""><i class="op-glow"></i><i class="op-wick"></i></div>
 <canvas class="op-gl" aria-hidden="true"></canvas>
-<button type="button" class="op-breathe">A cold lantern lies in the moss at night. Breathe on it.</button>
+<div class="op-leaf" aria-hidden="true"><img class="op-bare" alt=""><img class="op-lit" alt=""><canvas class="op-page"></canvas></div>
+<div class="op-hold" hidden>
+  <svg class="op-ring" viewBox="-60 -60 120 120" aria-hidden="true">
+    <path class="halo" d="M2-45C28-45 45-25 44 1S24 45-1 44-45 23-44-2-23-46 3-44.500"/>
+    <path class="under" d="M2-45C28-45 45-25 44 1S24 45-1 44-45 23-44-2-23-46 3-44.500"/>
+    <path class="beat" d="M-1-51C31-52 51-28 51 1S27 51-1 51-52 27-51-1-28-50 2-51.500"/>
+    <path class="fill" pathLength="1" d="M0-45C26-45 45-25 45 0S25 45 0 45-45 25-45 0-25-45 1-45"/>
+  </svg>
+  <svg class="op-point" viewBox="0 0 90 60" aria-hidden="true"><path d="M86 12C62 4 34 14 12 38M10 20C10 27 11 33 10.500 40 17 38 23 37 30 38"/></svg>
+  <p class="op-hint" aria-live="polite"></p>
+</div>
+<button type="button" class="op-breathe">A cold lantern lies in the moss, drawn on old paper. Breathe on it.</button>
 <div class="op-shade" aria-hidden="true"></div>
 <p class="op-say" aria-live="polite"></p>
-<p class="op-hint" aria-live="polite"></p>
 <form class="op-sheet" autocomplete="off" hidden>
   <div class="op-paper" aria-hidden="true"></div>
   <div class="op-ink">

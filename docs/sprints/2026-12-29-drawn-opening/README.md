@@ -2,7 +2,7 @@
 
 The owner found the painted opening "blury" and "too ai generated" and asked for a triple-A feel: erosion noise, PBR materials, wave shaders, atmospheric scattering, volumetric clouds and motion blur, in a custom Rust engine if needed. The first, realistic try was "way too realistic": it must be "high quality, but still cartoony/ parchment feeling story in a way".
 
-**Waiting for the owner's choice.** Nothing here is in the app yet.
+**The owner chose Look 2, "The page wakes" (30 December).** The lantern moment is in the app: `app/src/opening/leaf.ts` runs it and `app/src/opening/drawn/` draws it. Then: "Its just not obvious you have to hold down on the lanter": a ring that fills and a note now say so from the first second. The walk, the fire and the letter are still the painted ones; the fireside drawn the same way is the next piece, and needs a mockup first.
 
 - `look-1-painted-night.jpg`: a full storybook painting, dark until the lantern lights.
 - `look-2-the-page-wakes.jpg`: a pen drawing on parchment; breathing on the ember paints the colour in.
@@ -16,4 +16,4 @@ The owner found the painted opening "blury" and "too ai generated" and asked for
 
 A real 3D place, no pictures. Eroded mountains (`bake.js`), clouds ray-marched into a sky map, 48 summed waves, and motion blur from the camera's movement. `ink.js` lights it in flat washes with pen hatching, then adds outlines, paper and the edge of the page. Outlines and paper always draw at the screen's full sharpness; only the colour under them may soften on a slow machine, and it recovers. The realistic materials (`mats.js`, `post.js`) are mostly unused leftovers from the refused try; the vertex shaders, shade and mist passes are still used. The scattered-light sky is computed but the drawn sky does not use it.
 
-Not measured: speed on a real graphics card or phone. `reduced motion` and the rest of the story (walk, fire, letter, handover) are not in the sketch.
+Not measured: speed on a real graphics card or phone.

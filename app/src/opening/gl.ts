@@ -32,7 +32,7 @@ export function build(canvas: HTMLCanvasElement) {
     return { p, u }
   }
   const P = {
-    scene: prog(SH.sceneV, SH.sceneF), camp: prog(SH.sceneV, SH.campF), night: prog(SH.nightV, SH.nightF), leaf: prog(SH.leafV, SH.leafF),
+    camp: prog(SH.sceneV, SH.campF), night: prog(SH.nightV, SH.nightF), leaf: prog(SH.leafV, SH.leafF),
     pass: prog(SH.leafV, SH.passF), flame: prog(SH.flameV, SH.flameF), air: prog(SH.airV, SH.airF), dot: prog(SH.dotV, SH.dotF),
   }
   const grid = (nx: number, ny: number): Mesh => {
@@ -57,7 +57,7 @@ export function build(canvas: HTMLCanvasElement) {
     g.bindVertexArray(null)
     return { o, n: ix.length }
   }
-  const G = { wide: [grid(384, 217), grid(110, 62)], tall: [grid(217, 384), grid(62, 110)], one: grid(1, 1) }
+  const G = { wide: grid(384, 217), tall: grid(217, 384), one: grid(1, 1) }
   const dv = g.createVertexArray()
   const db = g.createBuffer()
   const da = new Float32Array(320 * 8)

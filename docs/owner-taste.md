@@ -15,6 +15,7 @@ What the owner has told us about how Prodty should look, feel and behave. Every 
 - The opening "feels very cheap and plastic". The "main issue" is a "lack of immersion in the feel of the app": the first minute must pull you into the place.
 - A quiet opening, not a show. In the sketch of 24 December the dark lantern you breathe on was "perfect"; the jump to the wizard was "so fast" and the forest walk and lit valley "wayyy too much". Let a moment sit, and hold the big things back.
 - The painted opening was "blury" and "looks too ai generated"; they want it to "feel more like a triple A game". But a realistic 3D version (29 December) was "way too realistic": it must be "high quality, but still cartoony/ parchment feeling story in a way". Rich depth and movement, drawn like a storybook.
+- "Its just not obvious you have to hold down on the lanter" (30 December). If something is done by holding, say so at once, right beside it, and show how far the hold has got. A hint that comes after a wait is too late.
 - When they like several things, find the way to have them all instead of asking them to choose. (The stag: dawn by day, blue hour by night.)
 - They love the pinboard and how the board looks: aged parchment, a fantasy map, drawn in ink.
 - An empty background is "too blank". A place always has something in it.

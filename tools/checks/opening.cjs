@@ -29,19 +29,25 @@ function spies() {
   AudioContext.prototype.createMediaElementSource = function (el) { el.__opening = true; return route.call(this, el); };
 }
 
-async function open(browser, { reducedMotion, noGl, block, seed, hash = '' } = {}) {
-  const context = await browser.newContext({ viewport, reducedMotion: reducedMotion ? 'reduce' : 'no-preference', hasTouch: false });
+async function open(browser, { reducedMotion, noGl, block, seed, hash = '', living, view = viewport } = {}) {
+  const context = await browser.newContext({ viewport: view, reducedMotion: reducedMotion ? 'reduce' : 'no-preference', hasTouch: false });
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error' && !block) errors.push(m.text()); });
   await page.addInitScript(spies);
+  if (living) await page.addInitScript(() => { window.prodtyDrawAnyway = true; });
   if (noGl) await page.addInitScript(() => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, o) { return kind === 'webgl2' ? null : get.call(this, kind, o); }; });
   if (seed) await page.addInitScript((s) => { if (!localStorage.getItem('prodty.state.v1')) localStorage.setItem('prodty.state.v1', JSON.stringify(s)); }, seed);
   if (block) await page.route(block, (r) => r.abort());
   await page.goto(URL_ + hash);
   return { context, page, errors };
 }
+
+const note = (page) => page.evaluate(() => {
+  const el = document.querySelector('.op-hint'), r = el.getBoundingClientRect(), ring = document.querySelector('.op-ring .fill');
+  return { on: document.querySelector('.op-hold').classList.contains('on'), text: el.textContent, inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, left: +ring.style.strokeDashoffset };
+});
 
 (async () => {
   const browser = await chromium.launch();
@@ -57,6 +63,14 @@ async function open(browser, { reducedMotion, noGl, block, seed, hash = '' } = {
         if (name === 'glass') {
           await page.waitForTimeout(3500);
           expect(await page.evaluate(() => !document.querySelector('.app, .hud, .valley, .camp')), 'a first visit is the opening and nothing else');
+          const first = await note(page);
+          expect(first.on && first.inside && first.text === 'Press and hold the lantern', `the note says what to do ${JSON.stringify(first)}`);
+          await page.mouse.down(); await page.waitForTimeout(1000);
+          const held = await note(page);
+          await page.mouse.up(); await page.waitForTimeout(200);
+          const let_go = await note(page);
+          expect(held.text === 'Keep holding' && held.left < 0.95, `the ring fills while it is held ${JSON.stringify(held)}`);
+          expect(let_go.text === 'Hold it a little longer', 'letting go early says how to go on');
         }
         await shotTo(page, `${String(n++).padStart(2, '0')}-${name}`);
       },
@@ -96,7 +110,7 @@ async function open(browser, { reducedMotion, noGl, block, seed, hash = '' } = {
     await page.reload();
     await page.waitForSelector('.taper.sitting');
     expect(!(await page.$('.op')), 'a later visit goes straight to the camp');
-    expect(await page.evaluate(() => !performance.getEntriesByType('resource').some((r) => /assets\/play-|art\/opening/.test(r.name))), 'a later visit downloads none of the opening');
+    expect(await page.evaluate(() => !performance.getEntriesByType('resource').some((r) => /assets\/(play|page)-|art\/opening/.test(r.name))), 'a later visit downloads none of the opening');
     expect(errors.length === 0, `no page errors ${errors.join(' | ')}`);
     await context.close();
   }
@@ -125,6 +139,12 @@ async function open(browser, { reducedMotion, noGl, block, seed, hash = '' } = {
     const { context, page, errors } = await open(browser, { reducedMotion: true, seed, hash: '#opening' });
     await page.waitForSelector('.op');
     expect(await page.evaluate(() => location.hash === ''), '#opening is taken out of the address');
+    // the hidden button, as a keyboard reaches it: held like the note says, then as single presses
+    await page.waitForSelector('.op[data-at="glass"]');
+    await page.focus('.op-breathe');
+    await page.keyboard.down(' '); await page.waitForTimeout(1200);
+    expect((await note(page)).left < 0.9, 'holding space on the button fills the ring');
+    await page.keyboard.up(' ');
     await toParchment(page, { keys: true });
     await page.waitForFunction(() => document.activeElement?.classList.contains('op-mind'), null, { timeout: 20000 });
     await shotTo(page, '80-reduced-parchment');
@@ -199,6 +219,36 @@ async function open(browser, { reducedMotion, noGl, block, seed, hash = '' } = {
     await shotTo(second.page, '90-no-pictures');
     expect(second.errors.length === 0, 'without its pictures they get the parchment');
     await second.context.close();
+  }
+
+  // 7. The living page, small because there is no graphics card here: it takes over from the sheets, lights, and hands over to the dark.
+  {
+    const view = size === 'phone' ? { width: 260, height: 460 } : { width: 460, height: 288 };
+    const { context, page, errors } = await open(browser, { living: true, view });
+    await page.waitForSelector('.op-leaf.live', { timeout: 90000 });
+    await page.waitForTimeout(1500);
+    await shotTo(page, '95-living');
+    await page.mouse.move(view.width / 2, view.height / 2);
+    await page.mouse.down();
+    await page.waitForSelector('.op[data-at="after"]', { timeout: 90000 });
+    await page.mouse.up();
+    await page.waitForTimeout(6000);
+    await shotTo(page, '96-living-lit');
+    await page.waitForFunction(() => document.querySelector('.op-leaf').hidden, null, { timeout: 120000 });
+    expect(errors.length === 0, `no page errors on the living page ${errors.join(' | ')}`);
+    await context.close();
+  }
+
+  // 8. The drawing fails while it is being made: the sheets stay, and still light. And presses with no hold at all add up.
+  {
+    const { context, page } = await open(browser, { living: true, block: 'nothing' });
+    await page.waitForFunction(() => { const c = document.querySelector('.op-page'); return c && c.width !== 300; }, null, { timeout: 60000 }).catch(() => {});
+    await page.evaluate(() => document.querySelector('.op-page').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
+    await page.waitForTimeout(4000);
+    expect(await page.evaluate(() => !document.querySelector('.op-leaf').classList.contains('live') && document.querySelector('.op-bare').classList.contains('on')), 'when the drawing is lost the still sheets stay');
+    for (let i = 0; i < 9 && (await page.evaluate(() => document.querySelector('.op').dataset.at)) === 'glass'; i++) { await page.evaluate(() => document.querySelector('.op-breathe').click()); await page.waitForTimeout(3000); }
+    expect((await page.evaluate(() => document.querySelector('.op').dataset.at)) === 'after', 'slow single presses light it in the end');
+    await context.close();
   }
 
   await browser.close();
