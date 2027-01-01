@@ -160,6 +160,8 @@ Every reply records which one answered (`via`) and why the stand-in took over (`
 
 **The opening is being redrawn, in two pieces (30 December).** The owner chose "The page wakes" (`docs/sprints/2026-12-29-drawn-opening/`). Piece 1 is built: the lantern moment, drawn in real 3D (`app/src/opening/leaf.ts`, `drawn/`, three.js in its own file that loads only with the opening). Two still sheets show at once and stay where there is no graphics card, reduced motion, or a machine that cannot keep up; after changing `drawn/`, redraw them with `node tools/opening_stills.cjs`. **Piece 2 is next: the fireside in the same drawn look,** mocked at both sizes before it is built. The fire painting is only 1586 pixels wide, so it is still a little soft. Speed on a real Mac or phone has not been measured; ask the owner whether it stutters.
 
+**The fireside is mocked, not built (1 January).** The picture is `docs/sprints/2026-12-29-drawn-opening/look-3-the-fireside.jpg`; the source of the mock and the notes for the build are beside it. Wait for the owner's yes.
+
 Work goes through our own shortcuts now (see `CLAUDE.md`): `/sprint`, `/polish`, `/taper-test`, `/ship`. The living camp was the first sprint and is built, the bottom bar with it.
 
 1. **Whatever the owner says after trying the painted camp and the note snail.** Offered next: the wizard on the board is still the old orange cartoon.

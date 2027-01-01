@@ -17,3 +17,17 @@ The owner found the painted opening "blury" and "too ai generated" and asked for
 A real 3D place, no pictures. Eroded mountains (`bake.js`), clouds ray-marched into a sky map, 48 summed waves, and motion blur from the camera's movement. `ink.js` lights it in flat washes with pen hatching, then adds outlines, paper and the edge of the page. Outlines and paper always draw at the screen's full sharpness; only the colour under them may soften on a slow machine, and it recovers. The realistic materials (`mats.js`, `post.js`) are mostly unused leftovers from the refused try; the vertex shaders, shade and mist passes are still used. The scattered-light sky is computed but the drawn sky does not use it.
 
 Not measured: speed on a real graphics card or phone.
+
+## The fireside (mock, 1 January 2027): waiting for the owner's yes
+
+`look-3-the-fireside.jpg`: three moments at both sizes, drawn live in the same 3D world as the lantern page. His flame lights and colour spreads a little round him; the fire catches and colour spreads from there; then the whole page, with the letter and the note snail's note (the app's real ones).
+
+Nothing in the app has changed. `fireside-sketch/` holds the source of the mock: `cast.ts` (the wizard, log, fire, kettle, cups, pack, fox), `sdf.ts` (soft shapes into meshes), and `changes.patch` (what it changes in `app/src/opening/drawn/`).
+
+For the build:
+
+- On a wide screen the note sits 92 px further right than it does in the app today, so that it clears the fire.
+- The fox sleeps at his feet, not beyond the fire, so that it is seen whole at both sizes.
+- On the phone there is no room for his pack, and the second cup is behind his knee. Bring the cup into view.
+- Still to design: how he moves (breathing, sipping, turning his head), the walk in, and the goodbye after the letter is sent.
+- Not measured: speed on a real Mac or phone. The lantern page and the fireside must not both be held at once.
